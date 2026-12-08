@@ -1,4 +1,4 @@
-﻿name: Feature request
+name: Feature request
 description: Propose a scoped capability or lifecycle change
 title: "feat: "
 labels: ["enhancement"]
@@ -26,4 +26,4 @@ body:
     id: evidence
     attributes:
       label: Evidence plan
-      description: How will completion be verified?
+      description: How will completion be verified?

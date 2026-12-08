@@ -1,4 +1,4 @@
-﻿## Summary
+## Summary
 
 <!-- What changed and why? -->
 
@@ -20,4 +20,4 @@
 
 ## Evidence
 
-<!-- Command output, artifact hashes or screenshots. -->
+<!-- Command output, artifact hashes or screenshots. -->

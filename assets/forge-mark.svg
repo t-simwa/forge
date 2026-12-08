@@ -1,4 +1,4 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
   <title id="title">Forge mark</title>
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
@@ -9,4 +9,4 @@
   <path d="M24 62 62 24l38 38-16 16-22-22-22 22z" fill="url(#g)"/>
   <path d="M43 81h42v16H43z" fill="#F2D28A"/>
   <path d="M35 105h58v9H35z" fill="#F2D28A" opacity=".65"/>
-</svg>
+</svg>

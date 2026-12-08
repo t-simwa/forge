@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 from markdown_it import MarkdownIt
 from playwright.sync_api import sync_playwright
 md=Path("forge-user-guide.md").read_text(encoding="utf-8")
@@ -20,4 +20,4 @@ with sync_playwright() as p:
     page.goto(Path("forge-user-guide.html").resolve().as_uri(),wait_until="load")
     page.pdf(path="forge-user-guide.pdf",format="A4",print_background=True,margin={"top":"10mm","bottom":"10mm","left":"9mm","right":"9mm"},display_header_footer=True,header_template='<div style="font-size:8px;color:#666;text-align:right;width:100%;padding:0 9mm;">Forge User Guide</div>',footer_template='<div style="font-size:8px;color:#666;text-align:center;width:100%;">Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>')
     b.close()
-print("guide built")
+print("guide built")

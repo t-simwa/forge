@@ -1,4 +1,4 @@
-﻿repos:
+repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.8.6
     hooks:
@@ -14,4 +14,4 @@
       - id: check-json
       - id: check-added-large-files
         args: ["--maxkb=500"]
-      - id: detect-private-key
+      - id: detect-private-key

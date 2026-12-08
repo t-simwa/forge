@@ -1,4 +1,4 @@
-﻿name: Bug report
+name: Bug report
 description: Report a reproducible Forge defect
 title: "bug: "
 labels: ["bug"]
@@ -46,4 +46,4 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Redact secrets and private data.
+      description: Redact secrets and private data.

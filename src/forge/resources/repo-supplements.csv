@@ -1,4 +1,4 @@
-﻿repository,url,category,forge_decision,forge_module,lifecycle_stage,best_feature_for_forge,notes
+repository,url,category,forge_decision,forge_module,lifecycle_stage,best_feature_for_forge,notes
 temporalio/temporal,https://github.com/temporalio/temporal,Workflow orchestration,PATTERN,state,8-15,Durable execution and human-in-the-loop,Reference for long-running stage orchestration
 tigerbeetle/tigerbeetle,https://github.com/tigerbeetle/tigerbeetle,Financial database,PATTERN,product_guidance,"7,9",Strict financial invariants and immutability,Product guidance only
 juspay/hyperswitch-reconciliation,https://github.com/juspay/hyperswitch-reconciliation,Reconciliation,PATTERN,product_guidance,"9,12",Two/three-way reconciliation and exception handling,Product guidance only
@@ -15,4 +15,4 @@ keycloak/keycloak,https://github.com/keycloak/keycloak,Identity,REFERENCE,securi
 ory/kratos,https://github.com/ory/kratos,Identity,REFERENCE,security,"8,13",Headless identity,Alternative to Keycloak
 openfga/openfga,https://github.com/openfga/openfga,Authorization,REFERENCE,security,"8",Relationship-based access control,Product guidance
 drizzle-team/drizzle-orm,https://github.com/drizzle-team/drizzle-orm,TypeScript ORM,REFERENCE,product_guidance,"9",SQL-first ORM,Product guidance
-medusajs/medusa,https://github.com/medusajs/medusa,Commerce,REFERENCE,product_guidance,"7",Commerce primitives,Not for Forge runtime
+medusajs/medusa,https://github.com/medusajs/medusa,Commerce,REFERENCE,product_guidance,"7",Commerce primitives,Not for Forge runtime
