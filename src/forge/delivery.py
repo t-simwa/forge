@@ -113,6 +113,21 @@ def gate(project: dict[str, Any], stage_id: str, action: str, reason: str = "") 
             "gate action must be open, pass, conditional, fail or waive", "gate_action"
         )
     evidence = state.get("evidence") or []
+    if action in ("pass", "conditional"):
+        from .artifacts import gate_ready
+
+        readiness = gate_ready(project, stage_id)
+        if not readiness.get("ok"):
+            missing = [
+                f"{row['key']}:{row['status']}"
+                for row in readiness.get("artifacts", [])
+                if not row.get("ok")
+            ]
+            blockers = readiness.get("blockers", [])
+            raise ForgeError(
+                "gate blocked by stage artifacts: " + ", ".join(missing + blockers),
+                "gate_artifacts",
+            )
     if action in ("pass", "conditional") and not evidence:
         raise ForgeError("gate cannot pass without evidence", "gate_evidence")
     if action in ("conditional", "waive") and not reason:

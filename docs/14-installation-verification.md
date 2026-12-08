@@ -41,7 +41,7 @@ forge --json verify           hash chain valid
 | `python -m ruff check src tests` | pass |
 | `python -m ruff format --check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 14 passed |
+| `python -m pytest` | 15 passed |
 | Full 16-stage lifecycle | pass |
 | Package build | wheel and sdist |
 | CI main | Ubuntu and Windows, Python 3.11â€“3.13, success |

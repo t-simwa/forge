@@ -111,6 +111,11 @@ def load_project(root: Path) -> dict[str, Any]:
     if not project:
         raise ForgeError(f"not a Forge project: {root}", "not_project")
     project["root"] = str(root)
+    from .migrations import migrate_project
+
+    project, changed = migrate_project(project)
+    if changed:
+        write_json(project_file(root), project)
     return project
 
 

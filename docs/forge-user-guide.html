@@ -172,7 +172,16 @@ forge repo &lt;project&gt; --record microsoft/markitdown --decision RUNTIME --re
 <p>Refresh the local snapshot without changing a project:</p>
 <pre><code class="language-powershell">forge repo --refresh
 </code></pre>
-<h2>13. Live Run Inspector</h2>
+<h2>13. Artifacts, validation and gates</h2>
+<p>Every stage has required artifacts. A gate cannot pass until they are validated and approved.</p>
+<pre><code class="language-powershell">forge artifact &quot;Biashara&quot; --action audit --stage requirements
+forge artifact &quot;Biashara&quot; --action scaffold --stage requirements --key requirements-spec --complete
+forge artifact &quot;Biashara&quot; --action add --stage requirements --key requirements-spec --file requirements.md
+forge artifact &quot;Biashara&quot; --action approve --artifact &lt;artifact-id&gt;
+</code></pre>
+<p>Artifacts are stored as immutable versions under <code>.forge/artifacts/&lt;stage&gt;/&lt;key&gt;/vN/</code>. The registry records hashes, validation, provenance and approval.</p>
+<p>The <strong>Artifacts</strong> tab in the Run Inspector opens every artifact in the browser, including HTML, PDF, SVG, PNG, JSON, CSV and Markdown.</p>
+<h2>14. Live Run Inspector</h2>
 <p>Start the local inspector once per session:</p>
 <pre><code class="language-powershell">forge serve --project &quot;Biashara&quot;
 </code></pre>
@@ -189,7 +198,7 @@ log. They update from the local event stream and show:</p>
 </ul>
 <p>Do not maintain a separate Kilo todo list for Forge. The Forge panel is the always-current todo
 surface. If a previous Forge run left a Kilo todo list behind, clear it once.</p>
-<h2>14. Pause, resume and verify</h2>
+<h2>15. Pause, resume and verify</h2>
 <pre><code class="language-powershell">forge pause &quot;Biashara&quot; --reason &quot;end of day&quot;
 forge resume &quot;Biashara&quot;
 forge verify &quot;Biashara&quot;
@@ -202,17 +211,17 @@ forge verify &quot;Biashara&quot;
 <li>previous-hash links;</li>
 <li>file manifest.</li>
 </ul>
-<h2>15. Export and import</h2>
+<h2>16. Export and import</h2>
 <pre><code class="language-powershell">forge export &quot;Biashara&quot; --output &quot;D:\backups\biashara.zip&quot;
 forge import &quot;D:\backups\biashara.zip&quot; --root &quot;D:\Projects\forge-projects\biashara-restored&quot;
 </code></pre>
 <p>Exports contain project state and may contain sensitive design information. Treat them as confidential.</p>
-<h2>16. Research budget</h2>
+<h2>17. Research budget</h2>
 <pre><code class="language-powershell">forge budget &quot;Biashara&quot; --units 5
 forge budget &quot;Biashara&quot; --approve 50 --reason &quot;Deep regulatory research&quot;
 </code></pre>
 <p>Default limit: 25 units. The threshold warns before the limit.</p>
-<h2>17. Troubleshooting</h2>
+<h2>18. Troubleshooting</h2>
 <table>
 <thead>
 <tr>
@@ -251,7 +260,7 @@ forge budget &quot;Biashara&quot; --approve 50 --reason &quot;Deep regulatory re
 </tr>
 </tbody>
 </table>
-<h2>18. Safety</h2>
+<h2>19. Safety</h2>
 <ul>
 <li>Do not commit <code>.forge/</code>, exports, credentials or customer data.</li>
 <li>Do not edit <code>events.jsonl</code> manually.</li>

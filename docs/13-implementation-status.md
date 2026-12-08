@@ -29,10 +29,15 @@ Date: 2026-12-08
 | Archify/Graphify/Playwright checks | Implemented | `forge doctor`; Graphify 0.9.128 and skill installed |
 | CLI and `/forge` command | Implemented | `src/forge/cli.py`, command protocol |
 | Live Run Inspector | Implemented | `forge serve`, SSE status stream, web dashboard |
+| Stage artifact contracts | Implemented | `src/forge/artifacts.py` |
+| Artifact registry and versions | Implemented | `.forge/artifact-registry.json` |
+| Hard gate artifact enforcement | Implemented | `delivery.gate` |
+| Artifact UI tab | Implemented | `/api/artifacts`, `/artifact/<id>` |
+| State migrations | Implemented | `src/forge/migrations.py`, `forge upgrade` |
 | Kilo Forge sidebar | Implemented | `packages/tui/src/feature-plugins/sidebar/forge.tsx` |
 | Derived live todos | Implemented | `status_view()` in `src/forge/ui.py` |
 | Export/import | Implemented | `forge export`, `forge import` |
-| Test suite | Implemented | 14 tests including full lifecycle |
+| Test suite | Implemented | 15 tests including full lifecycle |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
 ## Requirement trace
@@ -57,7 +62,7 @@ Date: 2026-12-08
 | `python -m ruff check src tests` | pass |
 | `python -m ruff format --check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 14 passed |
+| `python -m pytest` | 15 passed |
 | Full 16-stage synthetic lifecycle | pass |
 | Event-chain verification | pass |
 | HTML/PDF dossier | pass |

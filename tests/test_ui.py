@@ -25,6 +25,18 @@ def test_status_view_is_derived_and_revisioned(forge: Forge, project: tuple[dict
 def test_server_status_and_projects(forge: Forge, project: tuple[dict, Path]) -> None:
     _, root = project
     forge.run("active", "--path", str(root))
+    forge.run(
+        "artifact",
+        "--path",
+        str(root),
+        "--action",
+        "scaffold",
+        "--stage",
+        "intake",
+        "--complete",
+        "--register",
+        "--approve",
+    )
     Handler.config = forge_config(forge)
     Handler.initial = None
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -38,6 +50,15 @@ def test_server_status_and_projects(forge: Forge, project: tuple[dict, Path]) ->
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/projects", timeout=5) as response:
             projects = json.loads(response.read())
         assert len(projects) == 1
+        with urllib.request.urlopen(
+            f"http://127.0.0.1:{port}/api/artifacts", timeout=5
+        ) as response:
+            artifacts = json.loads(response.read())
+        assert artifacts["ok"] is True
+        assert len(artifacts["artifacts"]) == 1
+        preview = artifacts["artifacts"][0]["preview_url"]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}{preview}", timeout=5) as response:
+            assert response.status == 200
     finally:
         server.shutdown()
         server.server_close()
