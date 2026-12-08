@@ -80,6 +80,7 @@ def health() -> dict[str, Any]:
         "markitdown": False,
         "archify": archify_doctor(),
         "playwright": playwright_available(),
+        "graphify": bool(shutil.which("graphify")),
         "edge": bool(
             Path("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe").exists()
             or Path("C:/Program Files/Microsoft/Edge/Application/msedge.exe").exists()
