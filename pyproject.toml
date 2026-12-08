@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -24,17 +24,17 @@ classifiers = [
   "Topic :: Software Development :: Quality Assurance",
 ]
 dependencies = [
-  "markdown-it-py>=3.0",
+  "markdown-it-py>=4.3.0",
 ]
 
 [project.optional-dependencies]
-intake = ["markitdown[pdf,docx,xlsx,pptx]>=0.1.6"]
-pdf = ["playwright>=1.45"]
+intake = ["markitdown[pdf,docx,xlsx,pptx]>=0.1.10"]
+pdf = ["playwright>=1.65.3"]
 dev = [
-  "pytest>=8.3,<9",
-  "pytest-cov>=5.0",
-  "ruff>=0.8",
-  "mypy>=1.13",
+  "pytest>=9.2.0,<10",
+  "pytest-cov>=7.1.0",
+  "ruff>=0.17.6",
+  "mypy>=2.4.1",
 ]
 
 [project.scripts]
