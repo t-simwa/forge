@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import argparse
 import json
@@ -9,7 +9,7 @@ from typing import Any
 from . import __version__
 from .adapters import convert_document, health
 from .config import Config, ensure_writable_root, load_config
-from .core import ForgeError, copy_file, now, read_json, slugify, write_json
+from .core import ForgeError, copy_file, digest, now, read_json, slugify, write_json
 from .delivery import gate as gate_action
 from .delivery import plan as plan_delivery
 from .delivery import record_evidence, task_action
@@ -398,6 +398,15 @@ def cmd_docs(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 def cmd_repo(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     if args.summary:
         return {"ok": True, **repo_summary()}
+    if args.refresh:
+        from .repo_intel import load_matrix
+
+        rows = load_matrix()
+        target = config.home / "repo-matrix-snapshot.json"
+        write_json(
+            target, {"refreshed_at": now(), "count": len(rows), "hash": digest(rows), "rows": rows}
+        )
+        return {"ok": True, "path": str(target), "count": len(rows), "hash": digest(rows)}
     if args.export:
         path = export_matrix(Path(args.export))
         return {"ok": True, "path": str(path)}
@@ -619,6 +628,7 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--decision")
     x.add_argument("--limit", type=int, default=25)
     x.add_argument("--summary", action="store_true")
+    x.add_argument("--refresh", action="store_true")
     x.add_argument("--export")
     x.add_argument("--record")
     x.add_argument("--reason")
@@ -664,3 +674,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
