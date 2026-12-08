@@ -1,0 +1,288 @@
+# Forge user guide
+
+## 1. What Forge does
+
+Forge drives a software product through sixteen stages, from intake to operations. At each stage it:
+
+1. Asks for research before questions.
+2. Turns research into project-specific recommendations.
+3. Records the user's answers.
+4. Requires evidence before a gate can pass.
+5. Checkpoints every step.
+6. Produces documentation from the recorded state.
+
+## 2. Install and verify
+
+```powershell
+cd D:\Projects\forge
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev,intake,pdf]"
+forge doctor
+```
+
+`forge doctor` reports Python, MarkItDown, Archify, Playwright and Edge availability.
+
+## 3. Create a project
+
+```powershell
+forge --json init
+forge --json idea "A multi-tenant invoicing and reconciliation product for Kenyan SMEs" `
+  --name "Biashara" --profile product
+```
+
+Input variants:
+
+```powershell
+# Document intake through MarkItDown
+forge idea --name "Biashara" --doc "D:\plans\biashara.pdf"
+
+# Existing repository as brownfield input
+forge idea --name "Existing" --repo "D:\Projects\existing" --profile brownfield
+
+# Explicit root
+forge idea "Internal billing tool" --name "Billing" --root "D:\Projects\forge-projects\billing"
+```
+
+## 4. Inspect the next action
+
+```powershell
+forge --json next "Biashara"
+```
+
+The response contains:
+
+- `stage_research_request`;
+- `question_batches`;
+- `batch_research_required`;
+- `navigator`;
+- `next`.
+
+## 5. Research a stage
+
+```powershell
+forge --json research "Biashara" --stage opportunity --file research.json
+```
+
+Research schema:
+
+```json
+{
+  "status": "complete",
+  "synthesis": "What the evidence says.",
+  "sources": [
+    {
+      "url": "https://example.com/report",
+      "title": "Report",
+      "publish_date": "2026-01-01",
+      "excerpt": "Relevant excerpt.",
+      "confidence": "high"
+    }
+  ],
+  "claims": [
+    {
+      "claim": "A supported finding.",
+      "sources": ["https://example.com/report"],
+      "confidence": "high"
+    }
+  ]
+}
+```
+
+Forge rejects a claim without a source and a budget overrun without approval.
+
+## 6. Record recommendations
+
+```powershell
+forge --json recommend "Biashara" --stage opportunity --batch 1 --file recommendations.json
+```
+
+```json
+{
+  "research_status": "complete",
+  "questions": {
+    "segment": {
+      "recommended": ["smb"],
+      "reason": "The evidence points to 5–20 person businesses.",
+      "sources": ["https://example.com/evidence"]
+    }
+  }
+}
+```
+
+Rules:
+
+- all questions in the pending batch must be present;
+- values must exist;
+- recommendation counts must fit the question;
+- every recommendation needs a reason and a source;
+- insufficient evidence returns `recommended: []`.
+
+## 7. Answer questions
+
+```powershell
+forge answer "Biashara" --stage opportunity --question segment --value smb
+```
+
+For multi-select:
+
+```powershell
+forge answer "Biashara" --stage opportunity --question evidence `
+  --value interviews --value market-data
+```
+
+After an answer, run `forge next` again. If the next batch needs research, repeat steps 5–6.
+
+## 8. Evidence and gates
+
+Record a validation receipt:
+
+```powershell
+forge --json evidence "Biashara" --stage requirements --file evidence.json
+```
+
+```json
+{
+  "command": "python -m pytest",
+  "exit_code": 0,
+  "stdout": "42 passed",
+  "artifact_hashes": []
+}
+```
+
+Gate actions:
+
+```powershell
+forge gate "Biashara" --stage requirements --action pass
+forge gate "Biashara" --stage requirements --action conditional --reason "Two acceptance cases deferred"
+forge gate "Biashara" --stage requirements --action waive --reason "Prototype profile"
+```
+
+A plain pass requires at least one evidence record. Conditional pass and waiver require a reason.
+
+Advance:
+
+```powershell
+forge stage "Biashara" --stage requirements --action next
+```
+
+Skip and redo:
+
+```powershell
+forge stage "Biashara" --stage users --action skip --reason "Prototype has no external users"
+forge stage "Biashara" --stage users --action redo
+```
+
+Skip invalidates downstream gates. Redo archives the prior answers and research.
+
+## 9. Spec
+
+```powershell
+forge spec "Biashara" --action derive
+forge spec "Biashara" --action validate
+forge spec "Biashara" --action export --output "D:\Projects\biashara-spec"
+```
+
+The export bundle contains:
+
+```text
+spec.json
+requirements.md
+properties.md
+constitution.md
+plan.md
+tasks.md
+openspec/changes/
+```
+
+## 10. Delivery plan and tasks
+
+```powershell
+forge plan "Biashara"
+forge task "Biashara" --task <task-id> --action start
+forge task "Biashara" --task <task-id> --action complete --evidence-file task-evidence.json
+```
+
+A task cannot complete without evidence. A blocked task records the blocker.
+
+## 11. Documentation
+
+```powershell
+forge docs "Biashara" --format md,html,pdf
+```
+
+Outputs:
+
+```text
+.forge/docs/dossier.md
+.forge/docs/dossier.html
+.forge/docs/dossier.pdf
+```
+
+If PDF rendering is unavailable, Forge records a warning and preserves Markdown and HTML.
+
+## 12. Repository intelligence
+
+```powershell
+forge repo --summary
+forge repo --query "payments ledger"
+forge repo --query "document intake" --decision RUNTIME
+forge repo <project> --record microsoft/markitdown --decision RUNTIME --reason "Canonical document intake"
+```
+
+The matrix contains the top 500 buildable repositories plus relevant outside-top-500 supplements.
+
+## 13. Pause, resume and verify
+
+```powershell
+forge pause "Biashara" --reason "end of day"
+forge resume "Biashara"
+forge verify "Biashara"
+```
+
+`forge resume` reconstructs the checkpoint and next action. It never requires chat history.
+
+`forge verify` checks:
+
+- event sequence;
+- event hash chain;
+- previous-hash links;
+- file manifest.
+
+## 14. Export and import
+
+```powershell
+forge export "Biashara" --output "D:\backups\biashara.zip"
+forge import "D:\backups\biashara.zip" --root "D:\Projects\forge-projects\biashara-restored"
+```
+
+Exports contain project state and may contain sensitive design information. Treat them as confidential.
+
+## 15. Research budget
+
+```powershell
+forge budget "Biashara" --units 5
+forge budget "Biashara" --approve 50 --reason "Deep regulatory research"
+```
+
+Default limit: 25 units. The threshold warns before the limit.
+
+## 16. Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `project reference required` | Run inside the project or pass `--path`. |
+| `project is locked` | Another Forge process is writing. Inspect `.forge/lock`; do not delete a live lock. |
+| `gate cannot pass without evidence` | Record `forge evidence` first. |
+| `research budget exceeded` | Approve a larger budget with `forge budget`. |
+| `MarkItDown is not installed` | Reinstall with `pip install -e ".[intake]"`. |
+| PDF missing | Install Playwright and Edge, or use `--format md,html`. |
+| `event_corrupt` | Restore from export or a checkpoint; do not truncate the event log. |
+
+## 17. Safety
+
+- Do not commit `.forge/`, exports, credentials or customer data.
+- Do not edit `events.jsonl` manually.
+- Do not pass untrusted URLs to MarkItDown.
+- Do not waive a gate without a reason and follow-up task.
+- Do not claim a browser or visual check without evidence.

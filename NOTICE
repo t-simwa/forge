@@ -1,0 +1,11 @@
+﻿Forge
+Copyright 2026 Ted Simwa
+
+This product includes software developed by third parties:
+- markdown-it-py (MIT)
+- MarkItDown (MIT)
+- Archify (Apache-2.0)
+- Graphify (Apache-2.0)
+- Playwright (Apache-2.0)
+
+See the dependency manifests and upstream projects for full licence texts.

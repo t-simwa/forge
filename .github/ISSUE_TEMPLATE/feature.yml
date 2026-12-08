@@ -1,0 +1,29 @@
+﻿name: Feature request
+description: Propose a scoped capability or lifecycle change
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What engineering outcome is missing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe the smallest useful change.
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirement IDs
+      description: Which FR/NFR IDs does this advance?
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence plan
+      description: How will completion be verified?

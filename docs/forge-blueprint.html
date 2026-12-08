@@ -1,0 +1,2299 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forge — Requirements and Architecture Blueprint</title>
+<style>
+:root{--ink:#17202c;--navy:#0f2039;--navy2:#193458;--gold:#b7862f;--paper:#f5f1e8;--card:#fffdf8;--line:#c9d3df;--blue:#eaf1fa;--muted:#5d6878;--green:#166534;--red:#991b1b}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:12.5px/1.48 Georgia,serif}
+header{background:linear-gradient(135deg,#0d192b,#1b3155 55%,#3b2a46);color:#fff;padding:38px 30px 30px;border-bottom:5px solid var(--gold)}
+header h1{margin:0 0 8px;font:700 34px/1.12 Georgia,serif;letter-spacing:-.4px}header p{margin:5px 0;color:#dce7f4;max-width:1100px}
+.kicker{text-transform:uppercase;letter-spacing:.16em;font:700 10px/1.2 Arial,sans-serif;color:#e7c77d}
+.wrap{max-width:1180px;margin:0 auto;padding:20px}
+h1,h2,h3,h4{color:var(--navy);font-family:Georgia,serif}h2{font-size:21px;margin:30px 0 10px;border-bottom:2px solid var(--gold);padding-bottom:5px}h3{font-size:15px;margin:19px 0 6px}h4{font-size:13px;margin:14px 0 4px}
+p{margin:7px 0}a{color:#174a8b;text-decoration:none}a:hover{text-decoration:underline}
+code,pre{font-family:Consolas,"Cascadia Mono",monospace}code{background:#ece7db;padding:1px 4px;border-radius:3px;font-size:11px}pre{background:#0f1b2c;color:#e8eef7;padding:11px 13px;border-left:4px solid var(--gold);overflow:auto;font-size:10.7px;line-height:1.42}
+table{width:100%;border-collapse:collapse;background:var(--card);font-size:10.8px;line-height:1.37;margin:9px 0}th{background:var(--navy);color:#fff;text-align:left;padding:6px;vertical-align:top}td{border:1px solid var(--line);padding:5px 6px;vertical-align:top}tr:nth-child(even) td{background:var(--blue)}
+.num{text-align:right;white-space:nowrap}.toc{columns:2;column-gap:34px;background:var(--card);border:1px solid var(--line);padding:14px 18px}.toc a{display:block;padding:2px 0}
+.box{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--gold);padding:12px 15px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.metric{background:var(--card);border:1px solid var(--line);padding:10px}.metric b{display:block;font-size:20px;color:var(--navy)}
+.small{font-size:10.5px;color:var(--muted)}.chapter{page-break-before:always}footer{border-top:1px solid var(--line);margin-top:26px;padding:12px 0;color:var(--muted);font:10.5px Arial,sans-serif}
+@media print{body{background:#fff;font-size:9.4px}header{padding:18px}.wrap{max-width:none;padding:0 8px}h2{page-break-after:avoid}.chapter{page-break-before:always}table,pre,.box{break-inside:avoid}}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.toc{columns:1}}
+</style></head><body><header><div class="kicker">Requirements and architecture blueprint · 8 December 2026</div>
+<h1>Forge</h1><p>A research-first, spec-driven engine for taking a software product idea to a production-grade, evidence-backed release — and resuming at any point with full recall.</p>
+<p>Single user · Python core · Kilo `/forge` command · local-first · adaptive enterprise lifecycle · full checkpointing · 500-repository capability matrix.</p></header><div class="wrap"><h1>Contents</h1><div class="toc"><a href="#1-1-product-statement">1.1 Product statement</a><a href="#1-2-primary-user">1.2 Primary user</a><a href="#1-3-product-scope">1.3 Product scope</a><a href="#1-4-design-principles">1.4 Design principles</a><a href="#1-5-relationship-to-sdd-engine">1.5 Relationship to SDD Engine</a><a href="#1-6-relationship-to-kilo">1.6 Relationship to Kilo</a><a href="#1-7-non-goals">1.7 Non-goals</a><a href="#1-8-success-definition">1.8 Success definition</a><a href="#2-1-functional-requirements">2.1 Functional requirements</a><a href="#2-2-non-functional-requirements">2.2 Non-functional requirements</a><a href="#2-3-acceptance-criteria-for-the-blueprint">2.3 Acceptance criteria for the blueprint</a><a href="#3-1-lifecycle-profiles">3.1 Lifecycle profiles</a><a href="#3-2-stages">3.2 Stages</a><a href="#3-3-gate-rules">3.3 Gate rules</a><a href="#3-4-stage-navigator">3.4 Stage navigator</a><a href="#4-1-shape">4.1 Shape</a><a href="#4-2-package-layout">4.2 Package layout</a><a href="#4-3-core-domain-objects">4.3 Core domain objects</a><a href="#4-4-state-model">4.4 State model</a><a href="#4-5-event-types">4.5 Event types</a><a href="#4-6-command-surfaces">4.6 Command surfaces</a><a href="#4-7-module-boundaries">4.7 Module boundaries</a><a href="#4-8-model-and-research-execution">4.8 Model and research execution</a><a href="#4-9-repository-intelligence">4.9 Repository intelligence</a><a href="#4-10-security">4.10 Security</a><a href="#4-11-failure-handling">4.11 Failure handling</a><a href="#4-12-deployment">4.12 Deployment</a><a href="#5-1-principle">5.1 Principle</a><a href="#5-2-canonical-model">5.2 Canonical model</a><a href="#5-3-ears-forms">5.3 EARS forms</a><a href="#5-4-correctness-properties">5.4 Correctness properties</a><a href="#5-5-traceability">5.5 Traceability</a><a href="#5-6-spec-lifecycle">5.6 Spec lifecycle</a><a href="#5-7-spec-code-drift">5.7 Spec-code drift</a><a href="#5-8-ecosystem-interoperability">5.8 Ecosystem interoperability</a><a href="#5-9-anti-patterns">5.9 Anti-patterns</a><a href="#6-1-research-principle">6.1 Research principle</a><a href="#6-2-stage-research">6.2 Stage research</a><a href="#6-3-batch-research">6.3 Batch research</a><a href="#6-4-parallel-tool-usage">6.4 Parallel tool usage</a><a href="#6-5-evidence-ledger">6.5 Evidence ledger</a><a href="#6-6-contradictions">6.6 Contradictions</a><a href="#6-7-budget">6.7 Budget</a><a href="#6-8-question-contract">6.8 Question contract</a><a href="#6-9-recommendation-rules">6.9 Recommendation rules</a><a href="#6-10-brainstorm">6.10 Brainstorm</a><a href="#6-11-stop-conditions">6.11 Stop conditions</a><a href="#7-1-decision-model">7.1 Decision model</a><a href="#7-2-runtime-integrations-selected-for-v1">7.2 Runtime integrations selected for v1</a><a href="#7-3-patterns-to-borrow">7.3 Patterns to borrow</a><a href="#7-4-repo-to-stage-mapping">7.4 Repo-to-stage mapping</a><a href="#7-5-rejection-rules">7.5 Rejection rules</a><a href="#7-6-capability-matrix-schema">7.6 Capability matrix schema</a><a href="#7-7-refresh-policy">7.7 Refresh policy</a><a href="#8-1-requirement">8.1 Requirement</a><a href="#8-2-source-of-truth">8.2 Source of truth</a><a href="#8-3-checkpoint-triggers">8.3 Checkpoint triggers</a><a href="#8-4-checkpoint-content">8.4 Checkpoint content</a><a href="#8-5-resume-algorithm">8.5 Resume algorithm</a><a href="#8-6-crash-recovery">8.6 Crash recovery</a><a href="#8-7-project-registry">8.7 Project registry</a><a href="#8-8-pause-and-resume-contract">8.8 Pause and resume contract</a><a href="#8-9-invalidation">8.9 Invalidation</a><a href="#9-1-rule">9.1 Rule</a><a href="#9-2-per-stage-documentation">9.2 Per-stage documentation</a><a href="#9-3-decision-records">9.3 Decision records</a><a href="#9-4-evidence-records">9.4 Evidence records</a><a href="#9-5-combined-dossier">9.5 Combined dossier</a><a href="#9-6-artifact-manifest">9.6 Artifact manifest</a><a href="#9-7-documentation-standard">9.7 Documentation standard</a><a href="#9-8-completion-receipts">9.8 Completion receipts</a><a href="#10-1-status">10.1 Status</a><a href="#10-2-supported-input">10.2 Supported input</a><a href="#10-3-forge-policy">10.3 Forge policy</a><a href="#10-4-command-forms">10.4 Command forms</a><a href="#10-5-security">10.5 Security</a><a href="#10-6-limitations-and-fallback">10.6 Limitations and fallback</a><a href="#10-7-verification-evidence">10.7 Verification evidence</a><a href="#11-1-validation-order">11.1 Validation order</a><a href="#11-2-synthetic-pilot">11.2 Synthetic pilot</a><a href="#11-3-biashara-benchmark">11.3 Biashara benchmark</a><a href="#11-4-pilot-evidence">11.4 Pilot evidence</a><a href="#11-5-failure-criteria">11.5 Failure criteria</a><a href="#12-1-delivery-phases">12.1 Delivery phases</a><a href="#12-2-risk-register">12.2 Risk register</a><a href="#12-3-success-metrics">12.3 Success metrics</a><a href="#12-4-open-decisions-for-implementation">12.4 Open decisions for implementation</a></div><div class="box"><p><b>Status.</b> Implemented in Forge 0.1.0. The blueprint remains the design reference; the runtime, CLI, tests and private repository are in place.</p></div><section class="chapter"><h1>1. Vision and principles</h1>
+<h2 id="1-1-product-statement">1.1 Product statement</h2>
+<p>Forge is a local-first, single-user software product engineering engine. It takes a software idea, a plan or an existing codebase and drives it through an adaptive enterprise lifecycle from framing to production operation.</p>
+<p>Forge is not a chat wrapper around a coding model. It is a stateful engineering system: every stage has a contract, every question is informed by research, every recommendation has evidence, every artifact has a hash, and every gate has an explicit status.</p>
+<h2 id="1-2-primary-user">1.2 Primary user</h2>
+<p>One expert operator on this machine. Forge separates projects cleanly but does not implement teams, roles, billing or multi-tenant SaaS.</p>
+<h2 id="1-3-product-scope">1.3 Product scope</h2>
+<p>Forge handles:</p>
+<ul>
+<li>greenfield software products;</li>
+<li>brownfield products that already have code, users or operational constraints;</li>
+<li>product tiers from internal tool to revenue-bearing production service;</li>
+<li>software-only artefacts: web apps, APIs, services, platforms, CLIs, data products and automations.</li>
+</ul>
+<p>Forge does not handle physical products, pure business plans without software, or multi-tenant team collaboration in v1.</p>
+<h2 id="1-4-design-principles">1.4 Design principles</h2>
+<ol>
+<li><strong>Research precedes judgement.</strong> No stage recommendation is presented before evidence is gathered.</li>
+<li><strong>The spec is the contract.</strong> Requirements, properties, decisions and acceptance criteria are typed, versioned and traceable.</li>
+<li><strong>Gates are not decoration.</strong> A gate can pass, pass with conditions, fail or be waived only with a recorded reason.</li>
+<li><strong>Resume is a first-class feature.</strong> Every answer, artifact, research result, decision and gate is checkpointed.</li>
+<li><strong>Evidence outlives the session.</strong> Another session must be able to reconstruct why a decision was made.</li>
+<li><strong>Local-first by default.</strong> Network access, billed research and external side effects require explicit policy.</li>
+<li><strong>Selective integration.</strong> Prefer a small number of proven runtime dependencies and borrow patterns from the rest.</li>
+<li><strong>Independent validation.</strong> The agent that generates a change is not the only authority that accepts it.</li>
+<li><strong>Modular monolith.</strong> One deployable engine, clear module boundaries, no premature microservices.</li>
+<li><strong>Documentation is an artifact.</strong> A stage is not complete if its dossier section and evidence are missing.</li>
+</ol>
+<h2 id="1-5-relationship-to-sdd-engine">1.5 Relationship to SDD Engine</h2>
+<p>Forge is a separate product and repository. It may reuse proven ideas from SDD Engine — project registry, stage state, question contracts, batch research and evidence gates — but it does not import SDD Engine state, share its lifecycle or depend on its runtime.</p>
+<h2 id="1-6-relationship-to-kilo">1.6 Relationship to Kilo</h2>
+<p>Kilo is the authoring and interaction surface. The active Kilo model writes specs, research syntheses, code and documents. Forge owns:</p>
+<ul>
+<li>lifecycle state and gates;</li>
+<li>project registry and resume;</li>
+<li>research requests and evidence ledger;</li>
+<li>question batches and recommendations;</li>
+<li>spec traceability;</li>
+<li>artifact manifests and documentation;</li>
+<li>integration policy and capability matrix.</li>
+</ul>
+<p>Forge must remain usable from a terminal without Kilo, but the primary experience is <code>/forge</code> plus the <code>forge</code> CLI.</p>
+<h2 id="1-7-non-goals">1.7 Non-goals</h2>
+<ul>
+<li>multi-user collaboration and permissions;</li>
+<li>hosted SaaS operation of Forge itself;</li>
+<li>replacing a coding agent;</li>
+<li>automatic merge, deploy or purchase without approval;</li>
+<li>generic project management for non-software work;</li>
+<li>being a diagram editor or a document converter.</li>
+</ul>
+<h2 id="1-8-success-definition">1.8 Success definition</h2>
+<p>Forge succeeds when a new session can resume a paused project with full context, show the next required action, explain why it is next, and produce a gate-ready artifact package without reconstructing history from chat.</p>
+</section><section class="chapter"><h1>2. Requirements</h1>
+<p>Requirement IDs are stable. Every implementation task must cite the IDs it satisfies.</p>
+<h2 id="2-1-functional-requirements">2.1 Functional requirements</h2>
+<h3 id="project-and-idea-intake">Project and idea intake</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-001</td>
+<td>Forge shall create a project from an idea, plan, document, repository URL or local path.</td>
+</tr>
+<tr>
+<td>FR-002</td>
+<td>Forge shall register every project in a local registry with a stable ID, slug, root path and lifecycle profile.</td>
+</tr>
+<tr>
+<td>FR-003</td>
+<td>Forge shall support greenfield and brownfield projects.</td>
+</tr>
+<tr>
+<td>FR-004</td>
+<td>Forge shall preserve the original input, converted text and provenance.</td>
+</tr>
+<tr>
+<td>FR-005</td>
+<td>Forge shall allow a project to be paused at any checkpoint and resumed in another session without chat history.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="lifecycle-and-stage-control">Lifecycle and stage control</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-010</td>
+<td>Forge shall operate an adaptive lifecycle with stage selection based on project type, risk tier and existing assets.</td>
+</tr>
+<tr>
+<td>FR-011</td>
+<td>Forge shall expose the current stage, stage status, next action and blockers at all times.</td>
+</tr>
+<tr>
+<td>FR-012</td>
+<td>Forge shall support skip, redo, pause, resume and abort with recorded reasons and downstream invalidation.</td>
+</tr>
+<tr>
+<td>FR-013</td>
+<td>Forge shall require explicit gate approval before advancing across a major gate.</td>
+</tr>
+<tr>
+<td>FR-014</td>
+<td>Forge shall support conditional pass and waiver only with a written reason and expiry or follow-up task.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="research">Research</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-020</td>
+<td>Forge shall emit a stage research request before stage questions.</td>
+</tr>
+<tr>
+<td>FR-021</td>
+<td>Forge shall emit a batch research request before each question batch.</td>
+</tr>
+<tr>
+<td>FR-022</td>
+<td>Research requests shall include objectives, queries, preferred sources, project context, prior answers and required output schema.</td>
+</tr>
+<tr>
+<td>FR-023</td>
+<td>Forge shall record source URL, title, publication date when available, excerpt, retrieval date and content hash.</td>
+</tr>
+<tr>
+<td>FR-024</td>
+<td>Forge shall detect and record contradictions between sources.</td>
+</tr>
+<tr>
+<td>FR-025</td>
+<td>Forge shall enforce a per-project research budget and require approval before exceeding it.</td>
+</tr>
+<tr>
+<td>FR-026</td>
+<td>Forge shall support Parallel search, fetch and billed deep research, with deep research gated by policy.</td>
+</tr>
+<tr>
+<td>FR-027</td>
+<td>Forge shall reject recommendations that have no evidence or an explicit evidence-gap reason.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="questions-and-recommendations">Questions and recommendations</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-030</td>
+<td>Forge shall ask questions through the <code>question</code> tool, never as unstructured prose alone.</td>
+</tr>
+<tr>
+<td>FR-031</td>
+<td>Every option shall have a label, description and exclusivity/multiplicity contract.</td>
+</tr>
+<tr>
+<td>FR-032</td>
+<td>Forge shall recommend only the options judged best for the project, not every valid option.</td>
+</tr>
+<tr>
+<td>FR-033</td>
+<td>Recommendation count shall respect the question's minimum and maximum.</td>
+</tr>
+<tr>
+<td>FR-034</td>
+<td>Every recommendation shall include a project-specific reason, confidence and at least one source unless evidence is explicitly insufficient.</td>
+</tr>
+<tr>
+<td>FR-035</td>
+<td>Forge shall support defer-to-research and defer-to-discovery actions.</td>
+</tr>
+<tr>
+<td>FR-036</td>
+<td>Forge shall support a brainstorm mode that researches before generating options.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="spec-driven-development">Spec-driven development</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-040</td>
+<td>Forge shall maintain a canonical spec containing intent, scope, non-goals, constraints, requirements, properties, acceptance criteria and decisions.</td>
+</tr>
+<tr>
+<td>FR-041</td>
+<td>Requirements shall be expressible as EARS-style statements and testable correctness properties.</td>
+</tr>
+<tr>
+<td>FR-042</td>
+<td>Every implementation task shall link to requirement IDs and expected evidence.</td>
+</tr>
+<tr>
+<td>FR-043</td>
+<td>Forge shall detect specification drift when implementation changes invalidate a requirement or acceptance criterion.</td>
+</tr>
+<tr>
+<td>FR-044</td>
+<td>Forge shall import and export Spec Kit and OpenSpec-compatible artefacts.</td>
+</tr>
+<tr>
+<td>FR-045</td>
+<td>Forge shall support constitution, specify, clarify, plan, task, implement, verify and converge operations.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="architecture-and-delivery">Architecture and delivery</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-050</td>
+<td>Forge shall produce architecture decisions, boundaries, data model, interfaces, failure modes and non-functional targets.</td>
+</tr>
+<tr>
+<td>FR-051</td>
+<td>Forge shall produce a delivery plan decomposed into reviewable waves with explicit evidence and stop conditions.</td>
+</tr>
+<tr>
+<td>FR-052</td>
+<td>Forge shall support task execution in waves, with a checkpoint after each wave.</td>
+</tr>
+<tr>
+<td>FR-053</td>
+<td>Forge shall require tests, static checks and review evidence before a wave is complete.</td>
+</tr>
+<tr>
+<td>FR-054</td>
+<td>Forge shall record implementation decisions and deviations from plan.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="verification-and-production-readiness">Verification and production readiness</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-060</td>
+<td>Forge shall define gate-specific verification commands and acceptance evidence.</td>
+</tr>
+<tr>
+<td>FR-061</td>
+<td>Forge shall separate generation from acceptance.</td>
+</tr>
+<tr>
+<td>FR-062</td>
+<td>Forge shall run deterministic checks first and record their raw output.</td>
+</tr>
+<tr>
+<td>FR-063</td>
+<td>Forge shall refuse to mark a gate passed when required evidence is missing.</td>
+</tr>
+<tr>
+<td>FR-064</td>
+<td>Forge shall produce a production readiness review covering reliability, security, observability, backup/restore, rollback and operations.</td>
+</tr>
+<tr>
+<td>FR-065</td>
+<td>Forge shall produce release notes, migration plan and rollback plan before a production release gate.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="documentation-and-artefacts">Documentation and artefacts</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-070</td>
+<td>Forge shall maintain per-stage documentation, decisions and evidence.</td>
+</tr>
+<tr>
+<td>FR-071</td>
+<td>Forge shall generate a combined project dossier in HTML and PDF.</td>
+</tr>
+<tr>
+<td>FR-072</td>
+<td>Forge shall generate architecture and flow diagrams through Archify.</td>
+</tr>
+<tr>
+<td>FR-073</td>
+<td>Forge shall maintain a file manifest with hashes for every generated artifact.</td>
+</tr>
+<tr>
+<td>FR-074</td>
+<td>Forge shall allow a project package to be exported and imported.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="repository-intelligence">Repository intelligence</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-080</td>
+<td>Forge shall maintain a capability matrix for the 500-repo landscape plus outside additions.</td>
+</tr>
+<tr>
+<td>FR-081</td>
+<td>The matrix shall record capability, licence, maturity signal, integration mode and Forge module.</td>
+</tr>
+<tr>
+<td>FR-082</td>
+<td>Forge shall select runtime integrations only after fit, licence, security and maintenance review.</td>
+</tr>
+<tr>
+<td>FR-083</td>
+<td>Forge shall attribute borrowed patterns and avoid copying code without licence review.</td>
+</tr>
+<tr>
+<td>FR-084</td>
+<td>Forge shall update repository intelligence on an explicit refresh command, not on every project run.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-2-non-functional-requirements">2.2 Non-functional requirements</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NFR-001</td>
+<td>Resume from any checkpoint in a fresh process with no chat history.</td>
+</tr>
+<tr>
+<td>NFR-002</td>
+<td>No silent data loss: writes are atomic and the event log is append-only.</td>
+</tr>
+<tr>
+<td>NFR-003</td>
+<td>A project registry can be rebuilt from project state and manifests.</td>
+</tr>
+<tr>
+<td>NFR-004</td>
+<td>Local-first default; network actions are logged and policy-gated.</td>
+</tr>
+<tr>
+<td>NFR-005</td>
+<td>No secret, token or credential is written into project state, logs or documentation.</td>
+</tr>
+<tr>
+<td>NFR-006</td>
+<td>Project documents and evidence remain readable without Forge installed.</td>
+</tr>
+<tr>
+<td>NFR-007</td>
+<td>The CLI supports Windows PowerShell 5.1 and Node/Python tooling already on this machine.</td>
+</tr>
+<tr>
+<td>NFR-008</td>
+<td>A stage operation is idempotent: rerunning it does not duplicate state or artifacts.</td>
+</tr>
+<tr>
+<td>NFR-009</td>
+<td>All external facts in generated docs carry a source and retrieval date.</td>
+</tr>
+<tr>
+<td>NFR-010</td>
+<td>Forge can operate on projects with paths containing spaces.</td>
+</tr>
+<tr>
+<td>NFR-011</td>
+<td>Default project root is <code>D:\Projects\forge-projects</code>; an explicit override is required if unavailable.</td>
+</tr>
+<tr>
+<td>NFR-012</td>
+<td>Large documents are converted with MarkItDown, with a fallback path for structure-heavy PDFs.</td>
+</tr>
+<tr>
+<td>NFR-013</td>
+<td>A project can be locked to prevent two concurrent writers.</td>
+</tr>
+<tr>
+<td>NFR-014</td>
+<td>The engine must recover from an interrupted command on next start.</td>
+</tr>
+<tr>
+<td>NFR-015</td>
+<td>The user can inspect the exact next action and why it is required.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-3-acceptance-criteria-for-the-blueprint">2.3 Acceptance criteria for the blueprint</h2>
+<ul>
+<li>Every functional requirement is assigned to a module and a lifecycle stage.</li>
+<li>Every gate has a pass definition and evidence list.</li>
+<li>Every stage has entry criteria, exit criteria, questions, research, artifacts and documentation.</li>
+<li>Every state transition is resumable.</li>
+<li>Repo integration has an explicit decision for all 500 repositories.</li>
+<li>Biashara and Pesa-Settle can be mapped onto the lifecycle without changing the engine.</li>
+<li>MarkItDown is the default document intake and is required in global rules.</li>
+</ul>
+</section><section class="chapter"><h1>3. Lifecycle and gates</h1>
+<p>Forge uses an adaptive software product lifecycle informed by ISO/IEC/IEEE 12207, Stage-Gate, Google production readiness reviews, AI-DLC and spec-driven development. It is not a fixed waterfall: stages can overlap, iterate and recur, but every stage has a contract and every consequential boundary has a gate.</p>
+<h2 id="3-1-lifecycle-profiles">3.1 Lifecycle profiles</h2>
+<table>
+<thead>
+<tr>
+<th>Profile</th>
+<th>Use</th>
+<th>Mandatory stages</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prototype</td>
+<td>disposable validation or internal spike</td>
+<td>0, 1, 2, 4, 6, 7, 11, 12, 15</td>
+</tr>
+<tr>
+<td>Product</td>
+<td>production software with users</td>
+<td>0–15</td>
+</tr>
+<tr>
+<td>Regulated / money-critical</td>
+<td>payments, health, identity, compliance-sensitive</td>
+<td>0–15 plus enhanced security, audit and reliability gates</td>
+</tr>
+<tr>
+<td>Brownfield</td>
+<td>existing product or codebase</td>
+<td>0, 1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 with baseline evidence</td>
+</tr>
+</tbody>
+</table>
+<p>The profile is selected during intake and can be upgraded when risk increases. It cannot be silently downgraded after a production gate without a recorded decision.</p>
+<h2 id="3-2-stages">3.2 Stages</h2>
+<h3 id="stage-0-intake-and-framing">Stage 0 — Intake and framing</h3>
+<p><strong>Purpose:</strong> turn a raw idea, document or repository into a bounded project.</p>
+<p><strong>Inputs:</strong> idea text, plan, documents, repository, prior product state.</p>
+<p><strong>Activities:</strong> MarkItDown intake, provenance capture, project profile selection, initial scope and non-goals, stakeholder and constraint capture.</p>
+<p><strong>Artifacts:</strong> <code>project.json</code>, <code>inputs/manifest.json</code>, <code>intake.md</code>, initial risk and tier.</p>
+<p><strong>Exit:</strong> project is registered; source provenance is complete; profile is selected.</p>
+<p><strong>Gate G0 — Framing:</strong> the project has a name, scope, non-goals, owner, profile and source inventory.</p>
+<h3 id="stage-1-opportunity-and-market-research">Stage 1 — Opportunity and market research</h3>
+<p><strong>Purpose:</strong> establish whether the problem is real and worth solving.</p>
+<p><strong>Research:</strong> market evidence, competitors, substitutes, demand signals, pricing, distribution, regulatory context.</p>
+<p><strong>Artifacts:</strong> <code>research/market.md</code>, <code>research/competitors.csv</code>, <code>evidence/sources.json</code>, opportunity brief.</p>
+<p><strong>Exit:</strong> problem statement, target segment and evidence quality are explicit.</p>
+<p><strong>Gate G1 — Opportunity:</strong> the problem has credible evidence and a defined target user; unresolved uncertainty is listed.</p>
+<h3 id="stage-2-users-jobs-and-domain-evidence">Stage 2 — Users, jobs and domain evidence</h3>
+<p><strong>Purpose:</strong> understand users, jobs, workflows and domain constraints before designing a solution.</p>
+<p><strong>Research:</strong> interviews, support data, public research, workflow observations, domain rules.</p>
+<p><strong>Artifacts:</strong> personas, jobs-to-be-done, journey map, glossary, domain rules, assumptions register.</p>
+<p><strong>Exit:</strong> the primary job and success outcome are testable.</p>
+<p><strong>Gate G2 — User evidence:</strong> the primary job, user segment and measurable outcome are supported by evidence.</p>
+<h3 id="stage-3-feasibility-and-constraints">Stage 3 — Feasibility and constraints</h3>
+<p><strong>Purpose:</strong> test technical, operational, legal and economic feasibility.</p>
+<p><strong>Research:</strong> technical spikes, vendor and licence review, data availability, regulatory obligations, delivery constraints.</p>
+<p><strong>Artifacts:</strong> feasibility memo, constraint register, build/buy/partner analysis, risk register.</p>
+<p><strong>Exit:</strong> fatal constraints are known; unresolved feasibility questions have experiments.</p>
+<p><strong>Gate G3 — Feasibility:</strong> no unmitigated fatal constraint; experiments have owners and stop conditions.</p>
+<h3 id="stage-4-business-case-and-success-metrics">Stage 4 — Business case and success metrics</h3>
+<p><strong>Purpose:</strong> define the value case and the measurement contract.</p>
+<p><strong>Artifacts:</strong> business case, unit economics, success metrics, leading/lagging indicators, kill criteria, budget.</p>
+<p><strong>Exit:</strong> the project has a measurable definition of success and a stop condition.</p>
+<p><strong>Gate G4 — Business case:</strong> value, cost, risk and success metrics are coherent; spend boundary is recorded.</p>
+<h3 id="stage-5-product-constitution">Stage 5 — Product constitution</h3>
+<p><strong>Purpose:</strong> define non-negotiable quality, security, privacy, accessibility, reliability and engineering standards.</p>
+<p><strong>Artifacts:</strong> <code>constitution.md</code>, quality attributes, architecture principles, coding and review standards, definition of done.</p>
+<p><strong>Exit:</strong> the constitution is versioned and accepted.</p>
+<p><strong>Gate G5 — Constitution:</strong> the project has enforceable principles and a definition of done.</p>
+<h3 id="stage-6-requirements-and-acceptance-properties">Stage 6 — Requirements and acceptance properties</h3>
+<p><strong>Purpose:</strong> convert intent into a testable specification.</p>
+<p><strong>Artifacts:</strong> EARS requirements, invariants, correctness properties, acceptance criteria, non-goals, edge cases, traceability IDs.</p>
+<p><strong>Exit:</strong> every must-have requirement has an acceptance method; ambiguities are resolved or explicitly deferred.</p>
+<p><strong>Gate G6 — Specification:</strong> requirements are testable, traceable and consistent with the constitution.</p>
+<h3 id="stage-7-domain-model-and-architecture">Stage 7 — Domain model and architecture</h3>
+<p><strong>Purpose:</strong> define boundaries, data, interfaces, failure modes and quality tactics.</p>
+<p><strong>Research:</strong> candidate architectures, prior art, repository capability matrix, platform constraints.</p>
+<p><strong>Artifacts:</strong> context diagram, component model, data model, API contracts, ADRs, threat model input, non-functional targets.</p>
+<p><strong>Exit:</strong> architecture satisfies the quality attributes and has explicit trade-offs.</p>
+<p><strong>Gate G7 — Architecture:</strong> boundaries, data ownership, interfaces, failure behaviour and quality tactics are reviewable.</p>
+<h3 id="stage-8-security-privacy-and-compliance">Stage 8 — Security, privacy and compliance</h3>
+<p><strong>Purpose:</strong> make trust boundaries and obligations explicit.</p>
+<p><strong>Artifacts:</strong> threat model, data classification, auth model, secrets model, retention/deletion, compliance register, abuse cases.</p>
+<p><strong>Exit:</strong> high-risk threats have controls and verification methods.</p>
+<p><strong>Gate G8 — Trust:</strong> no unresolved critical threat; compliance obligations have owners and evidence.</p>
+<h3 id="stage-9-data-and-integration-design">Stage 9 — Data and integration design</h3>
+<p><strong>Purpose:</strong> define persistence, migrations, integration contracts and failure handling.</p>
+<p><strong>Artifacts:</strong> schema, migration plan, idempotency model, event/outbox design, external adapter contracts, data lifecycle.</p>
+<p><strong>Exit:</strong> data flows and failure modes are testable.</p>
+<p><strong>Gate G9 — Data and integration:</strong> schemas, migrations, retries, idempotency and external contracts are reviewable.</p>
+<h3 id="stage-10-delivery-plan-and-backlog">Stage 10 — Delivery plan and backlog</h3>
+<p><strong>Purpose:</strong> decompose the work into reviewable waves with evidence.</p>
+<p><strong>Artifacts:</strong> wave plan, tasks linked to requirements, dependencies, test strategy, environment plan, release slices.</p>
+<p><strong>Exit:</strong> each wave has a reviewable outcome, validation command and stop condition.</p>
+<p><strong>Gate G10 — Plan readiness:</strong> the first wave is implementation-ready and the backlog is traceable.</p>
+<h3 id="stage-11-implementation-waves">Stage 11 — Implementation waves</h3>
+<p><strong>Purpose:</strong> build in small, reviewable increments.</p>
+<p><strong>Activities:</strong> generate code and tests, run checks, record evidence, update docs, manage deviations.</p>
+<p><strong>Exit:</strong> each wave satisfies its task contract; no known critical defect is hidden.</p>
+<p><strong>Gate G11 — Wave complete:</strong> code, tests, static checks, review evidence and docs are present.</p>
+<h3 id="stage-12-verification-and-evaluation">Stage 12 — Verification and evaluation</h3>
+<p><strong>Purpose:</strong> establish that the product meets the specification and user outcome.</p>
+<p><strong>Artifacts:</strong> test report, coverage of money/critical paths, property tests, browser/E2E evidence, load results, usability/eval results, defect register.</p>
+<p><strong>Exit:</strong> acceptance criteria pass or have approved exceptions.</p>
+<p><strong>Gate G12 — Verification:</strong> acceptance evidence is complete and reproducible.</p>
+<h3 id="stage-13-production-readiness">Stage 13 — Production readiness</h3>
+<p><strong>Purpose:</strong> prove the product can be operated safely.</p>
+<p><strong>Artifacts:</strong> production readiness review, SLOs, dashboards, alerts, runbooks, backup/restore rehearsal, rollback, capacity, incident plan, security review.</p>
+<p><strong>Exit:</strong> operational ownership, observability and recovery are demonstrated.</p>
+<p><strong>Gate G13 — Production readiness:</strong> reliability, security, observability, backup/restore and rollback are evidenced.</p>
+<h3 id="stage-14-release-and-migration">Stage 14 — Release and migration</h3>
+<p><strong>Purpose:</strong> ship the exact tested artifact.</p>
+<p><strong>Artifacts:</strong> release notes, versioned artifact, migration/rollback plan, deployment receipt, approval record.</p>
+<p><strong>Exit:</strong> the released artifact hash matches the verified artifact.</p>
+<p><strong>Gate G14 — Release:</strong> artifact identity, migration, rollback and approval are complete.</p>
+<h3 id="stage-15-operate-learn-and-evolve">Stage 15 — Operate, learn and evolve</h3>
+<p><strong>Purpose:</strong> run the product and feed evidence back into the lifecycle.</p>
+<p><strong>Artifacts:</strong> incident reviews, metric reviews, user feedback, cost review, maintenance backlog, deprecation/retirement decisions.</p>
+<p><strong>Exit:</strong> ongoing operation has owners, metrics and a next decision.</p>
+<p><strong>Gate G15 — Operate:</strong> the product has live health, learning and maintenance loops.</p>
+<h2 id="3-3-gate-rules">3.3 Gate rules</h2>
+<p>A gate result is one of:</p>
+<ul>
+<li><strong>PASS</strong> — every required criterion has evidence.</li>
+<li><strong>PASS WITH CONDITIONS</strong> — minor gaps with an owner, deadline and follow-up task.</li>
+<li><strong>FAIL</strong> — a required criterion is unmet.</li>
+<li><strong>WAIVED</strong> — a recorded human decision with rationale and expiry.</li>
+</ul>
+<p>Rules:</p>
+<ol>
+<li>No gate passes on prose alone; evidence must be named and linked.</li>
+<li>A failed gate stops forward movement but does not stop research or repair.</li>
+<li>A waiver expires and creates a follow-up task.</li>
+<li>Downstream gates are invalidated when an upstream decision changes materially.</li>
+<li>A gate record includes inputs, evidence, decision, approver, timestamp and hash.</li>
+</ol>
+<h2 id="3-4-stage-navigator">3.4 Stage navigator</h2>
+<p>Every stage response includes:</p>
+<ul>
+<li>all stages and status;</li>
+<li>current stage and gate;</li>
+<li>next required action;</li>
+<li>blockers;</li>
+<li>skip, redo, pause, resume and return actions.</li>
+</ul>
+<p>Skipping a mandatory stage is allowed only with a recorded reason and invalidates all downstream gates that depend on it.</p>
+</section><section class="chapter"><h1>4. Architecture</h1>
+<h2 id="4-1-shape">4.1 Shape</h2>
+<p>Forge is a Python modular monolith with a CLI and a Kilo slash-command surface. It uses an append-only event log as the source of truth, a SQLite index for fast queries, and content-addressed artifacts for evidence and documents. No microservices, no database server and no background daemon are required.</p>
+<pre><code class="language-text">Kilo /forge ──► Kilo agent ──► Forge request ──► research / question / spec / gate
+                                      │
+                                      ▼
+                               Forge engine (Python)
+                         ┌────────────┼────────────┐
+                         ▼            ▼            ▼
+                    event log     SQLite index   artifact store
+                         │
+                         ▼
+                 project dossier + evidence + manifests
+</code></pre>
+<h2 id="4-2-package-layout">4.2 Package layout</h2>
+<pre><code class="language-text">forge/
+  pyproject.toml
+  src/forge/
+    cli.py                 command dispatch and JSON output
+    config.py              paths, policy, budgets, feature flags
+    core/
+      ids.py               stable IDs and hashes
+      clock.py
+      errors.py
+      atomic.py            atomic writes and locks
+    registry/
+      registry.py          project registry, mirror, relocate
+    lifecycle/
+      profiles.py          prototype/product/regulated/brownfield
+      stages.py            stage definitions and navigator
+      gates.py             gate definitions, results, waivers
+      transitions.py       stage transitions and invalidation
+    state/
+      event_log.py         append-only JSONL events
+      projector.py         rebuild state from events
+      snapshots.py         checkpoints and integrity
+      lock.py              single-writer project lock
+    research/
+      requests.py          stage and batch research request builders
+      ledger.py            sources, claims, contradictions, budget
+      budget.py            spend approval and usage
+      decisions.py         recommendation acceptance/rejection
+    questions/
+      batches.py           adaptive batching and counts
+      contracts.py         question/option schema
+      recommendations.py   evidence-backed recommendations
+    spec/
+      model.py             intent, requirements, properties, tasks
+      ears.py              EARS requirement parser/validator
+      trace.py             requirement ↔ task ↔ evidence links
+      interop.py           Spec Kit and OpenSpec import/export
+      drift.py             spec/code drift checks
+    delivery/
+      waves.py             wave plan and task contracts
+      evidence.py          command receipts and hashes
+      gates.py             deterministic check orchestration
+    docs/
+      dossier.py           combined project documentation
+      render.py            Markdown → HTML/PDF
+      adr.py               decision records
+    repo_intel/
+      matrix.py            capability matrix load/query
+      scoring.py           fit, licence, maintenance, risk
+      refresh.py           explicit refresh workflow
+    adapters/
+      markitdown_adapter.py
+      archify_adapter.py
+      graphify_adapter.py
+      playwright_adapter.py
+      speckit_adapter.py
+      openspec_adapter.py
+    policy/
+      network.py
+      secrets.py
+      approvals.py
+  tests/
+  docs/
+  commands/
+    forge.md               Kilo slash command protocol
+</code></pre>
+<h2 id="4-3-core-domain-objects">4.3 Core domain objects</h2>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Identity</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Project</td>
+<td><code>prj_&lt;ulid&gt;</code></td>
+<td>root, slug, profile, status, current stage, policy</td>
+</tr>
+<tr>
+<td>StageRun</td>
+<td><code>stg_&lt;ulid&gt;</code></td>
+<td>one stage execution with entry/exit and gate</td>
+</tr>
+<tr>
+<td>Question</td>
+<td><code>q_&lt;stable&gt;</code></td>
+<td>prompt, type, options, recommendation contract</td>
+</tr>
+<tr>
+<td>Answer</td>
+<td><code>ans_&lt;ulid&gt;</code></td>
+<td>selected values, user note, timestamp</td>
+</tr>
+<tr>
+<td>ResearchRequest</td>
+<td><code>rr_&lt;ulid&gt;</code></td>
+<td>stage or batch research objective and schema</td>
+</tr>
+<tr>
+<td>Source</td>
+<td><code>src_&lt;hash&gt;</code></td>
+<td>URL, title, date, excerpt, retrieval time, hash</td>
+</tr>
+<tr>
+<td>Claim</td>
+<td><code>clm_&lt;hash&gt;</code></td>
+<td>normalized finding linked to sources</td>
+</tr>
+<tr>
+<td>Recommendation</td>
+<td><code>rec_&lt;ulid&gt;</code></td>
+<td>selected option, reason, confidence, sources</td>
+</tr>
+<tr>
+<td>Decision</td>
+<td><code>dec_&lt;ulid&gt;</code></td>
+<td>accepted/rejected/deferred choice with context</td>
+</tr>
+<tr>
+<td>Spec</td>
+<td><code>spec_&lt;version&gt;</code></td>
+<td>canonical typed specification</td>
+</tr>
+<tr>
+<td>Requirement</td>
+<td><code>req_&lt;stable&gt;</code></td>
+<td>EARS requirement and acceptance</td>
+</tr>
+<tr>
+<td>Property</td>
+<td><code>prop_&lt;stable&gt;</code></td>
+<td>invariant or correctness property</td>
+</tr>
+<tr>
+<td>Task</td>
+<td><code>tsk_&lt;ulid&gt;</code></td>
+<td>wave task linked to requirements</td>
+</tr>
+<tr>
+<td>Evidence</td>
+<td><code>ev_&lt;hash&gt;</code></td>
+<td>command, output, artifact hash, timestamp</td>
+</tr>
+<tr>
+<td>GateResult</td>
+<td><code>gate_&lt;ulid&gt;</code></td>
+<td>pass/conditional/fail/waived with evidence</td>
+</tr>
+<tr>
+<td>Artifact</td>
+<td><code>art_&lt;hash&gt;</code></td>
+<td>content-addressed file with media type and manifest</td>
+</tr>
+<tr>
+<td>Checkpoint</td>
+<td><code>cp_&lt;ulid&gt;</code></td>
+<td>full project state digest and event offset</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-4-state-model">4.4 State model</h2>
+<p>Project source of truth:</p>
+<pre><code class="language-text">&lt;project&gt;/.forge/
+  project.json
+  events.jsonl
+  index.sqlite
+  lock
+  state/
+    current.json
+    checkpoints/&lt;event-offset&gt;.json
+  stages/&lt;stage-id&gt;/
+    stage.json
+    questions.json
+    answers.json
+    research/
+      request.json
+      sources.json
+      synthesis.md
+      contradictions.json
+    gate.json
+  spec/
+    constitution.md
+    spec.json
+    requirements.md
+    properties.md
+    tasks.json
+    trace.json
+  delivery/
+    waves.json
+    tasks/&lt;task-id&gt;/
+      contract.json
+      result.json
+      evidence.json
+  docs/
+    dossier.md
+    dossier.html
+    dossier.pdf
+    decisions/ADR-*.md
+  artifacts/
+    &lt;sha256&gt;.&lt;ext&gt;
+  manifests/
+    files.json
+  exports/
+</code></pre>
+<p><code>events.jsonl</code> is append-only and is the authoritative history. <code>current.json</code>, <code>index.sqlite</code> and snapshots are projections that can be rebuilt. Artifacts are immutable and referenced by hash.</p>
+<h2 id="4-5-event-types">4.5 Event types</h2>
+<pre><code class="language-text">project.created
+project.profile.changed
+project.relocated
+project.locked
+stage.entered
+stage.paused
+stage.skipped
+stage.redone
+question.batch.created
+question.answered
+question.deferred
+research.requested
+research.source.recorded
+research.synthesis.recorded
+research.contradiction.recorded
+recommendation.recorded
+recommendation.rejected
+spec.created
+spec.requirement.changed
+spec.property.changed
+spec.drift.detected
+decision.recorded
+task.planned
+task.started
+task.completed
+evidence.recorded
+gate.opened
+gate.passed
+gate.conditional
+gate.failed
+gate.waived
+artifact.created
+checkpoint.created
+project.exported
+project.imported
+</code></pre>
+<p>Every event carries <code>id</code>, <code>type</code>, <code>project_id</code>, <code>stage_id</code>, <code>timestamp</code>, <code>actor</code>, <code>payload</code>, <code>prev_hash</code> and <code>hash</code>. Hash chaining detects tampering and accidental truncation.</p>
+<h2 id="4-6-command-surfaces">4.6 Command surfaces</h2>
+<h3 id="cli">CLI</h3>
+<pre><code class="language-text">forge init
+forge idea &quot;...&quot; | --file &lt;path&gt; | --repo &lt;path/url&gt; | --doc &lt;path&gt;
+forge projects [--json]
+forge open &lt;project&gt;
+forge resume &lt;project&gt; [--stage &lt;stage&gt;]
+forge status &lt;project&gt; [--json]
+forge stage &lt;project&gt; --action next|skip|redo|pause|resume
+forge research &lt;project&gt; --stage &lt;stage&gt; [--batch &lt;n&gt;]
+forge answer &lt;project&gt; --stage &lt;stage&gt; --question &lt;qid&gt; --value &lt;v&gt;...
+forge recommend &lt;project&gt; --stage &lt;stage&gt; --batch &lt;n&gt; --file &lt;json&gt;
+forge spec &lt;project&gt; --action show|validate|export|import
+forge plan &lt;project&gt;
+forge task &lt;project&gt; --wave &lt;n&gt; [--task &lt;id&gt;]
+forge gate &lt;project&gt; --stage &lt;stage&gt; --action open|pass|conditional|fail|waive
+forge evidence &lt;project&gt; --stage &lt;stage&gt; --file &lt;json&gt;
+forge docs &lt;project&gt; [--format html,pdf]
+forge repo &lt;project&gt; --query &lt;capability&gt;
+forge export &lt;project&gt; --output &lt;zip&gt;
+forge import &lt;zip&gt; --root &lt;path&gt;
+forge doctor
+forge menu
+</code></pre>
+<p>Every command supports <code>--json</code> and returns a stable JSON envelope with <code>ok</code>, <code>project</code>, <code>stage</code>, <code>next</code>, <code>warnings</code> and <code>data</code>.</p>
+<h3 id="kilo-slash-command">Kilo slash command</h3>
+<p><code>/forge</code> opens a menu:</p>
+<ol>
+<li>Start a product</li>
+<li>Resume a product</li>
+<li>Explore lifecycle</li>
+<li>Repository intelligence</li>
+</ol>
+<p>The command protocol requires research before questions, gate approvals, checkpointing and documentation updates.</p>
+<h2 id="4-7-module-boundaries">4.7 Module boundaries</h2>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Owns</th>
+<th>Must not own</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>registry</code></td>
+<td>project discovery, relocation, locks</td>
+<td>stage logic</td>
+</tr>
+<tr>
+<td><code>lifecycle</code></td>
+<td>stages, profiles, gates, transitions</td>
+<td>research content</td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td>event log, snapshots, rebuild</td>
+<td>business decisions</td>
+</tr>
+<tr>
+<td><code>research</code></td>
+<td>requests, evidence, budgets</td>
+<td>question wording</td>
+</tr>
+<tr>
+<td><code>questions</code></td>
+<td>batches, recommendations</td>
+<td>spec rendering</td>
+</tr>
+<tr>
+<td><code>spec</code></td>
+<td>requirements, properties, traceability</td>
+<td>code generation</td>
+</tr>
+<tr>
+<td><code>delivery</code></td>
+<td>waves, tasks, evidence</td>
+<td>architecture decisions</td>
+</tr>
+<tr>
+<td><code>docs</code></td>
+<td>dossier and ADR rendering</td>
+<td>source of truth</td>
+</tr>
+<tr>
+<td><code>repo_intel</code></td>
+<td>capability matrix and scoring</td>
+<td>runtime integration</td>
+</tr>
+<tr>
+<td><code>adapters</code></td>
+<td>external tools</td>
+<td>domain policy</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-8-model-and-research-execution">4.8 Model and research execution</h2>
+<p>Forge does not call a model directly in v1. It emits structured requests; the active Kilo agent completes them and records the result through the CLI. This keeps model credentials, cost and execution inside Kilo while Forge owns state and evidence.</p>
+<p>Forge may add an optional provider adapter later, but it must not become the only path.</p>
+<h2 id="4-9-repository-intelligence">4.9 Repository intelligence</h2>
+<p>The engine loads <code>forge-repo-capability-matrix.csv</code> into SQLite at startup. Queries return candidates by stage, capability, licence, language, maturity and integration mode. A project decision is recorded when a repo is adopted or rejected.</p>
+<p>Integration modes:</p>
+<ul>
+<li><strong>RUNTIME</strong> — direct dependency or adapter.</li>
+<li><strong>INTEROP</strong> — import/export or protocol compatibility.</li>
+<li><strong>PATTERN</strong> — design is borrowed with attribution.</li>
+<li><strong>REFERENCE</strong> — consulted, not integrated.</li>
+<li><strong>EVALUATE</strong> — promising but needs a spike.</li>
+<li><strong>REJECT</strong> — wrong fit, licence or risk.</li>
+</ul>
+<h2 id="4-10-security">4.10 Security</h2>
+<ul>
+<li>No secrets in state or logs; redact patterns at write time.</li>
+<li>Paths are resolved and constrained to the project root for generated artifacts.</li>
+<li>MarkItDown is called with trusted local paths only; untrusted inputs require narrow <code>convert_stream</code> or a sandbox.</li>
+<li>External URLs are untrusted data; never execute page instructions.</li>
+<li>Network calls are policy-gated and logged.</li>
+<li>Project lock prevents concurrent writers.</li>
+<li>Export and import verify hashes before merging.</li>
+</ul>
+<h2 id="4-11-failure-handling">4.11 Failure handling</h2>
+<ul>
+<li>Atomic write: temp file, flush, rename.</li>
+<li>Event append: single writer, fsync, hash chain.</li>
+<li>Interrupted command: on next start, detect incomplete event and recover from last checkpoint.</li>
+<li>Missing artifact: block gate and require regeneration.</li>
+<li>Corrupt index: rebuild from event log.</li>
+<li>Corrupt event log: stop, surface integrity error, never silently truncate.</li>
+</ul>
+<h2 id="4-12-deployment">4.12 Deployment</h2>
+<p>V1 runs as a local Python package with a console script. Optional adapters are installed separately. No server is required. A local web view can be added later without changing the domain model.</p>
+</section><section class="chapter"><h1>5. Spec-driven development</h1>
+<h2 id="5-1-principle">5.1 Principle</h2>
+<p>The specification is the durable contract between intent and implementation. Code is one output of the contract, not the contract itself.</p>
+<h2 id="5-2-canonical-model">5.2 Canonical model</h2>
+<pre><code class="language-json">{
+  &quot;spec_version&quot;: 1,
+  &quot;project_id&quot;: &quot;prj_...&quot;,
+  &quot;intent&quot;: {
+    &quot;problem&quot;: &quot;&quot;,
+    &quot;users&quot;: [],
+    &quot;outcomes&quot;: [],
+    &quot;non_goals&quot;: []
+  },
+  &quot;constraints&quot;: [],
+  &quot;requirements&quot;: [
+    {
+      &quot;id&quot;: &quot;REQ-001&quot;,
+      &quot;type&quot;: &quot;functional&quot;,
+      &quot;ears&quot;: &quot;When &lt;trigger&gt;, the &lt;system&gt; shall &lt;response&gt;.&quot;,
+      &quot;rationale&quot;: &quot;&quot;,
+      &quot;acceptance&quot;: [&quot;AC-001&quot;],
+      &quot;priority&quot;: &quot;must&quot;,
+      &quot;source&quot;: &quot;src_...&quot;
+    }
+  ],
+  &quot;properties&quot;: [
+    {
+      &quot;id&quot;: &quot;PROP-001&quot;,
+      &quot;statement&quot;: &quot;No cross-tenant read is possible.&quot;,
+      &quot;verification&quot;: &quot;property test + adversarial query suite&quot;
+    }
+  ],
+  &quot;decisions&quot;: [&quot;ADR-001&quot;],
+  &quot;tasks&quot;: [&quot;TSK-001&quot;],
+  &quot;trace&quot;: {
+    &quot;REQ-001&quot;: {&quot;tasks&quot;: [&quot;TSK-001&quot;], &quot;evidence&quot;: []}
+  }
+}
+</code></pre>
+<h2 id="5-3-ears-forms">5.3 EARS forms</h2>
+<p>Use EARS-style requirements because they expose triggers and outcomes:</p>
+<ul>
+<li><strong>Ubiquitous:</strong> The system shall …</li>
+<li><strong>Event-driven:</strong> When &lt;trigger&gt;, the system shall …</li>
+<li><strong>State-driven:</strong> While &lt;state&gt;, the system shall …</li>
+<li><strong>Unwanted behaviour:</strong> If &lt;condition&gt;, the system shall …</li>
+<li><strong>Optional feature:</strong> Where &lt;feature is enabled&gt;, the system shall …</li>
+</ul>
+<p>Reject vague requirements such as “handle errors gracefully” unless they are converted into observable behaviour.</p>
+<h2 id="5-4-correctness-properties">5.4 Correctness properties</h2>
+<p>Every money path, state machine, tenancy boundary and idempotent operation gets at least one property. Properties are verified by property-based tests, adversarial suites or formal invariants where practical.</p>
+<p>Examples:</p>
+<ul>
+<li>replaying an accepted request produces one logical outcome;</li>
+<li>a failed external call never reports success;</li>
+<li>all ledger transactions balance;</li>
+<li>a tenant can never read another tenant’s row;</li>
+<li>any terminal state is reachable only through legal transitions.</li>
+</ul>
+<h2 id="5-5-traceability">5.5 Traceability</h2>
+<p>Every task references:</p>
+<ul>
+<li>requirement IDs;</li>
+<li>files or components it may change;</li>
+<li>non-goals;</li>
+<li>validation command;</li>
+<li>expected evidence;</li>
+<li>stop condition.</li>
+</ul>
+<p>A task is not complete until its evidence is recorded and linked.</p>
+<h2 id="5-6-spec-lifecycle">5.6 Spec lifecycle</h2>
+<pre><code class="language-text">constitution → specify → clarify → plan → tasks → implement → verify → converge
+</code></pre>
+<ul>
+<li><strong>Constitution:</strong> principles and quality attributes.</li>
+<li><strong>Specify:</strong> behaviour and acceptance.</li>
+<li><strong>Clarify:</strong> resolve ambiguity with research and questions.</li>
+<li><strong>Plan:</strong> architecture and delivery.</li>
+<li><strong>Tasks:</strong> reviewable waves.</li>
+<li><strong>Implement:</strong> code and tests.</li>
+<li><strong>Verify:</strong> independent checks.</li>
+<li><strong>Converge:</strong> reconcile implementation, spec and docs.</li>
+</ul>
+<h2 id="5-7-spec-code-drift">5.7 Spec-code drift</h2>
+<p>Forge detects drift when:</p>
+<ul>
+<li>a requirement changes after implementation;</li>
+<li>a task touches code outside its declared scope;</li>
+<li>acceptance evidence is stale relative to the artifact hash;</li>
+<li>a decision is superseded but code still assumes the old one;</li>
+<li>a test is deleted or weakened without a matching spec change.</li>
+</ul>
+<p>Drift creates a blocking item or an explicit waiver.</p>
+<h2 id="5-8-ecosystem-interoperability">5.8 Ecosystem interoperability</h2>
+<p>Forge uses its own schema but supports:</p>
+<ul>
+<li><strong>Spec Kit:</strong> export <code>constitution.md</code>, spec, plan and tasks in a compatible folder shape; import existing <code>.specify</code> artefacts.</li>
+<li><strong>OpenSpec:</strong> export/import change folders and requirement deltas.</li>
+</ul>
+<p>Interop is loss-aware: unsupported fields are preserved in <code>spec/extensions/</code> and reported, never silently dropped.</p>
+<h2 id="5-9-anti-patterns">5.9 Anti-patterns</h2>
+<ul>
+<li>requirements written as implementation instructions;</li>
+<li>a spec that is never checked against code;</li>
+<li>tests that restate the implementation rather than the required behaviour;</li>
+<li>accepting a task because the agent says it is done;</li>
+<li>editing the gate to obtain a pass.</li>
+</ul>
+</section><section class="chapter"><h1>6. Research and question protocol</h1>
+<h2 id="6-1-research-principle">6.1 Research principle</h2>
+<p>Forge never asks a project-defining question from the model's memory alone. Research precedes judgement. The engine emits a research request, the Kilo agent completes it with Parallel, and the result is recorded before options are shown.</p>
+<h2 id="6-2-stage-research">6.2 Stage research</h2>
+<p>Every stage starts with <code>stage_research_request</code>:</p>
+<pre><code class="language-json">{
+  &quot;stage&quot;: &quot;architecture&quot;,
+  &quot;objective&quot;: &quot;Establish viable architecture patterns and constraints for the product&quot;,
+  &quot;project_brief&quot;: {},
+  &quot;prior_answers&quot;: {},
+  &quot;search_plan&quot;: [&quot;market and domain&quot;, &quot;technical patterns&quot;, &quot;risks and compliance&quot;],
+  &quot;source_types&quot;: [&quot;standards&quot;, &quot;documentation&quot;, &quot;case studies&quot;, &quot;vendor docs&quot;],
+  &quot;deliverable&quot;: {
+    &quot;synthesis&quot;: &quot;markdown&quot;,
+    &quot;claims&quot;: [{&quot;claim&quot;: &quot;&quot;, &quot;sources&quot;: [], &quot;confidence&quot;: &quot;&quot;}],
+    &quot;contradictions&quot;: []
+  },
+  &quot;record_with&quot;: &quot;forge research &lt;project&gt; --stage &lt;stage&gt; --file &lt;json&gt;&quot;
+}
+</code></pre>
+<h2 id="6-3-batch-research">6.3 Batch research</h2>
+<p>Each question batch gets its own request containing:</p>
+<ul>
+<li>project brief and constitution;</li>
+<li>prior answers and decisions;</li>
+<li>stage research synthesis;</li>
+<li>the exact questions and options;</li>
+<li>recommendation minimum and maximum;</li>
+<li>source requirements;</li>
+<li>output schema.</li>
+</ul>
+<p>No batch is presented until its recommendations are recorded.</p>
+<h2 id="6-4-parallel-tool-usage">6.4 Parallel tool usage</h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Minimum</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search</td>
+<td>2–3 <code>parallel_web_search</code> calls with distinct objectives and 2–3 queries each</td>
+</tr>
+<tr>
+<td>Fetch</td>
+<td>3–5 highest-value URLs with <code>parallel_web_fetch</code> and a focused objective</td>
+</tr>
+<tr>
+<td>Cross-check</td>
+<td>every critical or surprising claim against a second source</td>
+</tr>
+<tr>
+<td>Deep research</td>
+<td>only for residual gaps, with explicit budget approval</td>
+</tr>
+<tr>
+<td>Domain verticals</td>
+<td>use <code>parallel_find_verticals</code> and <code>parallel_search_vertical</code> for biomedical, clinical, legal, provider or place data</td>
+</tr>
+</tbody>
+</table>
+<p>A single search is not “research complete”.</p>
+<h2 id="6-5-evidence-ledger">6.5 Evidence ledger</h2>
+<p>Every source record contains:</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;src_...&quot;,
+  &quot;url&quot;: &quot;&quot;,
+  &quot;title&quot;: &quot;&quot;,
+  &quot;publish_date&quot;: null,
+  &quot;retrieved_at&quot;: &quot;&quot;,
+  &quot;excerpt&quot;: &quot;&quot;,
+  &quot;content_hash&quot;: &quot;&quot;,
+  &quot;confidence&quot;: &quot;high|medium|low&quot;,
+  &quot;used_for&quot;: [&quot;REQ-001&quot;, &quot;ADR-002&quot;]
+}
+</code></pre>
+<p>Every recommendation links to sources. If evidence is insufficient, Forge records <code>recommended: []</code> and an explicit gap.</p>
+<h2 id="6-6-contradictions">6.6 Contradictions</h2>
+<p>When sources disagree:</p>
+<ul>
+<li>record both claims;</li>
+<li>state the scope of each;</li>
+<li>set confidence;</li>
+<li>decide whether to research further, ask the user, or defer;</li>
+<li>never average contradictory claims into a false certainty.</li>
+</ul>
+<h2 id="6-7-budget">6.7 Budget</h2>
+<p>Each project has:</p>
+<ul>
+<li>a research budget in calls or currency;</li>
+<li>a warning threshold;</li>
+<li>an approval threshold;</li>
+<li>a hard stop.</li>
+</ul>
+<p>Before exceeding the approval threshold, Forge asks the user with a <code>question</code> call showing projected cost, benefit and alternatives and recommends a choice.</p>
+<h2 id="6-8-question-contract">6.8 Question contract</h2>
+<p>Every question:</p>
+<ul>
+<li>uses the <code>question</code> tool;</li>
+<li>has a header under 30 characters;</li>
+<li>has options with labels and descriptions;</li>
+<li>marks multi-select where appropriate;</li>
+<li>marks exclusive or action options;</li>
+<li>states the recommendation count;</li>
+<li>includes a project-specific reason and source for each recommendation;</li>
+<li>offers <code>Research and recommend options</code>, <code>Brainstorm with me</code> and <code>Defer to discovery</code> where relevant.</li>
+</ul>
+<h2 id="6-9-recommendation-rules">6.9 Recommendation rules</h2>
+<ul>
+<li>Recommend only the options that are genuinely best for this project.</li>
+<li>Do not mark every valid option recommended.</li>
+<li>Match <code>recommendation_min</code> to <code>recommendation_max</code>.</li>
+<li>Prefer one primary recommendation for single-choice questions.</li>
+<li>Recommended options appear first.</li>
+<li>The user can select any valid option; a non-recommended override is recorded with the reason if provided.</li>
+<li>After each answer, refresh recommendations for the remaining batch using the new context.</li>
+</ul>
+<h2 id="6-10-brainstorm">6.10 Brainstorm</h2>
+<p>Brainstorm mode:</p>
+<ol>
+<li>Returns a <code>brainstorm_request</code>.</li>
+<li>Requires research before questions.</li>
+<li>Produces 3–5 focused questions.</li>
+<li>Offers three recommended directions first.</li>
+<li>Records the shortlist and its evidence.</li>
+</ol>
+<h2 id="6-11-stop-conditions">6.11 Stop conditions</h2>
+<p>Forge stops research and asks the user when:</p>
+<ul>
+<li>the budget threshold is reached;</li>
+<li>sources are irreconcilable;</li>
+<li>a legal or safety question requires a professional;</li>
+<li>a decision changes scope or risk tier;</li>
+<li>a private credential or data source would be required.</li>
+</ul>
+</section><section class="chapter"><h1>7. Repository integration strategy</h1>
+<p>Forge does not integrate 500 repositories. It maintains a capability matrix for the landscape and integrates only the small set that improves the engine's core loops. The rest are classified as patterns, references, evaluation candidates or rejected for this product.</p>
+<p>The complete decision for all 500 repositories is in:</p>
+<pre><code class="language-text">docs/repo-integration/forge-repo-capability-matrix.csv
+</code></pre>
+<p>The matrix is derived from the 2026-12-08 Top 500 buildable-repository landscape, plus relevant additions below the star cutoff.</p>
+<h2 id="7-1-decision-model">7.1 Decision model</h2>
+<table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Meaning</th>
+<th>Allowed in v1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RUNTIME</td>
+<td>Direct dependency or adapter in Forge</td>
+<td>yes, after licence/security review</td>
+</tr>
+<tr>
+<td>INTEROP</td>
+<td>Import/export or protocol compatibility</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>PATTERN</td>
+<td>Borrow a design with attribution</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>REFERENCE</td>
+<td>Consult for design, no dependency</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>EVALUATE</td>
+<td>Spike before decision</td>
+<td>yes, time-boxed</td>
+</tr>
+<tr>
+<td>REJECT</td>
+<td>Wrong fit, licence, risk or scope</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>Each repo is mapped to one primary Forge module and one lifecycle stage where its capability is most relevant.</p>
+<h2 id="7-2-runtime-integrations-selected-for-v1">7.2 Runtime integrations selected for v1</h2>
+<table>
+<thead>
+<tr>
+<th>Repository</th>
+<th>Forge use</th>
+<th>Module</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>microsoft/markitdown</code></td>
+<td>Document intake</td>
+<td>adapters/intake</td>
+<td>Converts PDF, DOCX, XLSX, PPTX, HTML and more into Markdown. Already installed and policy-enforced.</td>
+</tr>
+<tr>
+<td><code>Graphify-Labs/graphify</code></td>
+<td>Repository context</td>
+<td>repo_intel/adapters</td>
+<td>Deterministic AST graph, labelled edges, MCP/CLI; strong fit for brownfield specs and code-aware planning.</td>
+</tr>
+<tr>
+<td><code>microsoft/playwright</code></td>
+<td>Verification gate</td>
+<td>delivery/adapters</td>
+<td>Browser/E2E evidence for gates; CLI is agent-friendly.</td>
+</tr>
+<tr>
+<td><code>tt-a1i/archify</code></td>
+<td>Architecture and workflow diagrams</td>
+<td>docs/adapters</td>
+<td>Validated diagram artifacts for ADRs, architecture and delivery docs.</td>
+</tr>
+<tr>
+<td><code>github/spec-kit</code></td>
+<td>Spec interoperability</td>
+<td>spec/interop</td>
+<td>Import/export target and benchmark; not the canonical model.</td>
+</tr>
+<tr>
+<td><code>Fission-AI/OpenSpec</code></td>
+<td>Change-delta interoperability</td>
+<td>spec/interop</td>
+<td>Brownfield change folders and requirement deltas.</td>
+</tr>
+</tbody>
+</table>
+<p>Optional or phase-two runtime candidates:</p>
+<table>
+<thead>
+<tr>
+<th>Repository</th>
+<th>Use</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>upstash/context7</code></td>
+<td>Current library documentation during research</td>
+<td>EVALUATE</td>
+</tr>
+<tr>
+<td><code>colbymchenry/codegraph</code></td>
+<td>Alternative repository graph</td>
+<td>EVALUATE against Graphify</td>
+</tr>
+<tr>
+<td><code>docling-project/docling</code></td>
+<td>High-fidelity PDF/table extraction fallback</td>
+<td>EVALUATE</td>
+</tr>
+<tr>
+<td><code>opendatalab/MinerU</code></td>
+<td>Complex/scanned document conversion</td>
+<td>EVALUATE</td>
+</tr>
+<tr>
+<td><code>chalarangelo/30-seconds-of-code</code></td>
+<td>Not a runtime fit</td>
+<td>REJECT</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-3-patterns-to-borrow">7.3 Patterns to borrow</h2>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Pattern</th>
+<th>Forge module</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ISO/IEC/IEEE 12207:2026</td>
+<td>Lifecycle processes, recursive/iterative application</td>
+<td>lifecycle</td>
+</tr>
+<tr>
+<td>Stage-Gate</td>
+<td>Incremental commitment and evidence-based gates</td>
+<td>lifecycle/gates</td>
+</tr>
+<tr>
+<td>Google SRE production readiness review</td>
+<td>Operational readiness and launch checklist</td>
+<td>gates/production</td>
+</tr>
+<tr>
+<td>AI-DLC</td>
+<td>Executable specs, correctness properties, evidence waves</td>
+<td>spec/delivery</td>
+</tr>
+<tr>
+<td>GitHub Spec Kit</td>
+<td>Constitution, specify, clarify, plan, tasks, implement, verify, converge</td>
+<td>spec/interop</td>
+</tr>
+<tr>
+<td>OpenSpec</td>
+<td>Change folders and requirement deltas</td>
+<td>spec/interop</td>
+</tr>
+<tr>
+<td>Temporal</td>
+<td>Durable execution, retries, human-in-the-loop</td>
+<td>state/checkpointing</td>
+</tr>
+<tr>
+<td>TigerBeetle</td>
+<td>Strict financial invariants and immutability</td>
+<td>product guidance only</td>
+</tr>
+<tr>
+<td>Hyperswitch / Hyperswitch Recon</td>
+<td>Payment orchestration and reconciliation reference</td>
+<td>product guidance only</td>
+</tr>
+<tr>
+<td>Formance / Blnk</td>
+<td>Ledger modelling and reconciliation reference</td>
+<td>product guidance only</td>
+</tr>
+<tr>
+<td>GStack / Superpowers / GSD</td>
+<td>Agent guardrails and prompt patterns</td>
+<td>policy/commands</td>
+</tr>
+<tr>
+<td>Archify</td>
+<td>Validated typed visual IR</td>
+<td>docs/adapters</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-4-repo-to-stage-mapping">7.4 Repo-to-stage mapping</h2>
+<table>
+<thead>
+<tr>
+<th>Forge stage</th>
+<th>Most relevant repo capabilities</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Intake</td>
+<td>MarkItDown, Docling, MinerU, Archify</td>
+</tr>
+<tr>
+<td>Opportunity</td>
+<td>Firecrawl, Parallel research, market/data tools</td>
+</tr>
+<tr>
+<td>Users and domain</td>
+<td>Browser automation, research tools, domain verticals</td>
+</tr>
+<tr>
+<td>Feasibility</td>
+<td>Graphify, Codegraph, Testcontainers, LocalStack</td>
+</tr>
+<tr>
+<td>Business case</td>
+<td>research and finance references</td>
+</tr>
+<tr>
+<td>Constitution</td>
+<td>Spec Kit, OpenSpec, architecture references</td>
+</tr>
+<tr>
+<td>Requirements</td>
+<td>Spec Kit, OpenSpec, EARS references</td>
+</tr>
+<tr>
+<td>Architecture</td>
+<td>Graphify, Archify, Mermaid, Codegraph</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>threat modelling and secrets references</td>
+</tr>
+<tr>
+<td>Data and integration</td>
+<td>Prisma/Drizzle, Postgres, Redis, queues, Temporal</td>
+</tr>
+<tr>
+<td>Delivery plan</td>
+<td>GSD, GStack, Superpowers, Spec Kit</td>
+</tr>
+<tr>
+<td>Implementation</td>
+<td>active Kilo model, code graph, tests</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td>Playwright, Testcontainers, hypothesis/fast-check</td>
+</tr>
+<tr>
+<td>Production readiness</td>
+<td>Prometheus, Grafana, Sentry, OpenTelemetry, PRR references</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>Git, CI, artifact identity</td>
+</tr>
+<tr>
+<td>Operate and learn</td>
+<td>observability, incident and metrics tools</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-5-rejection-rules">7.5 Rejection rules</h2>
+<p>A repository is rejected for runtime when any of these is true:</p>
+<ul>
+<li>licence is incompatible with the intended distribution;</li>
+<li>the capability is outside Forge's product scope;</li>
+<li>it duplicates a simpler built-in mechanism;</li>
+<li>it is a list, book, tutorial, course or dataset;</li>
+<li>it is abandoned or has no credible maintenance path;</li>
+<li>it would make Forge depend on a hosted service for core state;</li>
+<li>it introduces a security boundary Forge cannot verify.</li>
+</ul>
+<p>Rejection is a recorded decision, not a silent omission.</p>
+<h2 id="7-6-capability-matrix-schema">7.6 Capability matrix schema</h2>
+<pre><code class="language-csv">rank,repository,url,category,stars,license,language,activity,forge_decision,forge_module,lifecycle_stage,best_feature_for_forge,risk,notes
+</code></pre>
+<p>The matrix is read-only input to the engine. A project can query it, cite it and record a local decision without modifying the global classification.</p>
+<h2 id="7-7-refresh-policy">7.7 Refresh policy</h2>
+<p>Repository intelligence is updated only by:</p>
+<pre><code class="language-text">forge repo --refresh
+</code></pre>
+<p>Refresh:</p>
+<ol>
+<li>pulls the current landscape;</li>
+<li>re-scores fit;</li>
+<li>records diffs;</li>
+<li>requires approval for any runtime dependency change;</li>
+<li>never upgrades an active project automatically.</li>
+</ol>
+</section><section class="chapter"><h1>8. State, resume and checkpointing</h1>
+<h2 id="8-1-requirement">8.1 Requirement</h2>
+<p>A user must be able to stop at any point, close the machine, open a new Kilo session, and resume with full recall: current stage, last question, pending research, decisions, artifacts, gates and next action.</p>
+<h2 id="8-2-source-of-truth">8.2 Source of truth</h2>
+<p>The append-only event log is authoritative:</p>
+<pre><code class="language-text">&lt;project&gt;/.forge/events.jsonl
+</code></pre>
+<p>Every record is hash-chained:</p>
+<pre><code class="language-json">{
+  &quot;seq&quot;: 42,
+  &quot;id&quot;: &quot;evt_...&quot;,
+  &quot;type&quot;: &quot;question.answered&quot;,
+  &quot;project_id&quot;: &quot;prj_...&quot;,
+  &quot;stage_id&quot;: &quot;requirements&quot;,
+  &quot;timestamp&quot;: &quot;...&quot;,
+  &quot;actor&quot;: &quot;user&quot;,
+  &quot;payload&quot;: {},
+  &quot;prev_hash&quot;: &quot;...&quot;,
+  &quot;hash&quot;: &quot;...&quot;
+}
+</code></pre>
+<p>The current state is a projection. If the projection is missing or corrupt, Forge rebuilds it from the log.</p>
+<h2 id="8-3-checkpoint-triggers">8.3 Checkpoint triggers</h2>
+<p>A checkpoint is written:</p>
+<ul>
+<li>after every answer;</li>
+<li>after every research source/synthesis batch;</li>
+<li>after every recommendation batch;</li>
+<li>after every spec change;</li>
+<li>after every task/wave completion;</li>
+<li>after every gate result;</li>
+<li>before and after every external side effect;</li>
+<li>on pause and on process exit.</li>
+</ul>
+<h2 id="8-4-checkpoint-content">8.4 Checkpoint content</h2>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;cp_...&quot;,
+  &quot;project_id&quot;: &quot;prj_...&quot;,
+  &quot;event_seq&quot;: 42,
+  &quot;event_hash&quot;: &quot;...&quot;,
+  &quot;stage&quot;: &quot;architecture&quot;,
+  &quot;gate&quot;: {&quot;id&quot;: &quot;G7&quot;, &quot;status&quot;: &quot;open&quot;},
+  &quot;pending&quot;: {
+    &quot;question&quot;: &quot;q_...&quot;,
+    &quot;research_request&quot;: &quot;rr_...&quot;,
+    &quot;approval&quot;: null
+  },
+  &quot;next_action&quot;: &quot;research batch 2&quot;,
+  &quot;artifacts&quot;: [&quot;sha256:...&quot;],
+  &quot;created_at&quot;: &quot;...&quot;
+}
+</code></pre>
+<h2 id="8-5-resume-algorithm">8.5 Resume algorithm</h2>
+<ol>
+<li>Acquire the project lock.</li>
+<li>Read <code>project.json</code>.</li>
+<li>Rebuild or verify the projection from the event log to the last checkpoint.</li>
+<li>Detect incomplete writes and incomplete commands.</li>
+<li>Reconstruct the stage, pending question/research and next action.</li>
+<li>Verify artifact hashes.</li>
+<li>Show a resume summary: project, stage, last decision, pending item, next action, warnings.</li>
+<li>Continue only after the user confirms or explicitly says resume.</li>
+</ol>
+<h2 id="8-6-crash-recovery">8.6 Crash recovery</h2>
+<ul>
+<li>Writes use temp file + fsync + atomic rename.</li>
+<li>Partial events are ignored and reported.</li>
+<li>If an artifact is missing, the gate is blocked and regeneration is required.</li>
+<li>If the event hash chain is broken, Forge stops and refuses to advance.</li>
+<li>A lock file older than the configured timeout is reported; it is never deleted silently.</li>
+</ul>
+<h2 id="8-7-project-registry">8.7 Project registry</h2>
+<p>Registry path:</p>
+<pre><code class="language-text">C:\Users\Ted Simwa\.config\kilo\forge\projects.json
+</code></pre>
+<p>Mirror:</p>
+<pre><code class="language-text">&lt;project&gt;/.forge/project.json
+</code></pre>
+<p>Registry fields:</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;prj_...&quot;,
+  &quot;slug&quot;: &quot;biashara&quot;,
+  &quot;name&quot;: &quot;Biashara&quot;,
+  &quot;root&quot;: &quot;D:\\Projects\\forge-projects\\biashara&quot;,
+  &quot;profile&quot;: &quot;product&quot;,
+  &quot;status&quot;: &quot;paused&quot;,
+  &quot;current_stage&quot;: &quot;requirements&quot;,
+  &quot;last_checkpoint&quot;: &quot;cp_...&quot;,
+  &quot;last_opened&quot;: &quot;...&quot;,
+  &quot;pinned&quot;: false,
+  &quot;archived&quot;: false
+}
+</code></pre>
+<p>If the registry is lost, <code>forge projects --rebuild</code> scans project roots for <code>.forge/project.json</code>.</p>
+<h2 id="8-8-pause-and-resume-contract">8.8 Pause and resume contract</h2>
+<p><code>forge stage &lt;project&gt; --action pause</code> records:</p>
+<ul>
+<li>reason;</li>
+<li>checkpoint;</li>
+<li>pending work;</li>
+<li>next action;</li>
+<li>open questions;</li>
+<li>blockers.</li>
+</ul>
+<p>Resume shows that exact record before doing anything else.</p>
+<h2 id="8-9-invalidation">8.9 Invalidation</h2>
+<p>When an upstream artifact or decision changes:</p>
+<ul>
+<li>downstream gates become <code>stale</code>;</li>
+<li>dependent tasks are flagged;</li>
+<li>spec trace links are rechecked;</li>
+<li>a new checkpoint is written.</li>
+</ul>
+<p>No stale gate may pass without re-verification.</p>
+</section><section class="chapter"><h1>9. Documentation and evidence</h1>
+<h2 id="9-1-rule">9.1 Rule</h2>
+<p>A stage is not complete because the agent says it is complete. It is complete when the artifact, evidence and documentation exist and are linked.</p>
+<h2 id="9-2-per-stage-documentation">9.2 Per-stage documentation</h2>
+<p>Each stage folder contains:</p>
+<pre><code class="language-text">stages/&lt;stage&gt;/
+  README.md           what happened, decisions, open questions
+  stage.json          status, gate, timestamps
+  answers.json        user decisions
+  research/
+    sources.json
+    synthesis.md
+    contradictions.json
+  gate.json
+</code></pre>
+<h2 id="9-3-decision-records">9.3 Decision records</h2>
+<p>Architecture and product decisions use ADRs:</p>
+<pre><code class="language-text">docs/decisions/ADR-001-modular-monolith.md
+</code></pre>
+<p>Required sections:</p>
+<ul>
+<li>Context</li>
+<li>Decision</li>
+<li>Alternatives</li>
+<li>Consequences</li>
+<li>Evidence</li>
+<li>Status (proposed/accepted/superseded)</li>
+</ul>
+<h2 id="9-4-evidence-records">9.4 Evidence records</h2>
+<p>Every verification command produces:</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;ev_...&quot;,
+  &quot;command&quot;: &quot;...&quot;,
+  &quot;cwd&quot;: &quot;...&quot;,
+  &quot;exit_code&quot;: 0,
+  &quot;stdout_hash&quot;: &quot;...&quot;,
+  &quot;stderr&quot;: &quot;&quot;,
+  &quot;artifact_hashes&quot;: [],
+  &quot;timestamp&quot;: &quot;...&quot;,
+  &quot;stage&quot;: &quot;verification&quot;,
+  &quot;task&quot;: &quot;TSK-...&quot;
+}
+</code></pre>
+<p>Raw output is stored if small; large output is stored as a file and referenced by hash.</p>
+<h2 id="9-5-combined-dossier">9.5 Combined dossier</h2>
+<p><code>forge docs</code> produces:</p>
+<ul>
+<li><code>dossier.md</code></li>
+<li><code>dossier.html</code></li>
+<li><code>dossier.pdf</code></li>
+</ul>
+<p>Sections:</p>
+<ol>
+<li>Cover and project identity</li>
+<li>Executive summary</li>
+<li>Problem and evidence</li>
+<li>Users and jobs</li>
+<li>Scope and non-goals</li>
+<li>Constitution</li>
+<li>Requirements and properties</li>
+<li>Architecture and decisions</li>
+<li>Security and compliance</li>
+<li>Data and integrations</li>
+<li>Delivery plan</li>
+<li>Implementation evidence</li>
+<li>Verification results</li>
+<li>Production readiness</li>
+<li>Release and operations</li>
+<li>Open risks and deferred work</li>
+<li>Source ledger</li>
+<li>Artifact manifest</li>
+</ol>
+<p>The HTML and PDF are generated from the same source and must have identical section order.</p>
+<h2 id="9-6-artifact-manifest">9.6 Artifact manifest</h2>
+<pre><code class="language-json">{
+  &quot;project&quot;: &quot;prj_...&quot;,
+  &quot;generated_at&quot;: &quot;...&quot;,
+  &quot;files&quot;: [
+    {&quot;path&quot;: &quot;spec/spec.json&quot;, &quot;sha256&quot;: &quot;...&quot;, &quot;bytes&quot;: 1200}
+  ]
+}
+</code></pre>
+<p>A gate may reference only artifacts present in the manifest with matching hashes.</p>
+<h2 id="9-7-documentation-standard">9.7 Documentation standard</h2>
+<ul>
+<li>Table-first where comparison matters.</li>
+<li>No claim without a source or an evidence link.</li>
+<li>Label assumptions and illustrative values.</li>
+<li>Separate facts, decisions, hypotheses and open questions.</li>
+<li>Keep absolute paths in local guides and relative links inside exported bundles.</li>
+<li>No secrets, tokens, raw credentials or private customer data.</li>
+</ul>
+<h2 id="9-8-completion-receipts">9.8 Completion receipts</h2>
+<p>Every stage and gate returns a compact receipt:</p>
+<pre><code class="language-json">{
+  &quot;stage&quot;: &quot;architecture&quot;,
+  &quot;gate&quot;: &quot;G7&quot;,
+  &quot;status&quot;: &quot;pass&quot;,
+  &quot;artifacts&quot;: [&quot;docs/decisions/ADR-001.md&quot;, &quot;docs/diagrams/architecture.html&quot;],
+  &quot;evidence&quot;: [&quot;ev_...&quot;],
+  &quot;warnings&quot;: [],
+  &quot;next&quot;: &quot;requirements&quot;
+}
+</code></pre>
+<p>Receipts are written to the event log and the dossier appendix.</p>
+</section><section class="chapter"><h1>10. MarkItDown intake</h1>
+<h2 id="10-1-status">10.1 Status</h2>
+<p>MarkItDown is installed on this machine and is the default document-to-Markdown intake for Forge and for Kilo work that needs to read documents.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Package</td>
+<td><code>markitdown</code> 0.1.6</td>
+</tr>
+<tr>
+<td>Extra</td>
+<td><code>pdf,docx,xlsx,pptx</code></td>
+</tr>
+<tr>
+<td>Import</td>
+<td><code>from markitdown import MarkItDown</code></td>
+</tr>
+<tr>
+<td>Executable</td>
+<td><code>C:\Users\Ted Simwa\AppData\Roaming\Python\Python312\Scripts\markitdown.exe</code></td>
+</tr>
+<tr>
+<td>PATH shim</td>
+<td><code>C:\Users\Ted Simwa\AppData\Roaming\npm\markitdown.cmd</code></td>
+</tr>
+<tr>
+<td>MCP executable</td>
+<td><code>...\Python312\Scripts\markitdown-mcp.exe</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="10-2-supported-input">10.2 Supported input</h2>
+<p>MarkItDown converts:</p>
+<ul>
+<li>PDF;</li>
+<li>Word <code>.docx</code>;</li>
+<li>Excel <code>.xlsx</code> and <code>.xls</code>;</li>
+<li>PowerPoint <code>.pptx</code>;</li>
+<li>HTML;</li>
+<li>CSV, JSON, XML and plain text;</li>
+<li>EPUB;</li>
+<li>ZIP archives;</li>
+<li>Outlook <code>.msg</code>;</li>
+<li>Jupyter notebooks;</li>
+<li>RSS/Atom;</li>
+<li>images (metadata; OCR requires a plugin or cloud service);</li>
+<li>audio (basic transcription; may require external tooling).</li>
+</ul>
+<p>Unsupported or weak formats:</p>
+<ul>
+<li>legacy <code>.doc</code>, <code>.ppt</code>, <code>.odt</code>, <code>.odp</code>, <code>.ods</code> — convert with LibreOffice first;</li>
+<li>scanned PDFs — no local OCR in the core converter;</li>
+<li>PDF tables and headings — extraction quality varies;</li>
+<li>PDF/PowerPoint hyperlinks are often lost;</li>
+<li>images other than JPEG/PNG may be refused.</li>
+</ul>
+<h2 id="10-3-forge-policy">10.3 Forge policy</h2>
+<ol>
+<li>Every document input is converted to Markdown before analysis.</li>
+<li>The original file is stored unchanged in <code>.forge/inputs/</code>.</li>
+<li>The converted Markdown, converter version, source path, timestamp and content hash are recorded.</li>
+<li>The agent may read the Markdown, not the binary, unless a fallback converter is required.</li>
+<li>If the document is scanned or structure-heavy, use Docling or MinerU as a fallback and record which converter was used.</li>
+<li>MarkItDown is never pointed at an untrusted URL without fetching through a controlled, validated path.</li>
+<li>Image captioning and speech transcription that call hosted services require explicit network approval.</li>
+</ol>
+<h2 id="10-4-command-forms">10.4 Command forms</h2>
+<pre><code class="language-powershell"># CLI
+markitdown &quot;C:\path\document.pdf&quot; -o &quot;D:\Projects\forge-projects\demo\.forge\inputs\document.md&quot;
+
+# Python
+python -c &quot;from markitdown import MarkItDown; print(MarkItDown().convert('document.pdf').text_content)&quot;
+</code></pre>
+<p>Forge uses the Python API through <code>adapters/markitdown_adapter.py</code>, with narrow conversion functions and explicit error handling.</p>
+<h2 id="10-5-security">10.5 Security</h2>
+<p>MarkItDown performs I/O with the privileges of the current process. It can read any file or URL the process can access. Forge therefore:</p>
+<ul>
+<li>accepts local paths only from the user or approved project folders;</li>
+<li>validates path containment;</li>
+<li>does not pass arbitrary URLs;</li>
+<li>runs conversion in a subprocess with a timeout for large files;</li>
+<li>never logs document contents into global logs;</li>
+<li>strips macro-bearing Office files from execution paths; conversion only.</li>
+</ul>
+<h2 id="10-6-limitations-and-fallback">10.6 Limitations and fallback</h2>
+<p>MarkItDown is fast and lightweight but not a high-fidelity PDF layout engine. Use:</p>
+<ul>
+<li>MarkItDown for clean text, Word, HTML, Excel, CSV and routine PDFs;</li>
+<li>Docling for table-heavy or layout-sensitive PDFs;</li>
+<li>MinerU for complex/scanned documents;</li>
+<li>OCR plugins only with explicit approval.</li>
+</ul>
+<p>Every fallback is recorded as a provenance event.</p>
+<h2 id="10-7-verification-evidence">10.7 Verification evidence</h2>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>python -c &quot;from markitdown import MarkItDown&quot;</code></td>
+<td>OK</td>
+</tr>
+<tr>
+<td><code>markitdown --version</code></td>
+<td>0.1.6</td>
+</tr>
+<tr>
+<td>Biashara extraction</td>
+<td><code>docs/context/13-projects-and-shipped-systems.md</code>, 89,030 bytes</td>
+</tr>
+<tr>
+<td>LLM-readable output</td>
+<td>Markdown with headings, lists and tables preserved where source permits</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>Local conversion; no network by default</td>
+</tr>
+</tbody>
+</table>
+</section><section class="chapter"><h1>11. Validation and pilots</h1>
+<h2 id="11-1-validation-order">11.1 Validation order</h2>
+<ol>
+<li><strong>Synthetic product pilot</strong> — exercises every lifecycle stage without external dependencies.</li>
+<li><strong>Biashara benchmark</strong> — maps a real, multi-module SME product onto the same lifecycle without changing the engine.</li>
+<li><strong>Pesa-Settle integration</strong> — optional later validation of a money-critical subsystem.</li>
+</ol>
+<p>The first end-to-end pilot is synthetic, as requested. The engine must not claim production readiness from a external pilot until the synthetic pilot completes every gate.</p>
+<h2 id="11-2-synthetic-pilot">11.2 Synthetic pilot</h2>
+<h3 id="product">Product</h3>
+<p>A small multi-tenant service with:</p>
+<ul>
+<li>authenticated users;</li>
+<li>one external payment-like API;</li>
+<li>an idempotent state machine;</li>
+<li>a Postgres database;</li>
+<li>a background reconciliation job;</li>
+<li>an operator dashboard;</li>
+<li>audit logs;</li>
+<li>a release and rollback path.</li>
+</ul>
+<h3 id="forge-exercise">Forge exercise</h3>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Evidence produced</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Intake</td>
+<td>project and source inventory</td>
+</tr>
+<tr>
+<td>Opportunity</td>
+<td>research-backed problem and target user</td>
+</tr>
+<tr>
+<td>Users</td>
+<td>one primary job and measurable outcome</td>
+</tr>
+<tr>
+<td>Feasibility</td>
+<td>spike and constraint register</td>
+</tr>
+<tr>
+<td>Business case</td>
+<td>success metric and kill criterion</td>
+</tr>
+<tr>
+<td>Constitution</td>
+<td>quality and security principles</td>
+</tr>
+<tr>
+<td>Requirements</td>
+<td>EARS requirements and properties</td>
+</tr>
+<tr>
+<td>Architecture</td>
+<td>context, components, ADRs, threat model</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>abuse cases and controls</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>schema and idempotency model</td>
+</tr>
+<tr>
+<td>Plan</td>
+<td>three implementation waves</td>
+</tr>
+<tr>
+<td>Build</td>
+<td>wave code and tests</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td>unit, property, integration and browser evidence</td>
+</tr>
+<tr>
+<td>Production readiness</td>
+<td>SLO, dashboard, backup, rollback</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>versioned artifact and receipt</td>
+</tr>
+<tr>
+<td>Operate</td>
+<td>metrics review and maintenance backlog</td>
+</tr>
+</tbody>
+</table>
+<h3 id="pass-condition">Pass condition</h3>
+<p>Forge can pause after any answer, wave or gate, resume in a new process, and show the same next action with intact evidence.</p>
+<h2 id="11-3-biashara-benchmark">11.3 Biashara benchmark</h2>
+<p>Biashara is not the first implementation pilot, but it is the realism benchmark. Its requirements must fit the lifecycle without special cases.</p>
+<h3 id="extracted-product-context">Extracted product context</h3>
+<ul>
+<li>Kenyan SME business OS;</li>
+<li>modular monolith, TypeScript and Postgres;</li>
+<li>multi-tenant by default with self-host single-tenant mode;</li>
+<li>invoicing shaped for eTIMS;</li>
+<li>M-Pesa payments through Pesa-Settle;</li>
+<li>payroll rules engine with effective-dated rates;</li>
+<li>statutory compliance calendar;</li>
+<li>receivables ageing and P&amp;L;</li>
+<li>mobile-first, Swahili/English, offline-tolerant forms;</li>
+<li>plugin API;</li>
+<li>open-core hosting model.</li>
+</ul>
+<h3 id="stage-mapping">Stage mapping</h3>
+<table>
+<thead>
+<tr>
+<th>Biashara concern</th>
+<th>Forge stage</th>
+<th>Required evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Visa 81/19 demand evidence</td>
+<td>Opportunity</td>
+<td>source ledger and market synthesis</td>
+</tr>
+<tr>
+<td>SME jobs: invoices, payroll, reports</td>
+<td>Users</td>
+<td>measurable job outcomes</td>
+</tr>
+<tr>
+<td>US$10 VPS and self-host constraint</td>
+<td>Feasibility</td>
+<td>capacity and cost spike</td>
+</tr>
+<tr>
+<td>Open-core revenue path</td>
+<td>Business case</td>
+<td>unit economics and kill criteria</td>
+</tr>
+<tr>
+<td>Tenant isolation and payroll PII</td>
+<td>Constitution/Security</td>
+<td>threat model and property tests</td>
+</tr>
+<tr>
+<td>eTIMS fields and statutory rules</td>
+<td>Requirements</td>
+<td>EARS rules and fixtures</td>
+</tr>
+<tr>
+<td>Modular monolith and plugin boundary</td>
+<td>Architecture</td>
+<td>ADRs and context diagram</td>
+</tr>
+<tr>
+<td>RLS and credential model</td>
+<td>Data/Security</td>
+<td>adversarial tests and secret flow</td>
+</tr>
+<tr>
+<td>Payroll math</td>
+<td>Verification</td>
+<td>rate-matrix fixtures and mutation tests</td>
+</tr>
+<tr>
+<td>Filing deadlines and backups</td>
+<td>Production readiness</td>
+<td>restore rehearsal and reminder test</td>
+</tr>
+<tr>
+<td>Hosted/self-host release</td>
+<td>Release</td>
+<td>artifact identity and migration plan</td>
+</tr>
+</tbody>
+</table>
+<h3 id="benchmark-pass-condition">Benchmark pass condition</h3>
+<p>Every Biashara requirement has a lifecycle home, a gate and an evidence type. Any requirement that cannot be mapped is an engine gap, not a reason to add a special stage.</p>
+<h2 id="11-4-pilot-evidence">11.4 Pilot evidence</h2>
+<p>The pilot dossier must include:</p>
+<ul>
+<li>all stage receipts;</li>
+<li>pause/resume transcript;</li>
+<li>source ledger;</li>
+<li>spec trace;</li>
+<li>wave evidence;</li>
+<li>gate results;</li>
+<li>operational readiness package;</li>
+<li>release receipt;</li>
+<li>final HTML/PDF dossier.</li>
+</ul>
+<h2 id="11-5-failure-criteria">11.5 Failure criteria</h2>
+<p>The pilot fails if:</p>
+<ul>
+<li>resume requires chat history;</li>
+<li>a gate passes without evidence;</li>
+<li>a recommendation cannot be traced to research;</li>
+<li>an artifact changes after approval without invalidation;</li>
+<li>the dossier omits a stage or a gate;</li>
+<li>the engine needs a code path unique to the synthetic project.</li>
+</ul>
+</section><section class="chapter"><h1>12. Roadmap and risks</h1>
+<h2 id="12-1-delivery-phases">12.1 Delivery phases</h2>
+<h3 id="phase-0-blueprint-approval">Phase 0 — Blueprint approval</h3>
+<p>Deliverables: requirements, architecture, lifecycle, protocols, repo matrix, MarkItDown policy.</p>
+<p>Exit: user approves.</p>
+<h3 id="phase-1-core-skeleton">Phase 1 — Core skeleton</h3>
+<ul>
+<li>package, config, IDs, atomic writes, locks;</li>
+<li>project registry;</li>
+<li>event log, projection and checkpoints;</li>
+<li>CLI envelope;</li>
+<li><code>forge doctor</code>, <code>forge init</code>, <code>forge projects</code>, <code>forge status</code>, <code>forge resume</code>;</li>
+<li>tests for state and crash recovery.</li>
+</ul>
+<p>Exit: project can be paused and resumed in a new process.</p>
+<h3 id="phase-2-lifecycle-and-questions">Phase 2 — Lifecycle and questions</h3>
+<ul>
+<li>stage profiles and navigator;</li>
+<li>question batches;</li>
+<li>stage and batch research requests;</li>
+<li>recommendation recording;</li>
+<li>gate state machine;</li>
+<li>pause/skip/redo/resume.</li>
+</ul>
+<p>Exit: one stage can run end to end with evidence-backed questions.</p>
+<h3 id="phase-3-spec-and-delivery">Phase 3 — Spec and delivery</h3>
+<ul>
+<li>canonical spec;</li>
+<li>EARS validation;</li>
+<li>properties and traceability;</li>
+<li>wave plan and task contracts;</li>
+<li>spec interop;</li>
+<li>drift detection.</li>
+</ul>
+<p>Exit: a synthetic idea produces a reviewable spec and wave plan.</p>
+<h3 id="phase-4-evidence-and-gates">Phase 4 — Evidence and gates</h3>
+<ul>
+<li>command receipts;</li>
+<li>artifact hashes;</li>
+<li>deterministic gate runner;</li>
+<li>production readiness checklist;</li>
+<li>export/import.</li>
+</ul>
+<p>Exit: a gate cannot pass without evidence.</p>
+<h3 id="phase-5-documentation">Phase 5 — Documentation</h3>
+<ul>
+<li>MarkItDown intake;</li>
+<li>stage docs and ADRs;</li>
+<li>Archify diagrams;</li>
+<li>HTML/PDF dossier;</li>
+<li>repo capability matrix query.</li>
+</ul>
+<p>Exit: a complete project dossier generated from state.</p>
+<h3 id="phase-6-synthetic-pilot">Phase 6 — Synthetic pilot</h3>
+<ul>
+<li>execute the full lifecycle;</li>
+<li>pause and resume at every stage;</li>
+<li>verify all receipts;</li>
+<li>fix gaps.</li>
+</ul>
+<p>Exit: all pilot criteria pass.</p>
+<h3 id="phase-7-biashara-benchmark">Phase 7 — Biashara benchmark</h3>
+<ul>
+<li>map Biashara;</li>
+<li>run discovery through architecture on Forge;</li>
+<li>compare output to the plan;</li>
+<li>record engine gaps.</li>
+</ul>
+<p>Exit: no special-case stages required.</p>
+<h2 id="12-2-risk-register">12.2 Risk register</h2>
+<table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Impact</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Research becomes slow and expensive</td>
+<td>project stalls</td>
+<td>stage/batch budgets, caching, deep-research approval</td>
+</tr>
+<tr>
+<td>Question fatigue</td>
+<td>user disengages</td>
+<td>adaptive batches, strong recommendations, defer options</td>
+</tr>
+<tr>
+<td>Specs decay</td>
+<td>implementation drift</td>
+<td>traceability, drift checks, gate invalidation</td>
+</tr>
+<tr>
+<td>State corruption</td>
+<td>lost work</td>
+<td>append-only log, checkpoints, atomic writes, rebuild</td>
+</tr>
+<tr>
+<td>Too many integrations</td>
+<td>dependency and licence risk</td>
+<td>capability matrix, runtime shortlist, review gates</td>
+</tr>
+<tr>
+<td>Gate theatre</td>
+<td>false confidence</td>
+<td>evidence-only pass, independent verification, no silent waiver</td>
+</tr>
+<tr>
+<td>Documentation bloat</td>
+<td>unreadable dossier</td>
+<td>structured sections, summary first, source ledger</td>
+</tr>
+<tr>
+<td>Model hallucination</td>
+<td>false recommendations</td>
+<td>source ledger, confidence, contradictions, evidence gaps</td>
+</tr>
+<tr>
+<td>Local path assumptions</td>
+<td>portability</td>
+<td>path abstraction, Windows-first tests, spaces tested</td>
+</tr>
+<tr>
+<td>MarkItDown PDF limits</td>
+<td>bad requirements</td>
+<td>Docling/MinerU fallback and provenance</td>
+</tr>
+<tr>
+<td>Power loss during writes</td>
+<td>corrupt state</td>
+<td>fsync/rename, recovery on next start</td>
+</tr>
+</tbody>
+</table>
+<h2 id="12-3-success-metrics">12.3 Success metrics</h2>
+<ul>
+<li>100% of stages resume without chat history.</li>
+<li>100% of recommendations have evidence or an explicit gap.</li>
+<li>100% of gate passes have named evidence.</li>
+<li>100% of implementation tasks trace to requirements.</li>
+<li>0 silent state corruption in crash tests.</li>
+<li>0 orphaned or unhashed artifacts at gate time.</li>
+<li>A new session can state the next action in under 10 seconds.</li>
+</ul>
+<h2 id="12-4-open-decisions-for-implementation">12.4 Open decisions for implementation</h2>
+<ol>
+<li>Exact event serialization and hashing library.</li>
+<li>SQLite projection schema and migration policy.</li>
+<li>Whether Archify is mandatory for diagrams or optional in v1.</li>
+<li>Whether Graphify is a hard dependency or an optional adapter.</li>
+<li>PDF renderer: local Chromium via Playwright or reportlab.</li>
+<li>Project ID format: ULID vs UUIDv7.</li>
+<li>Research budget unit: calls, tokens or currency.</li>
+<li>Packaging: pipx, uv tool or local console script.</li>
+</ol>
+<p>These are implementation decisions, not unresolved product scope.</p>
+</section><h1>Appendix A — Repository decision summary</h1><p>The complete 500-row decision set is in <code>docs/repo-integration/forge-repo-capability-matrix.csv</code>. Summary:</p>
+<div class="grid"><div class="metric"><b>500</b>repositories assessed</div><div class="metric"><b>6</b>decision classes</div><div class="metric"><b>16</b>Forge modules</div></div>
+<table><tr><th>Decision</th><th>Count</th></tr><tr><td>REJECT</td><td class='num'>400</td></tr><tr><td>REFERENCE</td><td class='num'>85</td></tr><tr><td>EVALUATE</td><td class='num'>6</td></tr><tr><td>RUNTIME</td><td class='num'>4</td></tr><tr><td>PATTERN</td><td class='num'>3</td></tr><tr><td>INTEROP</td><td class='num'>2</td></tr></table>
+<h2>Module distribution</h2><table><tr><th>Forge module</th><th>Repositories mapped</th></tr><tr><td>reference</td><td class='num'>128</td></tr><tr><td>policy/commands</td><td class='num'>121</td></tr><tr><td>docs</td><td class='num'>71</td></tr><tr><td>state</td><td class='num'>54</td></tr><tr><td>repo_intel</td><td class='num'>40</td></tr><tr><td>docs/diagrams</td><td class='num'>27</td></tr><tr><td>production</td><td class='num'>19</td></tr><tr><td>cli</td><td class='num'>11</td></tr><tr><td>security</td><td class='num'>8</td></tr><tr><td>product_guidance</td><td class='num'>6</td></tr><tr><td>delivery/verification</td><td class='num'>5</td></tr><tr><td>research</td><td class='num'>3</td></tr><tr><td>adapters/intake</td><td class='num'>3</td></tr><tr><td>spec/interop</td><td class='num'>2</td></tr><tr><td>adapters</td><td class='num'>1</td></tr><tr><td>policy/model</td><td class='num'>1</td></tr></table>
+<h2>Runtime integrations selected for v1</h2><table><tr><th>Repository</th><th>Forge use</th><th>Decision</th></tr>
+<tr><td>microsoft/markitdown</td><td>Document intake</td><td>RUNTIME</td></tr>
+<tr><td>Graphify-Labs/graphify</td><td>Repository context</td><td>RUNTIME</td></tr>
+<tr><td>microsoft/playwright</td><td>Verification evidence</td><td>RUNTIME</td></tr>
+<tr><td>tt-a1i/archify</td><td>Diagrams and dossiers</td><td>RUNTIME</td></tr>
+<tr><td>github/spec-kit</td><td>Spec interoperability</td><td>INTEROP</td></tr>
+<tr><td>Fission-AI/OpenSpec</td><td>Change-delta interoperability</td><td>INTEROP</td></tr></table>
+<h1>Appendix B — Sources</h1>
+<ul>
+<li>ISO/IEC/IEEE 12207:2026, Software life cycle processes — <a href="https://www.iso.org/standard/90219.html">iso.org/standard/90219.html</a></li>
+<li>ISO/IEC/IEEE 15288:2023 — <a href="https://www.iso.org/standard/81702.html">iso.org/standard/81702.html</a></li>
+<li>Google SRE, Production Readiness Review — <a href="https://sre.google/sre-book/evolving-sre-engagement-model">sre.google</a></li>
+<li>Google SRE launch checklist — <a href="https://sre.google/sre-book/launch-checklist">sre.google/sre-book/launch-checklist</a></li>
+<li>Stage-Gate idea-to-launch model — <a href="https://onlinelibrary.wiley.com/doi/full/10.1002/9781444316568.wiem05014">Wiley</a></li>
+<li>Microsoft, Spec-Driven Development — <a href="https://developer.microsoft.com/blog/spec-driven-development-ai-native-engineering">developer.microsoft.com</a></li>
+<li>AI-DLC, executable specifications before generated code — <a href="https://builder.aws.com/content/39JQkFAR7GEN9jCF0Wt9J3KYkwp/ai-dlc-put-executable-specifications-before-generated-code">AWS Builder</a></li>
+<li>Microsoft Durable Agents patterns — <a href="https://learn.microsoft.com/en-us/azure/durable-task/sdks/durable-agents-patterns">learn.microsoft.com</a></li>
+<li>MarkItDown — <a href="https://github.com/microsoft/markitdown">github.com/microsoft/markitdown</a></li>
+<li>MarkItDown format matrix — <a href="https://markitdown.dev/formats">markitdown.dev/formats</a></li>
+<li>Biashara source — local MarkItDown extraction of <code>13-projects-and-shipped-systems.pdf</code></li>
+<li>Top 500 landscape — <code>D:\Projects\trending-github-projects\repo-landscape-2026</code></li>
+</ul>
+<p class="small">Generated from the Forge Markdown blueprint on 8 December 2026. Forge 0.1.0 implementation is in this repository.</p>
+<footer>Forge · Requirements and Architecture Blueprint · Implemented 0.1.0 · 8 December 2026</footer></div></body></html>
