@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Live Forge Run Inspector with event stream, web dashboard and Kilo sidebar panel.
+- Derived, revisioned stage todos; stale Kilo todos are no longer part of the Forge workflow.
+
 - Adaptive 16-stage software product lifecycle with profiles.
 - Project registry, event log, checkpoints and resume.
 - Append-only hash-chained state with integrity verification.
