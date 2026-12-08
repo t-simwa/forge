@@ -34,8 +34,10 @@ jobs:
         run: python -m ruff check src tests
       - name: Format
         run: python -m ruff format --check src tests
+      - name: Type check
+        run: python -m mypy src
       - name: Test
-        run: python -m pytest --cov=forge --cov-report=term-missing
+        run: python -m pytest
 
   package:
     name: Package

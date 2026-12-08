@@ -1,7 +1,6 @@
 ﻿# Forge
 
 [![CI](https://github.com/t-simwa/forge/actions/workflows/ci.yml/badge.svg)](https://github.com/t-simwa/forge/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/t-simwa/forge/actions/workflows/codeql.yml/badge.svg)](https://github.com/t-simwa/forge/actions/workflows/codeql.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](pyproject.toml)
 
@@ -130,6 +129,7 @@ forge verify "Acme Books"
 - [State and resume](docs/08-state-resume-and-checkpointing.md)
 - [MarkItDown intake](docs/10-markitdown-intake.md)
 - [User guide](docs/forge-user-guide.html) · [PDF](docs/forge-user-guide.pdf)
+- [Implementation status](docs/13-implementation-status.md)
 - [Combined blueprint](docs/forge-blueprint.html)
 - [Repository matrix](docs/repo-integration/forge-repo-capability-matrix.csv)
 
@@ -137,8 +137,8 @@ forge verify "Acme Books"
 
 - Apache-2.0 licence.
 - Conventional Commits and focused pull requests.
-- Ruff, mypy, pytest and coverage in CI.
-- CodeQL, secret scanning and Dependabot.
+- Ruff, mypy and pytest in CI.
+- Secret scanning and Dependabot.
 - Issue templates, PR template and private vulnerability reporting.
 - No secrets, credentials or project exports committed.
 - Architecture decisions recorded as ADRs.
