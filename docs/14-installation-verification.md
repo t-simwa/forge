@@ -1,4 +1,4 @@
-# 14. Installation verification
+﻿# 14. Installation verification
 
 Verified: 2026-12-08  
 Host: Windows, Python 3.12.4
@@ -41,10 +41,10 @@ forge --json verify           hash chain valid
 | `python -m ruff check src tests` | pass |
 | `python -m ruff format --check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 12 passed |
+| `python -m pytest` | 14 passed |
 | Full 16-stage lifecycle | pass |
 | Package build | wheel and sdist |
-| CI main | Ubuntu and Windows, Python 3.11–3.13, success |
+| CI main | Ubuntu and Windows, Python 3.11â€“3.13, success |
 | Private repository | confirmed |
 
 ## Documentation
@@ -52,7 +52,7 @@ forge --json verify           hash chain valid
 | File | Pages |
 |---|---|
 | `docs/forge-blueprint.pdf` | 41 |
-| `docs/forge-user-guide.pdf` | 5 |
+| `docs/forge-user-guide.pdf` | 6 |
 | `docs/forge-blueprint.html` | complete |
 | `docs/forge-user-guide.html` | complete |
 
@@ -61,3 +61,4 @@ forge --json verify           hash chain valid
 - macOS CI is scheduled weekly because hosted macOS runners were queue-starved on push.
 - CodeQL requires GitHub Advanced Security on private repositories and is not enabled; secret scanning, Dependabot and private vulnerability reporting are enabled.
 - Graphify, Archify and Playwright are external capabilities. `forge doctor` reports their availability but Forge does not vendor them.
+

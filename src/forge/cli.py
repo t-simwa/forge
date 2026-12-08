@@ -46,6 +46,7 @@ from .state import (
 from .state import (
     status as project_status,
 )
+from .ui import active_project, serve, set_active, status_view
 
 
 def emit(value: Any, as_json: bool = False) -> None:
@@ -628,6 +629,17 @@ def cmd_budget(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": True, "budget": check_budget(project, args.units)}
 
 
+def cmd_serve(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    serve(config, args.project or args.project_flag, args.port, args.open)
+    return {"ok": True}
+
+
+def cmd_active(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _ = active_project(config, args.project or args.project_flag)
+    set_active(config, project)
+    return {"ok": True, "project": project["id"], "status": status_view(project)}
+
+
 def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
     return {
@@ -903,6 +915,19 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--reason")
 
     x.set_defaults(func=cmd_budget)
+
+    x = sub.add_parser("serve")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--project", dest="project_flag")
+    x.add_argument("--port", type=int, default=8766)
+    x.add_argument("--open", action="store_true")
+    x.set_defaults(func=cmd_serve)
+
+    x = sub.add_parser("active")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--project", dest="project_flag")
+    x.add_argument("--path")
+    x.set_defaults(func=cmd_active)
 
     x = sub.add_parser("menu")
 

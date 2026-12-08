@@ -28,8 +28,11 @@ Date: 2026-12-08
 | Repository capability matrix | Implemented | 500 + supplements, `forge repo` |
 | Archify/Graphify/Playwright checks | Implemented | `forge doctor`; Graphify 0.9.128 and skill installed |
 | CLI and `/forge` command | Implemented | `src/forge/cli.py`, command protocol |
+| Live Run Inspector | Implemented | `forge serve`, SSE status stream, web dashboard |
+| Kilo Forge sidebar | Implemented | `packages/tui/src/feature-plugins/sidebar/forge.tsx` |
+| Derived live todos | Implemented | `status_view()` in `src/forge/ui.py` |
 | Export/import | Implemented | `forge export`, `forge import` |
-| Test suite | Implemented | 12 tests including full lifecycle |
+| Test suite | Implemented | 14 tests including full lifecycle |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
 ## Requirement trace
@@ -54,7 +57,7 @@ Date: 2026-12-08
 | `python -m ruff check src tests` | pass |
 | `python -m ruff format --check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 12 passed |
+| `python -m pytest` | 14 passed |
 | Full 16-stage synthetic lifecycle | pass |
 | Event-chain verification | pass |
 | HTML/PDF dossier | pass |

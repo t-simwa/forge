@@ -157,9 +157,23 @@ Use `--json` for machine-readable output. The full agent workflow is in
 | `forge budget` | Check or approve research budget |
 | `forge export` / `forge import` | Move a project |
 | `forge verify` | Verify events and artifacts |
+| `forge serve` | Run the live web inspector and event stream |
+| `forge active` | Select the active project |
 | `forge doctor` | Check local capabilities |
 
 </details>
+
+## Live Run Inspector
+
+![Forge Run Inspector](docs/forge-inspector-preview.png)
+
+```powershell
+forge serve --project "Acme Books"
+```
+
+Open `http://127.0.0.1:8766/` or use the **Forge** panel in the Kilo sidebar. Both are derived from
+the Forge event log and always show the current stage, gate, research progress, questions and next
+action. The Kilo todo list is not used for Forge stages.
 
 ## State layout
 
@@ -188,7 +202,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 12 passing, including the full 16-stage lifecycle |
+| Unit and integration tests | 14 passing, including the full 16-stage lifecycle |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

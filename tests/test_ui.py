@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+import json
+import threading
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+from conftest import Forge
+from forge.ui import Handler, active_project, status_view
+
+
+def test_status_view_is_derived_and_revisioned(forge: Forge, project: tuple[dict, Path]) -> None:
+    _, root = project
+    forge.run("active", "--path", str(root))
+    p, _ = active_project(forge_config(forge), None)
+    view = status_view(p)
+    assert view["ok"] is True
+    assert view["stage"]["id"] == "intake"
+    assert view["progress"]["total"] == 16
+    assert view["todos"]
+    assert view["next_action"]
+
+
+def test_server_status_and_projects(forge: Forge, project: tuple[dict, Path]) -> None:
+    _, root = project
+    forge.run("active", "--path", str(root))
+    Handler.config = forge_config(forge)
+    Handler.initial = None
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=5) as response:
+            data = json.loads(response.read())
+        assert data["ok"] is True
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/projects", timeout=5) as response:
+            projects = json.loads(response.read())
+        assert len(projects) == 1
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def forge_config(forge: Forge):
+    from forge.config import load_config
+
+    old = dict(__import__("os").environ)
+    __import__("os").environ.update(forge.env)
+    try:
+        return load_config()
+    finally:
+        __import__("os").environ.clear()
+        __import__("os").environ.update(old)

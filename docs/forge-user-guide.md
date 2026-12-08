@@ -238,7 +238,30 @@ Refresh the local snapshot without changing a project:
 forge repo --refresh
 ```
 
-## 13. Pause, resume and verify
+## 13. Live Run Inspector
+
+Start the local inspector once per session:
+
+```powershell
+forge serve --project "Biashara"
+```
+
+Open `http://127.0.0.1:8766/`.
+
+The Kilo sidebar **Forge** panel and the browser dashboard are both projections of the Forge event
+log. They update from the local event stream and show:
+
+- phase, current stage, gate and next action;
+- lifecycle progress and all 16 stages;
+- research, question and evidence progress;
+- current stage sub-steps;
+- pause and resume controls;
+- project switcher in the web dashboard.
+
+Do not maintain a separate Kilo todo list for Forge. The Forge panel is the always-current todo
+surface. If a previous Forge run left a Kilo todo list behind, clear it once.
+
+## 14. Pause, resume and verify
 
 ```powershell
 forge pause "Biashara" --reason "end of day"
@@ -255,7 +278,7 @@ forge verify "Biashara"
 - previous-hash links;
 - file manifest.
 
-## 14. Export and import
+## 15. Export and import
 
 ```powershell
 forge export "Biashara" --output "D:\backups\biashara.zip"
@@ -264,7 +287,7 @@ forge import "D:\backups\biashara.zip" --root "D:\Projects\forge-projects\biasha
 
 Exports contain project state and may contain sensitive design information. Treat them as confidential.
 
-## 15. Research budget
+## 16. Research budget
 
 ```powershell
 forge budget "Biashara" --units 5
@@ -273,7 +296,7 @@ forge budget "Biashara" --approve 50 --reason "Deep regulatory research"
 
 Default limit: 25 units. The threshold warns before the limit.
 
-## 16. Troubleshooting
+## 17. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -285,7 +308,7 @@ Default limit: 25 units. The threshold warns before the limit.
 | PDF missing | Install Playwright and Edge, or use `--format md,html`. |
 | `event_corrupt` | Restore from export or a checkpoint; do not truncate the event log. |
 
-## 17. Safety
+## 18. Safety
 
 - Do not commit `.forge/`, exports, credentials or customer data.
 - Do not edit `events.jsonl` manually.

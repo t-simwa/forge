@@ -172,7 +172,24 @@ forge repo &lt;project&gt; --record microsoft/markitdown --decision RUNTIME --re
 <p>Refresh the local snapshot without changing a project:</p>
 <pre><code class="language-powershell">forge repo --refresh
 </code></pre>
-<h2>13. Pause, resume and verify</h2>
+<h2>13. Live Run Inspector</h2>
+<p>Start the local inspector once per session:</p>
+<pre><code class="language-powershell">forge serve --project &quot;Biashara&quot;
+</code></pre>
+<p>Open <code>http://127.0.0.1:8766/</code>.</p>
+<p>The Kilo sidebar <strong>Forge</strong> panel and the browser dashboard are both projections of the Forge event
+log. They update from the local event stream and show:</p>
+<ul>
+<li>phase, current stage, gate and next action;</li>
+<li>lifecycle progress and all 16 stages;</li>
+<li>research, question and evidence progress;</li>
+<li>current stage sub-steps;</li>
+<li>pause and resume controls;</li>
+<li>project switcher in the web dashboard.</li>
+</ul>
+<p>Do not maintain a separate Kilo todo list for Forge. The Forge panel is the always-current todo
+surface. If a previous Forge run left a Kilo todo list behind, clear it once.</p>
+<h2>14. Pause, resume and verify</h2>
 <pre><code class="language-powershell">forge pause &quot;Biashara&quot; --reason &quot;end of day&quot;
 forge resume &quot;Biashara&quot;
 forge verify &quot;Biashara&quot;
@@ -185,17 +202,17 @@ forge verify &quot;Biashara&quot;
 <li>previous-hash links;</li>
 <li>file manifest.</li>
 </ul>
-<h2>14. Export and import</h2>
+<h2>15. Export and import</h2>
 <pre><code class="language-powershell">forge export &quot;Biashara&quot; --output &quot;D:\backups\biashara.zip&quot;
 forge import &quot;D:\backups\biashara.zip&quot; --root &quot;D:\Projects\forge-projects\biashara-restored&quot;
 </code></pre>
 <p>Exports contain project state and may contain sensitive design information. Treat them as confidential.</p>
-<h2>15. Research budget</h2>
+<h2>16. Research budget</h2>
 <pre><code class="language-powershell">forge budget &quot;Biashara&quot; --units 5
 forge budget &quot;Biashara&quot; --approve 50 --reason &quot;Deep regulatory research&quot;
 </code></pre>
 <p>Default limit: 25 units. The threshold warns before the limit.</p>
-<h2>16. Troubleshooting</h2>
+<h2>17. Troubleshooting</h2>
 <table>
 <thead>
 <tr>
@@ -234,7 +251,7 @@ forge budget &quot;Biashara&quot; --approve 50 --reason &quot;Deep regulatory re
 </tr>
 </tbody>
 </table>
-<h2>17. Safety</h2>
+<h2>18. Safety</h2>
 <ul>
 <li>Do not commit <code>.forge/</code>, exports, credentials or customer data.</li>
 <li>Do not edit <code>events.jsonl</code> manually.</li>
