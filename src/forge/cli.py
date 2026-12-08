@@ -1,1 +1,941 @@
-from __future__ import annotationsimport argparseimport jsonimport sysfrom pathlib import Pathfrom typing import Anyfrom . import __version__from .adapters import convert_document, healthfrom .config import Config, ensure_writable_root, load_configfrom .core import ForgeError, copy_file, digest, now, read_json, slugify, write_jsonfrom .delivery import gate as gate_actionfrom .delivery import plan as plan_deliveryfrom .delivery import record_evidence, task_actionfrom .docs import build as build_docsfrom .lifecycle import STAGE_INDEX, advance, ensure_stage_state, navigator, stage_deffrom .questioning import answer as record_answerfrom .questioning import batches, record_recommendationsfrom .registry import list_projects, rebuildfrom .repo_intel import export_matrix, record_decisionfrom .repo_intel import query as repo_queryfrom .repo_intel import summary as repo_summaryfrom .research import approve_budget, check_budget, record_research, stage_requestfrom .spec import derive_specfrom .spec import export as export_specfrom .spec import import_ as import_specfrom .spec import save as save_specfrom .spec import validate as validate_specfrom .state import (    append_event,    checkpoint,    create_project,    export_project,    forge_dir,    import_project,    manifest,    next_action,    pause,    resolve_project,    resume,    save_project,    update_registry_row,    verify_chain,)from .state import (    status as project_status,)def emit(value: Any, as_json: bool = False) -> None:    if as_json:        print(json.dumps(value, indent=2, ensure_ascii=False))    else:        if isinstance(value, dict):            for key, item in value.items():                if isinstance(item, dict | list):                    print(f"{key}: {json.dumps(item, ensure_ascii=False)[:600]}")                else:                    print(f"{key}: {item}")        elif isinstance(value, list):            for item in value:                print(item)        else:            print(value)def resolve(args: argparse.Namespace, config: Config) -> tuple[dict[str, Any], Path]:    return resolve_project(        config,        getattr(args, "project", None),        Path(args.path) if getattr(args, "path", None) else None,    )def payload_from(args: argparse.Namespace) -> dict[str, Any]:    if getattr(args, "file", None):        data = read_json(Path(args.file), None)    elif getattr(args, "data", None):        try:            data = json.loads(args.data)        except json.JSONDecodeError as exc:            raise ForgeError(f"invalid JSON: {exc}", "json") from exc    else:        data = json.load(sys.stdin)    if not isinstance(data, dict):        raise ForgeError("payload must be a JSON object", "json_object")    return datadef cmd_init(args: argparse.Namespace, config: Config) -> dict[str, Any]:    ensure_writable_root(config)    config.save()    return {        "ok": True,        "home": str(config.home),        "projects_root": str(config.projects_root),        "version": __version__,    }def cmd_idea(args: argparse.Namespace, config: Config) -> dict[str, Any]:    ensure_writable_root(config)    name = args.name    brief: dict[str, Any] = {"idea": "", "sources": []}    if args.text:        brief["idea"] = args.text        name = name or args.text[:60]    if args.file:        text = Path(args.file).read_text(encoding="utf-8")        brief["idea"] += "\n" + text        name = name or Path(args.file).stem    if args.doc:        source = Path(args.doc).expanduser().resolve()        target = (            config.projects_root            / slugify(name or source.stem)            / ".forge"            / "inputs"            / f"{source.stem}.md"        )        project_probe = config.projects_root / slugify(name or source.stem)        target = project_probe / ".forge" / "inputs" / f"{source.stem}.md"        meta = convert_document(source, target)        text = target.read_text(encoding="utf-8")        brief["idea"] += "\n" + text        brief["sources"].append(meta)        name = name or source.stem    if args.repo:        repo = Path(args.repo).expanduser().resolve()        brief["repository"] = str(repo)        brief["sources"].append({"kind": "repository", "path": str(repo), "captured_at": now()})        name = name or repo.name    if not name or (not brief["idea"] and not brief.get("repository")):        raise ForgeError("idea text, file, document or repository is required", "idea")    project = create_project(        config, name, Path(args.root).expanduser() if args.root else None, args.profile    )    project["brief"].update(brief)    if args.doc:        src = Path(args.doc).expanduser().resolve()        copied = copy_file(src, Path(project["root"]) / ".forge" / "inputs")        project["brief"]["sources"].append(            {                "kind": "document",                "original": str(copied),                "sha256": project["brief"]["sources"][0].get("source_sha256"),            }        )    save_project(project)    append_event(        Path(project["root"]),        project,        "project.brief.recorded",        {"sources": project["brief"]["sources"]},    )    checkpoint(project)    update_registry_row(config, project)    return {        "ok": True,        "project": project["id"],        "root": project["root"],        "next": next_action(project),    }def cmd_projects(args: argparse.Namespace, config: Config) -> dict[str, Any]:    if args.rebuild:        return rebuild(config)    return {"projects": list_projects(config, args.all)}def cmd_status(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, _ = resolve(args, config)    return project_status(project)def cmd_resume(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, _ = resolve(args, config)    state = resume(project)    update_registry_row(config, project)    return statedef cmd_pause(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, _ = resolve(args, config)    cp = pause(project, args.reason)    update_registry_row(config, project)    return {"ok": True, "checkpoint": cp, "next": next_action(project)}def cmd_stage(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, root = resolve(args, config)    target = stage_def(args.stage) if args.stage else stage_def(project["current_stage"])    state = ensure_stage_state(project, target.id)    if args.action == "next":        current_state = ensure_stage_state(project, project["current_stage"])        if current_state.get("gate_status") not in ("pass", "conditional", "waived"):            raise ForgeError("current gate must pass or be waived before advancing", "gate")        current_state["status"] = "complete"        new_stage = advance(project)        append_event(root, project, "stage.advanced", {"from": target.id, "to": new_stage})        checkpoint(project)        update_registry_row(config, project)        return {            "ok": True,            "current": new_stage,            "navigator": navigator(project),            "next": next_action(project),        }    if args.action == "skip":        if not args.reason:            raise ForgeError("skip requires --reason", "reason")        state["status"] = "skipped"        state["skip_reason"] = args.reason        for later in navigator(project):            if later["number"] > STAGE_INDEX[target.id]:                ensure_stage_state(project, later["id"])["gate_status"] = "stale"        append_event(root, project, "stage.skipped", {"stage": target.id, "reason": args.reason})        checkpoint(project)        return {"ok": True, "stage": target.id, "status": "skipped"}    if args.action == "redo":        stamp = now().replace("-", "").replace(":", "").replace("T", "")[:15]        archive = forge_dir(root) / "archive" / f"{target.id}-{stamp}"        archive.mkdir(parents=True, exist_ok=True)        write_json(archive / "answers.json", state.get("answers", {}))        state["answers"] = {}        state["research"] = {}        state["recommendations"] = {}        state["gate_status"] = "open"        state["status"] = "current"        project["current_stage"] = target.id        append_event(root, project, "stage.redone", {"stage": target.id})        checkpoint(project)        return {"ok": True, "stage": target.id, "status": "current"}    if args.action == "pause":        cp = pause(project, args.reason or "user pause")        update_registry_row(config, project)        return {"ok": True, "checkpoint": cp}    if args.action == "resume":        return resume(project)    raise ForgeError("stage action must be next, skip, redo, pause or resume", "stage_action")def cmd_next(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, _ = resolve(args, config)    stage = stage_def(args.stage) if args.stage else stage_def(project["current_stage"])    research = stage_request(project, stage)    qbatches = batches(project, stage.id)    return {        "ok": True,        "project": project["id"],        "stage": stage.id,        "status": project_status(project),        "stage_research_request": research,        "batch_research_required": any(b["research_required"] for b in qbatches),        "batch_research_request": next(            (b["batch_research_request"] for b in qbatches if b["research_required"]), None        ),        "question_batches": qbatches,        "navigator": navigator(project),        "next": next_action(project),    }def cmd_research(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, root = resolve(args, config)    stage = stage_def(args.stage)    data = record_research(project, stage.id, payload_from(args))    append_event(        root,        project,        "research.recorded",        {"stage": stage.id, "sources": len(data.get("sources", []))},    )    checkpoint(project)    return {"ok": True, "stage": stage.id, "research": data, "next": next_action(project)}def cmd_recommend(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, root = resolve(args, config)    stage = stage_def(args.stage)    data = record_recommendations(project, stage.id, args.batch, payload_from(args))    append_event(        root, project, "recommendations.recorded", {"stage": stage.id, "batch": args.batch}    )    checkpoint(project)    return {        "ok": True,        "stage": stage.id,        "batch": args.batch,        "recommendations": data,        "next": "answer the batch",    }def cmd_answer(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, root = resolve(args, config)    stage = stage_def(args.stage)    data = record_answer(project, stage.id, args.question, list(args.value), args.note or "")    append_event(        root,        project,        "question.answered",        {"stage": stage.id, "question": args.question, "values": list(args.value)},    )    checkpoint(project)    update_registry_row(config, project)    return {        "ok": True,        "stage": stage.id,        "question": args.question,        "answer": data,        "next": next_action(project),    }def cmd_spec(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, _root = resolve(args, config)    if args.action in ("derive", "save"):        spec = derive_spec(project)        save_spec(project, spec)        checkpoint(project)        return {"ok": True, "spec": spec, "validation": validate_spec(spec)}    if args.action == "show":        return {"ok": True, "spec": project.get("spec") or derive_spec(project)}    if args.action == "validate":        spec = project.get("spec") or derive_spec(project)        return validate_spec(spec)    if args.action == "export":        if not args.output:            raise ForgeError("spec export requires --output", "output")        result = export_spec(project, Path(args.output))        save_project(project)        checkpoint(project)        return {"ok": True, **result}    if args.action == "import":        if not args.input:            raise ForgeError("spec import requires --input", "input")        data = import_spec(project, Path(args.input))        checkpoint(project)        return {"ok": True, "requirements": len(data.get("requirements", []))}    raise ForgeError(        "spec action must be show, derive, save, validate, export or import", "spec_action"    )def cmd_plan(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, root = resolve(args, config)    data = plan_delivery(project)    save_project(project)    append_event(root, project, "plan.created", {"waves": len(data["waves"])})    checkpoint(project)    return {"ok": True, "plan": data}def cmd_task(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, root = resolve(args, config)    evidence = payload_from(args) if args.evidence_file or args.data else None    task = task_action(project, args.task, args.action, evidence)    append_event(root, project, f"task.{args.action}", {"task": args.task})    save_project(project)    checkpoint(project)    return {"ok": True, "task": task}def cmd_evidence(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, root = resolve(args, config)    stage = stage_def(args.stage)    entry = record_evidence(project, stage.id, payload_from(args))    append_event(root, project, "evidence.recorded", {"stage": stage.id, "evidence": entry["id"]})    checkpoint(project)    return {"ok": True, "evidence": entry}def cmd_gate(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, root = resolve(args, config)    stage = stage_def(args.stage)    result = gate_action(project, stage.id, args.action, args.reason or "")    append_event(        root, project, f"gate.{args.action}", {"stage": stage.id, "reason": args.reason or ""}    )    save_project(project)    checkpoint(project)    update_registry_row(config, project)    return {"ok": True, **result, "navigator": navigator(project), "next": next_action(project)}def cmd_docs(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, _root = resolve(args, config)    formats = tuple(args.format.split(","))    result = build_docs(project, formats)    save_project(project)    checkpoint(project)    return {"ok": True, **result}def cmd_repo(args: argparse.Namespace, config: Config) -> dict[str, Any]:    if args.summary:        return {"ok": True, **repo_summary()}    if args.refresh:        from .repo_intel import load_matrix        rows = load_matrix()        target = config.home / "repo-matrix-snapshot.json"        write_json(            target, {"refreshed_at": now(), "count": len(rows), "hash": digest(rows), "rows": rows}        )        return {"ok": True, "path": str(target), "count": len(rows), "hash": digest(rows)}    if args.export:        path = export_matrix(Path(args.export))        return {"ok": True, "path": str(path)}    if args.record:        project, _ = resolve(args, config)        if not args.reason:            raise ForgeError("repo decision requires --reason", "reason")        return {            "ok": True,            "decision": record_decision(project, args.record, args.decision, args.reason),        }    return {"ok": True, **repo_query(args.query or "", args.module, args.decision, args.limit)}def cmd_export(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, _ = resolve(args, config)    path = export_project(project, Path(args.output) if args.output else None)    return {"ok": True, "path": str(path)}def cmd_import(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project = import_project(config, Path(args.archive), Path(args.root))    return {        "ok": True,        "project": project["id"],        "root": project["root"],        "next": next_action(project),    }def cmd_doctor(args: argparse.Namespace, config: Config) -> dict[str, Any]:    checks = health()    checks.update(        {            "python": sys.version.split()[0],            "home": str(config.home),            "projects_root": str(config.projects_root),            "registry": str(config.registry_path),        }    )    return {        "ok": all(            v is True or (isinstance(v, dict) and v.get("available", True))            for k, v in checks.items()            if k not in ("home", "projects_root", "registry", "python")        ),        "checks": checks,    }def cmd_verify(args: argparse.Namespace, config: Config) -> dict[str, Any]:    _project, root = resolve(args, config)    return {"ok": True, "chain": verify_chain(root), "manifest": manifest(root)}def cmd_manifest(args: argparse.Namespace, config: Config) -> dict[str, Any]:    _project, root = resolve(args, config)    return {"ok": True, "manifest": manifest(root)}def cmd_budget(args: argparse.Namespace, config: Config) -> dict[str, Any]:    project, _ = resolve(args, config)    if args.approve:        return {            "ok": True,            "budget": approve_budget(project, args.approve, args.reason or "approved"),        }    return {"ok": True, "budget": check_budget(project, args.units)}def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:    return {        "ok": True,        "menu": [            {"label": "Start a product", "command": "forge idea <name> --text <idea>"},            {"label": "Resume a product", "command": "forge projects --json"},            {"label": "Explore lifecycle", "command": "forge doctor --json"},            {"label": "Repository intelligence", "command": "forge repo --summary --json"},        ],    }def parser() -> argparse.ArgumentParser:    p = argparse.ArgumentParser(        prog="forge", description="Research-first product engineering engine"    )    p.add_argument("--version", action="version", version=f"forge {__version__}")    p.add_argument("--json", action="store_true", help="machine-readable output")    sub = p.add_subparsers(dest="command", required=True)    x = sub.add_parser("init")    x.set_defaults(func=cmd_init)    x = sub.add_parser("idea")    x.add_argument("text", nargs="?")    x.add_argument("--name")    x.add_argument("--file")    x.add_argument("--doc")    x.add_argument("--repo")    x.add_argument(        "--profile", default="product", choices=["prototype", "product", "regulated", "brownfield"]    )    x.add_argument("--root")    x.set_defaults(func=cmd_idea)    x = sub.add_parser("projects")    x.add_argument("--rebuild", action="store_true")    x.add_argument("--all", action="store_true")    x.set_defaults(func=cmd_projects)    for name, func in (        ("status", cmd_status),        ("resume", cmd_resume),        ("next", cmd_next),        ("docs", cmd_docs),        ("export", cmd_export),        ("verify", cmd_verify),        ("manifest", cmd_manifest),    ):        x = sub.add_parser(name)        x.add_argument("project", nargs="?")        x.add_argument("--path")        x.add_argument("--stage")        if name == "docs":            x.add_argument("--format", default="md,html,pdf")        if name == "export":            x.add_argument("--output")        x.set_defaults(func=func)    x = sub.add_parser("pause")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.add_argument("--reason", default="user pause")    x.set_defaults(func=cmd_pause)    x = sub.add_parser("stage")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.add_argument("--stage")    x.add_argument("--action", required=True, choices=["next", "skip", "redo", "pause", "resume"])    x.add_argument("--reason")    x.set_defaults(func=cmd_stage)    x = sub.add_parser("research")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.add_argument("--stage", required=True)    x.add_argument("--file")    x.add_argument("--data")    x.set_defaults(func=cmd_research)    x = sub.add_parser("recommend")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.add_argument("--stage", required=True)    x.add_argument("--batch", type=int, required=True)    x.add_argument("--file")    x.add_argument("--data")    x.set_defaults(func=cmd_recommend)    x = sub.add_parser("answer")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.add_argument("--stage", required=True)    x.add_argument("--question", required=True)    x.add_argument("--value", action="append", required=True)    x.add_argument("--note")    x.set_defaults(func=cmd_answer)    x = sub.add_parser("spec")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.add_argument(        "--action",        default="show",        choices=["show", "derive", "save", "validate", "export", "import"],    )    x.add_argument("--output")    x.add_argument("--input")    x.set_defaults(func=cmd_spec)    x = sub.add_parser("plan")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.set_defaults(func=cmd_plan)    x = sub.add_parser("task")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.add_argument("--task", required=True)    x.add_argument("--action", required=True, choices=["start", "complete", "block"])    x.add_argument("--evidence-file")    x.add_argument("--data")    x.set_defaults(func=cmd_task)    x = sub.add_parser("evidence")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.add_argument("--stage", required=True)    x.add_argument("--file")    x.add_argument("--data")    x.set_defaults(func=cmd_evidence)    x = sub.add_parser("gate")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.add_argument("--stage", required=True)    x.add_argument(        "--action", required=True, choices=["open", "pass", "conditional", "fail", "waive"]    )    x.add_argument("--reason")    x.set_defaults(func=cmd_gate)    x = sub.add_parser("repo")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.add_argument("--query")    x.add_argument("--module")    x.add_argument("--decision")    x.add_argument("--limit", type=int, default=25)    x.add_argument("--summary", action="store_true")    x.add_argument("--refresh", action="store_true")    x.add_argument("--export")    x.add_argument("--record")    x.add_argument("--reason")    x.set_defaults(func=cmd_repo, decision=None)    x = sub.add_parser("import")    x.add_argument("archive")    x.add_argument("--root", required=True)    x.set_defaults(func=cmd_import)    x = sub.add_parser("doctor")    x.set_defaults(func=cmd_doctor)    x = sub.add_parser("budget")    x.add_argument("project", nargs="?")    x.add_argument("--path")    x.add_argument("--units", type=int, default=1)    x.add_argument("--approve", type=int)    x.add_argument("--reason")    x.set_defaults(func=cmd_budget)    x = sub.add_parser("menu")    x.set_defaults(func=cmd_menu)    return pdef main() -> int:    args = parser().parse_args()    config = load_config()    try:        result = args.func(args, config)        emit(result, args.json)        return 0    except ForgeError as exc:        if args.json:            print(json.dumps({"ok": False, "error": str(exc), "code": exc.code}, indent=2))        else:            print(f"forge: {exc}", file=sys.stderr)        return 2    except KeyboardInterrupt:        return 130if __name__ == "__main__":    raise SystemExit(main())
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from . import __version__
+from .adapters import convert_document, health
+from .config import Config, ensure_writable_root, load_config
+from .core import ForgeError, copy_file, digest, now, read_json, write_json
+from .delivery import gate as gate_action
+from .delivery import plan as plan_delivery
+from .delivery import record_evidence, task_action
+from .docs import build as build_docs
+from .lifecycle import STAGE_INDEX, advance, ensure_stage_state, navigator, stage_def
+from .questioning import answer as record_answer
+from .questioning import batches, record_recommendations
+from .registry import list_projects, rebuild
+from .repo_intel import export_matrix, record_decision
+from .repo_intel import query as repo_query
+from .repo_intel import summary as repo_summary
+from .research import approve_budget, check_budget, record_research, stage_request
+from .spec import derive_spec
+from .spec import export as export_spec
+from .spec import import_ as import_spec
+from .spec import save as save_spec
+from .spec import validate as validate_spec
+from .state import (
+    append_event,
+    checkpoint,
+    create_project,
+    export_project,
+    forge_dir,
+    import_project,
+    manifest,
+    next_action,
+    pause,
+    resolve_project,
+    resume,
+    save_project,
+    update_registry_row,
+    verify_chain,
+)
+from .state import (
+    status as project_status,
+)
+
+
+def emit(value: Any, as_json: bool = False) -> None:
+
+    if as_json:
+        print(json.dumps(value, indent=2, ensure_ascii=False))
+
+    else:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if isinstance(item, dict | list):
+                    print(f"{key}: {json.dumps(item, ensure_ascii=False)[:600]}")
+
+                else:
+                    print(f"{key}: {item}")
+
+        elif isinstance(value, list):
+            for item in value:
+                print(item)
+
+        else:
+            print(value)
+
+
+def resolve(args: argparse.Namespace, config: Config) -> tuple[dict[str, Any], Path]:
+
+    return resolve_project(
+        config,
+        getattr(args, "project", None),
+        Path(args.path) if getattr(args, "path", None) else None,
+    )
+
+
+def payload_from(args: argparse.Namespace) -> dict[str, Any]:
+
+    if getattr(args, "file", None):
+        data = read_json(Path(args.file), None)
+
+    elif getattr(args, "data", None):
+        try:
+            data = json.loads(args.data)
+
+        except json.JSONDecodeError as exc:
+            raise ForgeError(f"invalid JSON: {exc}", "json") from exc
+
+    else:
+        data = json.load(sys.stdin)
+
+    if not isinstance(data, dict):
+        raise ForgeError("payload must be a JSON object", "json_object")
+
+    return data
+
+
+def cmd_init(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    ensure_writable_root(config)
+
+    config.save()
+
+    return {
+        "ok": True,
+        "home": str(config.home),
+        "projects_root": str(config.projects_root),
+        "version": __version__,
+    }
+
+
+def cmd_idea(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    ensure_writable_root(config)
+    idea_parts: list[str] = []
+    sources: list[dict[str, Any]] = []
+    name = args.name
+    if args.text:
+        idea_parts.append(args.text)
+        name = name or args.text[:60]
+    if args.file:
+        text = Path(args.file).read_text(encoding="utf-8")
+        idea_parts.append(text)
+        name = name or Path(args.file).stem
+    if args.doc:
+        name = name or Path(args.doc).stem
+    if args.repo:
+        name = name or Path(args.repo).stem
+    if not name:
+        raise ForgeError("a project name or input is required", "idea")
+
+    project = create_project(
+        config, name, Path(args.root).expanduser() if args.root else None, args.profile
+    )
+    root = Path(project["root"])
+    if args.doc:
+        source = Path(args.doc).expanduser().resolve()
+        converted = root / ".forge" / "inputs" / f"{source.stem}.md"
+        meta = convert_document(source, converted)
+        idea_parts.append(converted.read_text(encoding="utf-8"))
+        sources.append(meta)
+        copied = copy_file(source, root / ".forge" / "inputs")
+        sources.append(
+            {"kind": "document", "original": str(copied), "sha256": meta["source_sha256"]}
+        )
+    if args.repo:
+        repo = Path(args.repo).expanduser().resolve()
+        project["brief"]["repository"] = str(repo)
+        sources.append({"kind": "repository", "path": str(repo), "captured_at": now()})
+    if not idea_parts and not args.repo:
+        raise ForgeError("idea text, file, document or repository is required", "idea")
+    project["brief"].update({"idea": "\n".join(idea_parts), "sources": sources})
+    save_project(project)
+    append_event(root, project, "project.brief.recorded", {"sources": sources})
+    checkpoint(project)
+    update_registry_row(config, project)
+    return {
+        "ok": True,
+        "project": project["id"],
+        "root": project["root"],
+        "next": next_action(project),
+    }
+
+
+def cmd_projects(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    if args.rebuild:
+        return rebuild(config)
+
+    return {"projects": list_projects(config, args.all)}
+
+
+def cmd_status(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, _ = resolve(args, config)
+
+    return project_status(project)
+
+
+def cmd_resume(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, _ = resolve(args, config)
+
+    state = resume(project)
+
+    update_registry_row(config, project)
+
+    return state
+
+
+def cmd_pause(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, _ = resolve(args, config)
+
+    cp = pause(project, args.reason)
+
+    update_registry_row(config, project)
+
+    return {"ok": True, "checkpoint": cp, "next": next_action(project)}
+
+
+def cmd_stage(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, root = resolve(args, config)
+
+    target = stage_def(args.stage) if args.stage else stage_def(project["current_stage"])
+
+    state = ensure_stage_state(project, target.id)
+
+    if args.action == "next":
+        current_state = ensure_stage_state(project, project["current_stage"])
+
+        if current_state.get("gate_status") not in ("pass", "conditional", "waived"):
+            raise ForgeError("current gate must pass or be waived before advancing", "gate")
+
+        current_state["status"] = "complete"
+
+        new_stage = advance(project)
+
+        append_event(root, project, "stage.advanced", {"from": target.id, "to": new_stage})
+
+        checkpoint(project)
+
+        update_registry_row(config, project)
+
+        return {
+            "ok": True,
+            "current": new_stage,
+            "navigator": navigator(project),
+            "next": next_action(project),
+        }
+
+    if args.action == "skip":
+        if not args.reason:
+            raise ForgeError("skip requires --reason", "reason")
+
+        state["status"] = "skipped"
+
+        state["skip_reason"] = args.reason
+
+        for later in navigator(project):
+            if later["number"] > STAGE_INDEX[target.id]:
+                ensure_stage_state(project, later["id"])["gate_status"] = "stale"
+
+        append_event(root, project, "stage.skipped", {"stage": target.id, "reason": args.reason})
+
+        checkpoint(project)
+
+        return {"ok": True, "stage": target.id, "status": "skipped"}
+
+    if args.action == "redo":
+        stamp = now().replace("-", "").replace(":", "").replace("T", "")[:15]
+
+        archive = forge_dir(root) / "archive" / f"{target.id}-{stamp}"
+
+        archive.mkdir(parents=True, exist_ok=True)
+
+        write_json(archive / "answers.json", state.get("answers", {}))
+
+        state["answers"] = {}
+
+        state["research"] = {}
+
+        state["recommendations"] = {}
+
+        state["gate_status"] = "open"
+
+        state["status"] = "current"
+
+        project["current_stage"] = target.id
+
+        append_event(root, project, "stage.redone", {"stage": target.id})
+
+        checkpoint(project)
+
+        return {"ok": True, "stage": target.id, "status": "current"}
+
+    if args.action == "pause":
+        cp = pause(project, args.reason or "user pause")
+
+        update_registry_row(config, project)
+
+        return {"ok": True, "checkpoint": cp}
+
+    if args.action == "resume":
+        return resume(project)
+
+    raise ForgeError("stage action must be next, skip, redo, pause or resume", "stage_action")
+
+
+def cmd_next(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, _ = resolve(args, config)
+
+    stage = stage_def(args.stage) if args.stage else stage_def(project["current_stage"])
+
+    research = stage_request(project, stage)
+
+    qbatches = batches(project, stage.id)
+
+    return {
+        "ok": True,
+        "project": project["id"],
+        "stage": stage.id,
+        "status": project_status(project),
+        "stage_research_request": research,
+        "batch_research_required": any(b["research_required"] for b in qbatches),
+        "batch_research_request": next(
+            (b["batch_research_request"] for b in qbatches if b["research_required"]), None
+        ),
+        "question_batches": qbatches,
+        "navigator": navigator(project),
+        "next": next_action(project),
+    }
+
+
+def cmd_research(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, root = resolve(args, config)
+
+    stage = stage_def(args.stage)
+
+    data = record_research(project, stage.id, payload_from(args))
+
+    append_event(
+        root,
+        project,
+        "research.recorded",
+        {"stage": stage.id, "sources": len(data.get("sources", []))},
+    )
+
+    checkpoint(project)
+
+    return {"ok": True, "stage": stage.id, "research": data, "next": next_action(project)}
+
+
+def cmd_recommend(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, root = resolve(args, config)
+
+    stage = stage_def(args.stage)
+
+    data = record_recommendations(project, stage.id, args.batch, payload_from(args))
+
+    append_event(
+        root, project, "recommendations.recorded", {"stage": stage.id, "batch": args.batch}
+    )
+
+    checkpoint(project)
+
+    return {
+        "ok": True,
+        "stage": stage.id,
+        "batch": args.batch,
+        "recommendations": data,
+        "next": "answer the batch",
+    }
+
+
+def cmd_answer(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, root = resolve(args, config)
+
+    stage = stage_def(args.stage)
+
+    data = record_answer(project, stage.id, args.question, list(args.value), args.note or "")
+
+    append_event(
+        root,
+        project,
+        "question.answered",
+        {"stage": stage.id, "question": args.question, "values": list(args.value)},
+    )
+
+    checkpoint(project)
+
+    update_registry_row(config, project)
+
+    return {
+        "ok": True,
+        "stage": stage.id,
+        "question": args.question,
+        "answer": data,
+        "next": next_action(project),
+    }
+
+
+def cmd_spec(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, _root = resolve(args, config)
+
+    if args.action in ("derive", "save"):
+        spec = derive_spec(project)
+
+        save_spec(project, spec)
+
+        checkpoint(project)
+
+        return {"ok": True, "spec": spec, "validation": validate_spec(spec)}
+
+    if args.action == "show":
+        return {"ok": True, "spec": project.get("spec") or derive_spec(project)}
+
+    if args.action == "validate":
+        spec = project.get("spec") or derive_spec(project)
+
+        return validate_spec(spec)
+
+    if args.action == "export":
+        if not args.output:
+            raise ForgeError("spec export requires --output", "output")
+
+        result = export_spec(project, Path(args.output))
+
+        save_project(project)
+
+        checkpoint(project)
+
+        return {"ok": True, **result}
+
+    if args.action == "import":
+        if not args.input:
+            raise ForgeError("spec import requires --input", "input")
+
+        data = import_spec(project, Path(args.input))
+
+        checkpoint(project)
+
+        return {"ok": True, "requirements": len(data.get("requirements", []))}
+
+    raise ForgeError(
+        "spec action must be show, derive, save, validate, export or import", "spec_action"
+    )
+
+
+def cmd_plan(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, root = resolve(args, config)
+
+    data = plan_delivery(project)
+
+    save_project(project)
+
+    append_event(root, project, "plan.created", {"waves": len(data["waves"])})
+
+    checkpoint(project)
+
+    return {"ok": True, "plan": data}
+
+
+def cmd_task(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, root = resolve(args, config)
+
+    evidence = payload_from(args) if args.evidence_file or args.data else None
+
+    task = task_action(project, args.task, args.action, evidence)
+
+    append_event(root, project, f"task.{args.action}", {"task": args.task})
+
+    save_project(project)
+
+    checkpoint(project)
+
+    return {"ok": True, "task": task}
+
+
+def cmd_evidence(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, root = resolve(args, config)
+
+    stage = stage_def(args.stage)
+
+    entry = record_evidence(project, stage.id, payload_from(args))
+
+    append_event(root, project, "evidence.recorded", {"stage": stage.id, "evidence": entry["id"]})
+
+    checkpoint(project)
+
+    return {"ok": True, "evidence": entry}
+
+
+def cmd_gate(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, root = resolve(args, config)
+
+    stage = stage_def(args.stage)
+
+    result = gate_action(project, stage.id, args.action, args.reason or "")
+
+    append_event(
+        root, project, f"gate.{args.action}", {"stage": stage.id, "reason": args.reason or ""}
+    )
+
+    save_project(project)
+
+    checkpoint(project)
+
+    update_registry_row(config, project)
+
+    return {"ok": True, **result, "navigator": navigator(project), "next": next_action(project)}
+
+
+def cmd_docs(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, _root = resolve(args, config)
+
+    formats = tuple(args.format.split(","))
+
+    result = build_docs(project, formats)
+
+    save_project(project)
+
+    checkpoint(project)
+
+    return {"ok": True, **result}
+
+
+def cmd_repo(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    if args.summary:
+        return {"ok": True, **repo_summary()}
+
+    if args.refresh:
+        from .repo_intel import load_matrix
+
+        rows = load_matrix()
+
+        target = config.home / "repo-matrix-snapshot.json"
+
+        write_json(
+            target, {"refreshed_at": now(), "count": len(rows), "hash": digest(rows), "rows": rows}
+        )
+
+        return {"ok": True, "path": str(target), "count": len(rows), "hash": digest(rows)}
+
+    if args.export:
+        path = export_matrix(Path(args.export))
+
+        return {"ok": True, "path": str(path)}
+
+    if args.record:
+        project, _ = resolve(args, config)
+
+        if not args.reason:
+            raise ForgeError("repo decision requires --reason", "reason")
+
+        return {
+            "ok": True,
+            "decision": record_decision(project, args.record, args.decision, args.reason),
+        }
+
+    return {"ok": True, **repo_query(args.query or "", args.module, args.decision, args.limit)}
+
+
+def cmd_export(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, _ = resolve(args, config)
+
+    path = export_project(project, Path(args.output) if args.output else None)
+
+    return {"ok": True, "path": str(path)}
+
+
+def cmd_import(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project = import_project(config, Path(args.archive), Path(args.root))
+
+    return {
+        "ok": True,
+        "project": project["id"],
+        "root": project["root"],
+        "next": next_action(project),
+    }
+
+
+def cmd_doctor(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    checks = health()
+
+    checks.update(
+        {
+            "python": sys.version.split()[0],
+            "home": str(config.home),
+            "projects_root": str(config.projects_root),
+            "registry": str(config.registry_path),
+        }
+    )
+
+    return {
+        "ok": all(
+            v is True or (isinstance(v, dict) and v.get("available", True))
+            for k, v in checks.items()
+            if k not in ("home", "projects_root", "registry", "python")
+        ),
+        "checks": checks,
+    }
+
+
+def cmd_verify(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    _project, root = resolve(args, config)
+
+    return {"ok": True, "chain": verify_chain(root), "manifest": manifest(root)}
+
+
+def cmd_manifest(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    _project, root = resolve(args, config)
+
+    return {"ok": True, "manifest": manifest(root)}
+
+
+def cmd_budget(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    project, _ = resolve(args, config)
+
+    if args.approve:
+        return {
+            "ok": True,
+            "budget": approve_budget(project, args.approve, args.reason or "approved"),
+        }
+
+    return {"ok": True, "budget": check_budget(project, args.units)}
+
+
+def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+
+    return {
+        "ok": True,
+        "menu": [
+            {"label": "Start a product", "command": "forge idea <name> --text <idea>"},
+            {"label": "Resume a product", "command": "forge projects --json"},
+            {"label": "Explore lifecycle", "command": "forge doctor --json"},
+            {"label": "Repository intelligence", "command": "forge repo --summary --json"},
+        ],
+    }
+
+
+def parser() -> argparse.ArgumentParser:
+
+    p = argparse.ArgumentParser(
+        prog="forge", description="Research-first product engineering engine"
+    )
+
+    p.add_argument("--version", action="version", version=f"forge {__version__}")
+
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+
+    sub = p.add_subparsers(dest="command", required=True)
+
+    x = sub.add_parser("init")
+
+    x.set_defaults(func=cmd_init)
+
+    x = sub.add_parser("idea")
+
+    x.add_argument("text", nargs="?")
+
+    x.add_argument("--name")
+
+    x.add_argument("--file")
+
+    x.add_argument("--doc")
+
+    x.add_argument("--repo")
+
+    x.add_argument(
+        "--profile", default="product", choices=["prototype", "product", "regulated", "brownfield"]
+    )
+
+    x.add_argument("--root")
+
+    x.set_defaults(func=cmd_idea)
+
+    x = sub.add_parser("projects")
+
+    x.add_argument("--rebuild", action="store_true")
+
+    x.add_argument("--all", action="store_true")
+
+    x.set_defaults(func=cmd_projects)
+
+    for name, func in (
+        ("status", cmd_status),
+        ("resume", cmd_resume),
+        ("next", cmd_next),
+        ("docs", cmd_docs),
+        ("export", cmd_export),
+        ("verify", cmd_verify),
+        ("manifest", cmd_manifest),
+    ):
+        x = sub.add_parser(name)
+
+        x.add_argument("project", nargs="?")
+
+        x.add_argument("--path")
+
+        x.add_argument("--stage")
+
+        if name == "docs":
+            x.add_argument("--format", default="md,html,pdf")
+
+        if name == "export":
+            x.add_argument("--output")
+
+        x.set_defaults(func=func)
+
+    x = sub.add_parser("pause")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.add_argument("--reason", default="user pause")
+
+    x.set_defaults(func=cmd_pause)
+
+    x = sub.add_parser("stage")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.add_argument("--stage")
+
+    x.add_argument("--action", required=True, choices=["next", "skip", "redo", "pause", "resume"])
+
+    x.add_argument("--reason")
+
+    x.set_defaults(func=cmd_stage)
+
+    x = sub.add_parser("research")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.add_argument("--stage", required=True)
+
+    x.add_argument("--file")
+
+    x.add_argument("--data")
+
+    x.set_defaults(func=cmd_research)
+
+    x = sub.add_parser("recommend")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.add_argument("--stage", required=True)
+
+    x.add_argument("--batch", type=int, required=True)
+
+    x.add_argument("--file")
+
+    x.add_argument("--data")
+
+    x.set_defaults(func=cmd_recommend)
+
+    x = sub.add_parser("answer")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.add_argument("--stage", required=True)
+
+    x.add_argument("--question", required=True)
+
+    x.add_argument("--value", action="append", required=True)
+
+    x.add_argument("--note")
+
+    x.set_defaults(func=cmd_answer)
+
+    x = sub.add_parser("spec")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.add_argument(
+        "--action",
+        default="show",
+        choices=["show", "derive", "save", "validate", "export", "import"],
+    )
+
+    x.add_argument("--output")
+
+    x.add_argument("--input")
+
+    x.set_defaults(func=cmd_spec)
+
+    x = sub.add_parser("plan")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.set_defaults(func=cmd_plan)
+
+    x = sub.add_parser("task")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.add_argument("--task", required=True)
+
+    x.add_argument("--action", required=True, choices=["start", "complete", "block"])
+
+    x.add_argument("--evidence-file")
+
+    x.add_argument("--data")
+
+    x.set_defaults(func=cmd_task)
+
+    x = sub.add_parser("evidence")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.add_argument("--stage", required=True)
+
+    x.add_argument("--file")
+
+    x.add_argument("--data")
+
+    x.set_defaults(func=cmd_evidence)
+
+    x = sub.add_parser("gate")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.add_argument("--stage", required=True)
+
+    x.add_argument(
+        "--action", required=True, choices=["open", "pass", "conditional", "fail", "waive"]
+    )
+
+    x.add_argument("--reason")
+
+    x.set_defaults(func=cmd_gate)
+
+    x = sub.add_parser("repo")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.add_argument("--query")
+
+    x.add_argument("--module")
+
+    x.add_argument("--decision")
+
+    x.add_argument("--limit", type=int, default=25)
+
+    x.add_argument("--summary", action="store_true")
+
+    x.add_argument("--refresh", action="store_true")
+
+    x.add_argument("--export")
+
+    x.add_argument("--record")
+
+    x.add_argument("--reason")
+
+    x.set_defaults(func=cmd_repo, decision=None)
+
+    x = sub.add_parser("import")
+
+    x.add_argument("archive")
+
+    x.add_argument("--root", required=True)
+
+    x.set_defaults(func=cmd_import)
+
+    x = sub.add_parser("doctor")
+
+    x.set_defaults(func=cmd_doctor)
+
+    x = sub.add_parser("budget")
+
+    x.add_argument("project", nargs="?")
+
+    x.add_argument("--path")
+
+    x.add_argument("--units", type=int, default=1)
+
+    x.add_argument("--approve", type=int)
+
+    x.add_argument("--reason")
+
+    x.set_defaults(func=cmd_budget)
+
+    x = sub.add_parser("menu")
+
+    x.set_defaults(func=cmd_menu)
+
+    return p
+
+
+def main() -> int:
+
+    args = parser().parse_args()
+
+    config = load_config()
+
+    try:
+        result = args.func(args, config)
+
+        emit(result, args.json)
+
+        return 0
+
+    except ForgeError as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc), "code": exc.code}, indent=2))
+
+        else:
+            print(f"forge: {exc}", file=sys.stderr)
+
+        return 2
+
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
