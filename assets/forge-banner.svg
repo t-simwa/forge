@@ -1,4 +1,4 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="300" viewBox="0 0 1280 300" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="300" viewBox="0 0 1280 300" role="img" aria-labelledby="title desc">
   <title id="title">Forge</title>
   <desc id="desc">Forge — research-first, spec-driven product engineering</desc>
   <defs>
@@ -30,4 +30,4 @@
   <text x="268" y="142" fill="#FFFFFF" font-family="Georgia, 'Times New Roman', serif" font-size="82" font-weight="700" letter-spacing="6">FORGE</text>
   <text x="272" y="188" fill="#D9E4F2" font-family="Segoe UI, Arial, sans-serif" font-size="22" letter-spacing="1.5">Research-first product engineering, from idea to production.</text>
   <text x="272" y="226" fill="#C7A65B" font-family="Consolas, monospace" font-size="15" letter-spacing="3">SPEC-DRIVEN · EVIDENCE-GATED · RESUMABLE</text>
-</svg>
+</svg>

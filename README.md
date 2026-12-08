@@ -1,8 +1,8 @@
-﻿<div align="center">
+<p align="center">
   <img src="assets/forge-banner.svg" alt="Forge — research-first product engineering" width="100%">
-</div>
+</p>
 
-<div align="center">
+<p align="center">
 
 [![CI](https://github.com/t-simwa/forge/actions/workflows/ci.yml/badge.svg)](https://github.com/t-simwa/forge/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-0F2039.svg)](LICENSE)
@@ -13,7 +13,7 @@
 
 [User guide](docs/forge-user-guide.html) · [Architecture](docs/04-architecture.md) · [Lifecycle](docs/03-lifecycle-and-gates.md) · [CLI](#cli) · [Contributing](CONTRIBUTING.md)
 
-</div>
+</p>
 
 ---
 
@@ -202,6 +202,7 @@ Resume works in a fresh process with no chat history.
 | [User guide](docs/forge-user-guide.html) · [PDF](docs/forge-user-guide.pdf) | Install, commands, workflows and troubleshooting |
 | [Blueprint](docs/forge-blueprint.html) · [PDF](docs/forge-blueprint.pdf) | Requirements and architecture |
 | [Implementation status](docs/13-implementation-status.md) | Requirement-to-module trace |
+| [Installation verification](docs/14-installation-verification.md) | Tool versions and verified checks |
 | [Research protocol](docs/06-research-and-question-protocol.md) | Parallel research and question contract |
 | [Repository integration](docs/07-repository-integration.md) | Capability matrix and integration decisions |
 | [Repository matrix](docs/repo-integration/forge-repo-capability-matrix.csv) | All 500 repository decisions |
