@@ -1,0 +1,242 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forge User Guide</title>
+<style>
+:root{--ink:#17202c;--navy:#0f2039;--gold:#b7862f;--paper:#f5f1e8;--line:#c9d3df}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:13px/1.5 Georgia,serif}
+header{background:linear-gradient(135deg,#0d192b,#1b3155 60%,#3b2a46);color:#fff;padding:32px 26px;border-bottom:5px solid var(--gold)}header h1{margin:0;font-size:31px}header p{color:#dce7f4;margin:6px 0}
+main{max-width:1050px;margin:0 auto;padding:20px}h1,h2,h3{color:var(--navy)}h2{border-bottom:2px solid var(--gold);padding-bottom:5px;margin-top:26px}a{color:#174a8b}
+code,pre{font-family:Consolas,monospace}code{background:#ece7db;padding:1px 4px;border-radius:3px}pre{background:#0f1b2c;color:#e8eef7;padding:11px;overflow:auto;border-left:4px solid var(--gold)}
+table{width:100%;border-collapse:collapse;background:#fffdf8;font-size:11px}th{background:var(--navy);color:#fff;text-align:left;padding:6px}td{border:1px solid var(--line);padding:5px}
+@media print{body{background:#fff;font-size:9.5px}header{padding:18px}main{max-width:none;padding:0 8px}table,pre{break-inside:avoid}}
+</style></head><body><header><h1>Forge User Guide</h1><p>Research-first, spec-driven product engineering with resumable stages and evidence gates.</p><p>Version 0.1.0 · 8 December 2026</p></header><main><h1>Forge user guide</h1>
+<h2>1. What Forge does</h2>
+<p>Forge drives a software product through sixteen stages, from intake to operations. At each stage it:</p>
+<ol>
+<li>Asks for research before questions.</li>
+<li>Turns research into project-specific recommendations.</li>
+<li>Records the user's answers.</li>
+<li>Requires evidence before a gate can pass.</li>
+<li>Checkpoints every step.</li>
+<li>Produces documentation from the recorded state.</li>
+</ol>
+<h2>2. Install and verify</h2>
+<pre><code class="language-powershell">cd D:\Projects\forge
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e &quot;.[dev,intake,pdf]&quot;
+forge doctor
+</code></pre>
+<p><code>forge doctor</code> reports Python, MarkItDown, Archify, Playwright and Edge availability.</p>
+<h2>3. Create a project</h2>
+<pre><code class="language-powershell">forge --json init
+forge --json idea &quot;A multi-tenant invoicing and reconciliation product for Kenyan SMEs&quot; `
+  --name &quot;Biashara&quot; --profile product
+</code></pre>
+<p>Input variants:</p>
+<pre><code class="language-powershell"># Document intake through MarkItDown
+forge idea --name &quot;Biashara&quot; --doc &quot;D:\plans\biashara.pdf&quot;
+
+# Existing repository as brownfield input
+forge idea --name &quot;Existing&quot; --repo &quot;D:\Projects\existing&quot; --profile brownfield
+
+# Explicit root
+forge idea &quot;Internal billing tool&quot; --name &quot;Billing&quot; --root &quot;D:\Projects\forge-projects\billing&quot;
+</code></pre>
+<h2>4. Inspect the next action</h2>
+<pre><code class="language-powershell">forge --json next &quot;Biashara&quot;
+</code></pre>
+<p>The response contains:</p>
+<ul>
+<li><code>stage_research_request</code>;</li>
+<li><code>question_batches</code>;</li>
+<li><code>batch_research_required</code>;</li>
+<li><code>navigator</code>;</li>
+<li><code>next</code>.</li>
+</ul>
+<h2>5. Research a stage</h2>
+<pre><code class="language-powershell">forge --json research &quot;Biashara&quot; --stage opportunity --file research.json
+</code></pre>
+<p>Research schema:</p>
+<pre><code class="language-json">{
+  &quot;status&quot;: &quot;complete&quot;,
+  &quot;synthesis&quot;: &quot;What the evidence says.&quot;,
+  &quot;sources&quot;: [
+    {
+      &quot;url&quot;: &quot;https://example.com/report&quot;,
+      &quot;title&quot;: &quot;Report&quot;,
+      &quot;publish_date&quot;: &quot;2026-01-01&quot;,
+      &quot;excerpt&quot;: &quot;Relevant excerpt.&quot;,
+      &quot;confidence&quot;: &quot;high&quot;
+    }
+  ],
+  &quot;claims&quot;: [
+    {
+      &quot;claim&quot;: &quot;A supported finding.&quot;,
+      &quot;sources&quot;: [&quot;https://example.com/report&quot;],
+      &quot;confidence&quot;: &quot;high&quot;
+    }
+  ]
+}
+</code></pre>
+<p>Forge rejects a claim without a source and a budget overrun without approval.</p>
+<h2>6. Record recommendations</h2>
+<pre><code class="language-powershell">forge --json recommend &quot;Biashara&quot; --stage opportunity --batch 1 --file recommendations.json
+</code></pre>
+<pre><code class="language-json">{
+  &quot;research_status&quot;: &quot;complete&quot;,
+  &quot;questions&quot;: {
+    &quot;segment&quot;: {
+      &quot;recommended&quot;: [&quot;smb&quot;],
+      &quot;reason&quot;: &quot;The evidence points to 5–20 person businesses.&quot;,
+      &quot;sources&quot;: [&quot;https://example.com/evidence&quot;]
+    }
+  }
+}
+</code></pre>
+<p>Rules:</p>
+<ul>
+<li>all questions in the pending batch must be present;</li>
+<li>values must exist;</li>
+<li>recommendation counts must fit the question;</li>
+<li>every recommendation needs a reason and a source;</li>
+<li>insufficient evidence returns <code>recommended: []</code>.</li>
+</ul>
+<h2>7. Answer questions</h2>
+<pre><code class="language-powershell">forge answer &quot;Biashara&quot; --stage opportunity --question segment --value smb
+</code></pre>
+<p>For multi-select:</p>
+<pre><code class="language-powershell">forge answer &quot;Biashara&quot; --stage opportunity --question evidence `
+  --value interviews --value market-data
+</code></pre>
+<p>After an answer, run <code>forge next</code> again. If the next batch needs research, repeat steps 5–6.</p>
+<h2>8. Evidence and gates</h2>
+<p>Record a validation receipt:</p>
+<pre><code class="language-powershell">forge --json evidence &quot;Biashara&quot; --stage requirements --file evidence.json
+</code></pre>
+<pre><code class="language-json">{
+  &quot;command&quot;: &quot;python -m pytest&quot;,
+  &quot;exit_code&quot;: 0,
+  &quot;stdout&quot;: &quot;42 passed&quot;,
+  &quot;artifact_hashes&quot;: []
+}
+</code></pre>
+<p>Gate actions:</p>
+<pre><code class="language-powershell">forge gate &quot;Biashara&quot; --stage requirements --action pass
+forge gate &quot;Biashara&quot; --stage requirements --action conditional --reason &quot;Two acceptance cases deferred&quot;
+forge gate &quot;Biashara&quot; --stage requirements --action waive --reason &quot;Prototype profile&quot;
+</code></pre>
+<p>A plain pass requires at least one evidence record. Conditional pass and waiver require a reason.</p>
+<p>Advance:</p>
+<pre><code class="language-powershell">forge stage &quot;Biashara&quot; --stage requirements --action next
+</code></pre>
+<p>Skip and redo:</p>
+<pre><code class="language-powershell">forge stage &quot;Biashara&quot; --stage users --action skip --reason &quot;Prototype has no external users&quot;
+forge stage &quot;Biashara&quot; --stage users --action redo
+</code></pre>
+<p>Skip invalidates downstream gates. Redo archives the prior answers and research.</p>
+<h2>9. Spec</h2>
+<pre><code class="language-powershell">forge spec &quot;Biashara&quot; --action derive
+forge spec &quot;Biashara&quot; --action validate
+forge spec &quot;Biashara&quot; --action export --output &quot;D:\Projects\biashara-spec&quot;
+</code></pre>
+<p>The export bundle contains:</p>
+<pre><code class="language-text">spec.json
+requirements.md
+properties.md
+constitution.md
+plan.md
+tasks.md
+openspec/changes/
+</code></pre>
+<h2>10. Delivery plan and tasks</h2>
+<pre><code class="language-powershell">forge plan &quot;Biashara&quot;
+forge task &quot;Biashara&quot; --task &lt;task-id&gt; --action start
+forge task &quot;Biashara&quot; --task &lt;task-id&gt; --action complete --evidence-file task-evidence.json
+</code></pre>
+<p>A task cannot complete without evidence. A blocked task records the blocker.</p>
+<h2>11. Documentation</h2>
+<pre><code class="language-powershell">forge docs &quot;Biashara&quot; --format md,html,pdf
+</code></pre>
+<p>Outputs:</p>
+<pre><code class="language-text">.forge/docs/dossier.md
+.forge/docs/dossier.html
+.forge/docs/dossier.pdf
+</code></pre>
+<p>If PDF rendering is unavailable, Forge records a warning and preserves Markdown and HTML.</p>
+<h2>12. Repository intelligence</h2>
+<pre><code class="language-powershell">forge repo --summary
+forge repo --query &quot;payments ledger&quot;
+forge repo --query &quot;document intake&quot; --decision RUNTIME
+forge repo &lt;project&gt; --record microsoft/markitdown --decision RUNTIME --reason &quot;Canonical document intake&quot;
+</code></pre>
+<p>The matrix contains the top 500 buildable repositories plus relevant outside-top-500 supplements.</p>
+<h2>13. Pause, resume and verify</h2>
+<pre><code class="language-powershell">forge pause &quot;Biashara&quot; --reason &quot;end of day&quot;
+forge resume &quot;Biashara&quot;
+forge verify &quot;Biashara&quot;
+</code></pre>
+<p><code>forge resume</code> reconstructs the checkpoint and next action. It never requires chat history.</p>
+<p><code>forge verify</code> checks:</p>
+<ul>
+<li>event sequence;</li>
+<li>event hash chain;</li>
+<li>previous-hash links;</li>
+<li>file manifest.</li>
+</ul>
+<h2>14. Export and import</h2>
+<pre><code class="language-powershell">forge export &quot;Biashara&quot; --output &quot;D:\backups\biashara.zip&quot;
+forge import &quot;D:\backups\biashara.zip&quot; --root &quot;D:\Projects\forge-projects\biashara-restored&quot;
+</code></pre>
+<p>Exports contain project state and may contain sensitive design information. Treat them as confidential.</p>
+<h2>15. Research budget</h2>
+<pre><code class="language-powershell">forge budget &quot;Biashara&quot; --units 5
+forge budget &quot;Biashara&quot; --approve 50 --reason &quot;Deep regulatory research&quot;
+</code></pre>
+<p>Default limit: 25 units. The threshold warns before the limit.</p>
+<h2>16. Troubleshooting</h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>project reference required</code></td>
+<td>Run inside the project or pass <code>--path</code>.</td>
+</tr>
+<tr>
+<td><code>project is locked</code></td>
+<td>Another Forge process is writing. Inspect <code>.forge/lock</code>; do not delete a live lock.</td>
+</tr>
+<tr>
+<td><code>gate cannot pass without evidence</code></td>
+<td>Record <code>forge evidence</code> first.</td>
+</tr>
+<tr>
+<td><code>research budget exceeded</code></td>
+<td>Approve a larger budget with <code>forge budget</code>.</td>
+</tr>
+<tr>
+<td><code>MarkItDown is not installed</code></td>
+<td>Reinstall with <code>pip install -e &quot;.[intake]&quot;</code>.</td>
+</tr>
+<tr>
+<td>PDF missing</td>
+<td>Install Playwright and Edge, or use <code>--format md,html</code>.</td>
+</tr>
+<tr>
+<td><code>event_corrupt</code></td>
+<td>Restore from export or a checkpoint; do not truncate the event log.</td>
+</tr>
+</tbody>
+</table>
+<h2>17. Safety</h2>
+<ul>
+<li>Do not commit <code>.forge/</code>, exports, credentials or customer data.</li>
+<li>Do not edit <code>events.jsonl</code> manually.</li>
+<li>Do not pass untrusted URLs to MarkItDown.</li>
+<li>Do not waive a gate without a reason and follow-up task.</li>
+<li>Do not claim a browser or visual check without evidence.</li>
+</ul>
+</main></body></html>

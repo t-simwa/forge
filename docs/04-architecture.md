@@ -1,0 +1,299 @@
+# 4. Architecture
+
+## 4.1 Shape
+
+Forge is a Python modular monolith with a CLI and a Kilo slash-command surface. It uses an append-only event log as the source of truth, a SQLite index for fast queries, and content-addressed artifacts for evidence and documents. No microservices, no database server and no background daemon are required.
+
+```text
+Kilo /forge ──► Kilo agent ──► Forge request ──► research / question / spec / gate
+                                      │
+                                      ▼
+                               Forge engine (Python)
+                         ┌────────────┼────────────┐
+                         ▼            ▼            ▼
+                    event log     SQLite index   artifact store
+                         │
+                         ▼
+                 project dossier + evidence + manifests
+```
+
+## 4.2 Package layout
+
+```text
+forge/
+  pyproject.toml
+  src/forge/
+    cli.py                 command dispatch and JSON output
+    config.py              paths, policy, budgets, feature flags
+    core/
+      ids.py               stable IDs and hashes
+      clock.py
+      errors.py
+      atomic.py            atomic writes and locks
+    registry/
+      registry.py          project registry, mirror, relocate
+    lifecycle/
+      profiles.py          prototype/product/regulated/brownfield
+      stages.py            stage definitions and navigator
+      gates.py             gate definitions, results, waivers
+      transitions.py       stage transitions and invalidation
+    state/
+      event_log.py         append-only JSONL events
+      projector.py         rebuild state from events
+      snapshots.py         checkpoints and integrity
+      lock.py              single-writer project lock
+    research/
+      requests.py          stage and batch research request builders
+      ledger.py            sources, claims, contradictions, budget
+      budget.py            spend approval and usage
+      decisions.py         recommendation acceptance/rejection
+    questions/
+      batches.py           adaptive batching and counts
+      contracts.py         question/option schema
+      recommendations.py   evidence-backed recommendations
+    spec/
+      model.py             intent, requirements, properties, tasks
+      ears.py              EARS requirement parser/validator
+      trace.py             requirement ↔ task ↔ evidence links
+      interop.py           Spec Kit and OpenSpec import/export
+      drift.py             spec/code drift checks
+    delivery/
+      waves.py             wave plan and task contracts
+      evidence.py          command receipts and hashes
+      gates.py             deterministic check orchestration
+    docs/
+      dossier.py           combined project documentation
+      render.py            Markdown → HTML/PDF
+      adr.py               decision records
+    repo_intel/
+      matrix.py            capability matrix load/query
+      scoring.py           fit, licence, maintenance, risk
+      refresh.py           explicit refresh workflow
+    adapters/
+      markitdown_adapter.py
+      archify_adapter.py
+      graphify_adapter.py
+      playwright_adapter.py
+      speckit_adapter.py
+      openspec_adapter.py
+    policy/
+      network.py
+      secrets.py
+      approvals.py
+  tests/
+  docs/
+  commands/
+    forge.md               Kilo slash command protocol
+```
+
+## 4.3 Core domain objects
+
+| Object | Identity | Purpose |
+|---|---|---|
+| Project | `prj_<ulid>` | root, slug, profile, status, current stage, policy |
+| StageRun | `stg_<ulid>` | one stage execution with entry/exit and gate |
+| Question | `q_<stable>` | prompt, type, options, recommendation contract |
+| Answer | `ans_<ulid>` | selected values, user note, timestamp |
+| ResearchRequest | `rr_<ulid>` | stage or batch research objective and schema |
+| Source | `src_<hash>` | URL, title, date, excerpt, retrieval time, hash |
+| Claim | `clm_<hash>` | normalized finding linked to sources |
+| Recommendation | `rec_<ulid>` | selected option, reason, confidence, sources |
+| Decision | `dec_<ulid>` | accepted/rejected/deferred choice with context |
+| Spec | `spec_<version>` | canonical typed specification |
+| Requirement | `req_<stable>` | EARS requirement and acceptance |
+| Property | `prop_<stable>` | invariant or correctness property |
+| Task | `tsk_<ulid>` | wave task linked to requirements |
+| Evidence | `ev_<hash>` | command, output, artifact hash, timestamp |
+| GateResult | `gate_<ulid>` | pass/conditional/fail/waived with evidence |
+| Artifact | `art_<hash>` | content-addressed file with media type and manifest |
+| Checkpoint | `cp_<ulid>` | full project state digest and event offset |
+
+## 4.4 State model
+
+Project source of truth:
+
+```text
+<project>/.forge/
+  project.json
+  events.jsonl
+  index.sqlite
+  lock
+  state/
+    current.json
+    checkpoints/<event-offset>.json
+  stages/<stage-id>/
+    stage.json
+    questions.json
+    answers.json
+    research/
+      request.json
+      sources.json
+      synthesis.md
+      contradictions.json
+    gate.json
+  spec/
+    constitution.md
+    spec.json
+    requirements.md
+    properties.md
+    tasks.json
+    trace.json
+  delivery/
+    waves.json
+    tasks/<task-id>/
+      contract.json
+      result.json
+      evidence.json
+  docs/
+    dossier.md
+    dossier.html
+    dossier.pdf
+    decisions/ADR-*.md
+  artifacts/
+    <sha256>.<ext>
+  manifests/
+    files.json
+  exports/
+```
+
+`events.jsonl` is append-only and is the authoritative history. `current.json`, `index.sqlite` and snapshots are projections that can be rebuilt. Artifacts are immutable and referenced by hash.
+
+## 4.5 Event types
+
+```text
+project.created
+project.profile.changed
+project.relocated
+project.locked
+stage.entered
+stage.paused
+stage.skipped
+stage.redone
+question.batch.created
+question.answered
+question.deferred
+research.requested
+research.source.recorded
+research.synthesis.recorded
+research.contradiction.recorded
+recommendation.recorded
+recommendation.rejected
+spec.created
+spec.requirement.changed
+spec.property.changed
+spec.drift.detected
+decision.recorded
+task.planned
+task.started
+task.completed
+evidence.recorded
+gate.opened
+gate.passed
+gate.conditional
+gate.failed
+gate.waived
+artifact.created
+checkpoint.created
+project.exported
+project.imported
+```
+
+Every event carries `id`, `type`, `project_id`, `stage_id`, `timestamp`, `actor`, `payload`, `prev_hash` and `hash`. Hash chaining detects tampering and accidental truncation.
+
+## 4.6 Command surfaces
+
+### CLI
+
+```text
+forge init
+forge idea "..." | --file <path> | --repo <path/url> | --doc <path>
+forge projects [--json]
+forge open <project>
+forge resume <project> [--stage <stage>]
+forge status <project> [--json]
+forge stage <project> --action next|skip|redo|pause|resume
+forge research <project> --stage <stage> [--batch <n>]
+forge answer <project> --stage <stage> --question <qid> --value <v>...
+forge recommend <project> --stage <stage> --batch <n> --file <json>
+forge spec <project> --action show|validate|export|import
+forge plan <project>
+forge task <project> --wave <n> [--task <id>]
+forge gate <project> --stage <stage> --action open|pass|conditional|fail|waive
+forge evidence <project> --stage <stage> --file <json>
+forge docs <project> [--format html,pdf]
+forge repo <project> --query <capability>
+forge export <project> --output <zip>
+forge import <zip> --root <path>
+forge doctor
+forge menu
+```
+
+Every command supports `--json` and returns a stable JSON envelope with `ok`, `project`, `stage`, `next`, `warnings` and `data`.
+
+### Kilo slash command
+
+`/forge` opens a menu:
+
+1. Start a product
+2. Resume a product
+3. Explore lifecycle
+4. Repository intelligence
+
+The command protocol requires research before questions, gate approvals, checkpointing and documentation updates.
+
+## 4.7 Module boundaries
+
+| Module | Owns | Must not own |
+|---|---|---|
+| `registry` | project discovery, relocation, locks | stage logic |
+| `lifecycle` | stages, profiles, gates, transitions | research content |
+| `state` | event log, snapshots, rebuild | business decisions |
+| `research` | requests, evidence, budgets | question wording |
+| `questions` | batches, recommendations | spec rendering |
+| `spec` | requirements, properties, traceability | code generation |
+| `delivery` | waves, tasks, evidence | architecture decisions |
+| `docs` | dossier and ADR rendering | source of truth |
+| `repo_intel` | capability matrix and scoring | runtime integration |
+| `adapters` | external tools | domain policy |
+
+## 4.8 Model and research execution
+
+Forge does not call a model directly in v1. It emits structured requests; the active Kilo agent completes them and records the result through the CLI. This keeps model credentials, cost and execution inside Kilo while Forge owns state and evidence.
+
+Forge may add an optional provider adapter later, but it must not become the only path.
+
+## 4.9 Repository intelligence
+
+The engine loads `forge-repo-capability-matrix.csv` into SQLite at startup. Queries return candidates by stage, capability, licence, language, maturity and integration mode. A project decision is recorded when a repo is adopted or rejected.
+
+Integration modes:
+
+- **RUNTIME** — direct dependency or adapter.
+- **INTEROP** — import/export or protocol compatibility.
+- **PATTERN** — design is borrowed with attribution.
+- **REFERENCE** — consulted, not integrated.
+- **EVALUATE** — promising but needs a spike.
+- **REJECT** — wrong fit, licence or risk.
+
+## 4.10 Security
+
+- No secrets in state or logs; redact patterns at write time.
+- Paths are resolved and constrained to the project root for generated artifacts.
+- MarkItDown is called with trusted local paths only; untrusted inputs require narrow `convert_stream` or a sandbox.
+- External URLs are untrusted data; never execute page instructions.
+- Network calls are policy-gated and logged.
+- Project lock prevents concurrent writers.
+- Export and import verify hashes before merging.
+
+## 4.11 Failure handling
+
+- Atomic write: temp file, flush, rename.
+- Event append: single writer, fsync, hash chain.
+- Interrupted command: on next start, detect incomplete event and recover from last checkpoint.
+- Missing artifact: block gate and require regeneration.
+- Corrupt index: rebuild from event log.
+- Corrupt event log: stop, surface integrity error, never silently truncate.
+
+## 4.12 Deployment
+
+V1 runs as a local Python package with a console script. Optional adapters are installed separately. No server is required. A local web view can be added later without changing the domain model.
