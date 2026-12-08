@@ -169,7 +169,7 @@ Use `--json` for machine-readable output. The full agent workflow is in
 
 ![Forge Run Inspector](docs/forge-inspector-preview.png)
 
-![Forge Artifact Library](docs/forge-artifacts-preview.png)
+![Forge Artifact Library](docs/forge-artifacts-tab.png)
 
 ```powershell
 forge serve --project "Acme Books"
