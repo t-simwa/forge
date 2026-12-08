@@ -263,8 +263,8 @@ forge serve --project "Biashara"
 
 Open `http://127.0.0.1:8766/`.
 
-The Kilo sidebar **Forge** panel and the browser dashboard are both projections of the Forge event
-log. They update from the local event stream and show:
+The browser dashboard is a projection of the Forge event log. It updates from the local event
+stream and shows:
 
 - phase, current stage, gate and next action;
 - lifecycle progress and all 16 stages;
@@ -273,7 +273,7 @@ log. They update from the local event stream and show:
 - pause and resume controls;
 - project switcher in the web dashboard.
 
-Do not maintain a separate Kilo todo list for Forge. The Forge panel is the always-current todo
+Do not maintain a separate Kilo todo list for Forge. The Run Inspector is the always-current todo
 surface. If a previous Forge run left a Kilo todo list behind, clear it once.
 
 ## 15. Pause, resume and verify

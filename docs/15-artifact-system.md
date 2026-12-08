@@ -104,7 +104,7 @@ forge serve --project "<project>"
 
 The web Run Inspector has a **Run** tab and an **Artifacts** tab. Artifacts show their stage, key, version and approval state, and open in the browser. HTML, PDF, SVG, PNG, JSON, CSV and Markdown are served directly.
 
-The Kilo sidebar shows artifact count and missing count.
+The Run Inspector shows artifact totals and missing counts.
 
 ## 15.8 Resume and migration
 
