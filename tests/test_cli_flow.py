@@ -48,6 +48,22 @@ def write_json(path: Path, data: dict) -> Path:
     return path
 
 
+def approve_artifacts(forge: Forge, root: Path, stage: str) -> None:
+    result = forge.run(
+        "artifact",
+        "--path",
+        str(root),
+        "--action",
+        "scaffold",
+        "--stage",
+        stage,
+        "--complete",
+        "--register",
+        "--approve",
+    )
+    assert result["ok"] is True
+
+
 def test_idea_creates_registered_project(forge: Forge, project: tuple[dict, Path]) -> None:
     data, root = project
     assert data["ok"] is True
@@ -112,6 +128,11 @@ def test_gate_requires_evidence_then_advances(
         {"command": "pytest", "exit_code": 0, "stdout": "ok", "artifact_hashes": []},
     )
     forge.run("evidence", "--path", str(root), "--stage", "intake", "--file", str(evidence))
+    blocked = forge.run(
+        "gate", "--path", str(root), "--stage", "intake", "--action", "pass", ok=False
+    )
+    assert blocked["code"] == "gate_artifacts"
+    approve_artifacts(forge, root, "intake")
     passed = forge.run("gate", "--path", str(root), "--stage", "intake", "--action", "pass")
     assert passed["status"] == "pass"
     advanced = forge.run("stage", "--path", str(root), "--stage", "intake", "--action", "next")
@@ -326,6 +347,27 @@ def test_full_lifecycle_resume_and_dossier(forge: Forge, tmp_path: Path) -> None
             json.dumps({"command": "pytest", "exit_code": 0, "stdout": "ok"}), encoding="utf-8"
         )
         forge.run("evidence", "--path", str(root), "--stage", stage, "--file", str(evidence))
+        if stage == "build":
+            (root / "main.py").write_text("print('synthetic implementation')\n", encoding="utf-8")
+            plan_data = forge.run("plan", "--path", str(root))
+            task_evidence = tmp_path / "task-evidence.json"
+            task_evidence.write_text(
+                json.dumps({"command": "pytest", "exit_code": 0, "stdout": "ok"}), encoding="utf-8"
+            )
+            for task in plan_data["plan"]["tasks"]:
+                forge.run("task", "--path", str(root), "--task", task["id"], "--action", "start")
+                forge.run(
+                    "task",
+                    "--path",
+                    str(root),
+                    "--task",
+                    task["id"],
+                    "--action",
+                    "complete",
+                    "--evidence-file",
+                    str(task_evidence),
+                )
+        approve_artifacts(forge, root, stage)
         gate = forge.run("gate", "--path", str(root), "--stage", stage, "--action", "pass")
         assert gate["status"] == "pass"
         forge.run("stage", "--path", str(root), "--stage", stage, "--action", "next")
@@ -337,3 +379,17 @@ def test_full_lifecycle_resume_and_dossier(forge: Forge, tmp_path: Path) -> None
     assert Path(docs["files"]["html"]).exists()
     verify = forge.run("verify", "--path", str(root))
     assert verify["chain"]["ok"] is True
+
+
+def test_existing_project_migrates_and_reopens(forge: Forge, project: tuple[dict, Path]) -> None:
+    _, root = project
+    state_file = root / ".forge" / "project.json"
+    project_data = json.loads(state_file.read_text(encoding="utf-8"))
+    project_data["schema_version"] = 1
+    project_data.pop("artifact_contract_version", None)
+    project_data.pop("artifact_registry", None)
+    state_file.write_text(json.dumps(project_data), encoding="utf-8")
+    upgraded = forge.run("upgrade", "--path", str(root))
+    assert upgraded["schema_version"] == 2
+    assert (root / ".forge" / "project.v1.backup.json").exists()
+    assert upgraded["missing_stages"] == 16

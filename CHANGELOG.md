@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Versioned stage-artifact contracts, validation, approval and hard gate enforcement.
+- Artifact registry with SHA-256 provenance and immutable versions.
+- Artifact library tab in the Run Inspector.
+- Automatic project migrations and `forge upgrade` repair.
+
 - Live Forge Run Inspector with event stream, web dashboard and Kilo sidebar panel.
 - Derived, revisioned stage todos; stale Kilo todos are no longer part of the Forge workflow.
 

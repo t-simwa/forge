@@ -8,6 +8,20 @@ from typing import Any
 
 from . import __version__
 from .adapters import convert_document, health
+from .artifacts import (
+    add_artifact,
+    list_artifacts,
+    specs_for,
+)
+from .artifacts import (
+    approve as artifact_approve,
+)
+from .artifacts import (
+    audit as artifact_audit,
+)
+from .artifacts import (
+    scaffold as artifact_scaffold,
+)
 from .config import Config, ensure_writable_root, load_config
 from .core import ForgeError, copy_file, digest, now, read_json, write_json
 from .delivery import gate as gate_action
@@ -82,8 +96,9 @@ def resolve(args: argparse.Namespace, config: Config) -> tuple[dict[str, Any], P
 
 def payload_from(args: argparse.Namespace) -> dict[str, Any]:
 
-    if getattr(args, "file", None):
-        data = read_json(Path(args.file), None)
+    path = getattr(args, "file", None) or getattr(args, "evidence_file", None)
+    if path:
+        data = read_json(Path(path), None)
 
     elif getattr(args, "data", None):
         try:
@@ -640,6 +655,92 @@ def cmd_active(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": True, "project": project["id"], "status": status_view(project)}
 
 
+def cmd_artifact(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, root = resolve(args, config)
+    if args.action == "list":
+        return {"ok": True, "artifacts": list_artifacts(project, args.stage)}
+    if args.action == "audit":
+        return {"ok": True, **artifact_audit(project, args.stage)}
+    if args.action == "approve":
+        if not args.artifact:
+            raise ForgeError("artifact approve requires --artifact", "artifact")
+        return {
+            "ok": True,
+            "artifact": artifact_approve(project, args.artifact, args.reviewer or "user"),
+        }
+    if args.action == "scaffold":
+        stage = stage_def(args.stage)
+        keys = (
+            [args.key] if args.key else [s["key"] for s in specs_for(stage.id, project["profile"])]
+        )
+        created = []
+        for key in keys:
+            path = artifact_scaffold(project, stage.id, key, complete=args.complete)
+            entry = None
+            if args.register:
+                entry = add_artifact(project, stage.id, key, path, draft=not args.complete)
+                if args.approve:
+                    entry = artifact_approve(project, entry["id"], args.reviewer or "user")
+            created.append({"key": key, "path": str(path), "artifact": entry})
+        save_project(project)
+        checkpoint(project)
+        return {"ok": True, "stage": stage.id, "created": created}
+    if args.action == "add":
+        if not args.key or not args.file:
+            raise ForgeError("artifact add requires --key and --file", "artifact")
+        stage = stage_def(args.stage)
+        entry = add_artifact(
+            project, stage.id, args.key, Path(args.file), args.title, draft=args.draft
+        )
+        append_event(
+            root, project, "artifact.added", {"stage": stage.id, "key": args.key, "id": entry["id"]}
+        )
+        save_project(project)
+        checkpoint(project)
+        return {"ok": True, "artifact": entry}
+    raise ForgeError(
+        "artifact action must be list, audit, scaffold, add or approve", "artifact_action"
+    )
+
+
+def cmd_upgrade(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, root = resolve(args, config)
+    report = artifact_audit(project)
+    missing = [s for s in report["stages"] if not s["ok"]]
+    for row in missing:
+        state = ensure_stage_state(project, row["stage"])
+        if state.get("gate_status") in ("pass", "conditional", "waived"):
+            state["gate_status"] = "stale"
+        state["status"] = "needs_artifacts"
+    if missing:
+        first = sorted(
+            (s["stage"] for s in missing),
+            key=lambda sid: next(
+                i
+                for i, x in enumerate(__import__("forge.lifecycle", fromlist=["STAGES"]).STAGES)
+                if x.id == sid
+            ),
+        )[0]
+        project["current_stage"] = first
+        project["status"] = "active"
+    save_project(project)
+    append_event(
+        root,
+        project,
+        "project.upgraded",
+        {"schema_version": project.get("schema_version"), "missing_stages": len(missing)},
+    )
+    checkpoint(project)
+    update_registry_row(config, project)
+    return {
+        "ok": True,
+        "schema_version": project.get("schema_version"),
+        "missing_stages": len(missing),
+        "current_stage": project["current_stage"],
+        "audit": report,
+    }
+
+
 def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
     return {
@@ -928,6 +1029,29 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--project", dest="project_flag")
     x.add_argument("--path")
     x.set_defaults(func=cmd_active)
+
+    x = sub.add_parser("artifact")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument(
+        "--action", required=True, choices=["list", "audit", "scaffold", "add", "approve"]
+    )
+    x.add_argument("--stage")
+    x.add_argument("--key")
+    x.add_argument("--file")
+    x.add_argument("--title")
+    x.add_argument("--artifact")
+    x.add_argument("--reviewer")
+    x.add_argument("--complete", action="store_true")
+    x.add_argument("--register", action="store_true")
+    x.add_argument("--approve", action="store_true")
+    x.add_argument("--draft", action="store_true")
+    x.set_defaults(func=cmd_artifact)
+
+    x = sub.add_parser("upgrade")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.set_defaults(func=cmd_upgrade)
 
     x = sub.add_parser("menu")
 

@@ -157,6 +157,8 @@ Use `--json` for machine-readable output. The full agent workflow is in
 | `forge budget` | Check or approve research budget |
 | `forge export` / `forge import` | Move a project |
 | `forge verify` | Verify events and artifacts |
+| `forge artifact` | Audit, scaffold, add or approve stage artifacts |
+| `forge upgrade` | Migrate and re-audit an existing project |
 | `forge serve` | Run the live web inspector and event stream |
 | `forge active` | Select the active project |
 | `forge doctor` | Check local capabilities |
@@ -166,6 +168,8 @@ Use `--json` for machine-readable output. The full agent workflow is in
 ## Live Run Inspector
 
 ![Forge Run Inspector](docs/forge-inspector-preview.png)
+
+![Forge Artifact Library](docs/forge-artifacts-preview.png)
 
 ```powershell
 forge serve --project "Acme Books"
@@ -215,6 +219,7 @@ Resume works in a fresh process with no chat history.
 |---|---|
 | [User guide](docs/forge-user-guide.html) · [PDF](docs/forge-user-guide.pdf) | Install, commands, workflows and troubleshooting |
 | [Blueprint](docs/forge-blueprint.html) · [PDF](docs/forge-blueprint.pdf) | Requirements and architecture |
+| [Artifact system](docs/15-artifact-system.md) | Required artifacts, validation and UI |
 | [Implementation status](docs/13-implementation-status.md) | Requirement-to-module trace |
 | [Installation verification](docs/14-installation-verification.md) | Tool versions and verified checks |
 | [Research protocol](docs/06-research-and-question-protocol.md) | Parallel research and question contract |
@@ -233,7 +238,7 @@ Resume works in a fresh process with no chat history.
 
 ## Status
 
-Private alpha, version `0.1.0`. Forge is single-user, local-first software. It does not host projects,
+Private alpha, version `0.2.0`. Forge is single-user, local-first software. It does not host projects,
 run a server or replace the coding agent. The active Kilo model authors research, specs, code and
 documentation; Forge owns state, evidence, gates and repeatable delivery.
 

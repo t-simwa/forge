@@ -238,7 +238,22 @@ Refresh the local snapshot without changing a project:
 forge repo --refresh
 ```
 
-## 13. Live Run Inspector
+## 13. Artifacts, validation and gates
+
+Every stage has required artifacts. A gate cannot pass until they are validated and approved.
+
+```powershell
+forge artifact "Biashara" --action audit --stage requirements
+forge artifact "Biashara" --action scaffold --stage requirements --key requirements-spec --complete
+forge artifact "Biashara" --action add --stage requirements --key requirements-spec --file requirements.md
+forge artifact "Biashara" --action approve --artifact <artifact-id>
+```
+
+Artifacts are stored as immutable versions under `.forge/artifacts/<stage>/<key>/vN/`. The registry records hashes, validation, provenance and approval.
+
+The **Artifacts** tab in the Run Inspector opens every artifact in the browser, including HTML, PDF, SVG, PNG, JSON, CSV and Markdown.
+
+## 14. Live Run Inspector
 
 Start the local inspector once per session:
 
@@ -261,7 +276,7 @@ log. They update from the local event stream and show:
 Do not maintain a separate Kilo todo list for Forge. The Forge panel is the always-current todo
 surface. If a previous Forge run left a Kilo todo list behind, clear it once.
 
-## 14. Pause, resume and verify
+## 15. Pause, resume and verify
 
 ```powershell
 forge pause "Biashara" --reason "end of day"
@@ -278,7 +293,7 @@ forge verify "Biashara"
 - previous-hash links;
 - file manifest.
 
-## 15. Export and import
+## 16. Export and import
 
 ```powershell
 forge export "Biashara" --output "D:\backups\biashara.zip"
@@ -287,7 +302,7 @@ forge import "D:\backups\biashara.zip" --root "D:\Projects\forge-projects\biasha
 
 Exports contain project state and may contain sensitive design information. Treat them as confidential.
 
-## 16. Research budget
+## 17. Research budget
 
 ```powershell
 forge budget "Biashara" --units 5
@@ -296,7 +311,7 @@ forge budget "Biashara" --approve 50 --reason "Deep regulatory research"
 
 Default limit: 25 units. The threshold warns before the limit.
 
-## 17. Troubleshooting
+## 18. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -308,7 +323,7 @@ Default limit: 25 units. The threshold warns before the limit.
 | PDF missing | Install Playwright and Edge, or use `--format md,html`. |
 | `event_corrupt` | Restore from export or a checkpoint; do not truncate the event log. |
 
-## 18. Safety
+## 19. Safety
 
 - Do not commit `.forge/`, exports, credentials or customer data.
 - Do not edit `events.jsonl` manually.

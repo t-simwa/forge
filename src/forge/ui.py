@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from .artifacts import audit as artifact_audit
+from .artifacts import list_artifacts
 from .config import Config
 from .core import ForgeError, now, read_json, read_jsonl, write_json
 from .lifecycle import STAGE_INDEX, STAGES, ensure_stage_state, navigator
@@ -166,6 +168,11 @@ def status_view(project: dict[str, Any]) -> dict[str, Any]:
         "questions": {"answered": answered, "total": len(questions)},
         "gate": {"id": stage.gate, "status": gate, "evidence": len(state.get("evidence", []))},
         "todos": _todos(project, current),
+        "artifacts": {
+            "total": len(list_artifacts(project)),
+            "current_stage": len(list_artifacts(project, current)),
+            "missing": artifact_audit(project)["missing"],
+        },
         "stages": stage_rows,
         "next_action": next_action(project),
         "warnings": project.get("warnings", []),
@@ -209,29 +216,35 @@ h1{margin:0;font:700 24px Georgia,serif}.muted{color:var(--muted)}.wrap{max-widt
 button{background:var(--panel2);color:#e8eef7;border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer;font:600 12px inherit}button:hover{border-color:var(--gold)}
 select{background:#0a1526;color:#e8eef7;border:1px solid var(--line);border-radius:6px;padding:7px}
 .todo-title{margin:18px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:#c9d7e8}
-@media(max-width:950px){.wrap{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}}
+.tabs{display:flex;gap:4px;background:#0a1526;border:1px solid var(--line);border-radius:8px;padding:3px}.tab{background:transparent;border:0;color:var(--muted);padding:5px 10px}.tab.active{background:var(--gold);color:#111;border-radius:5px}.artifact-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.artifact{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px}.artifact a{color:#fff;font-weight:700}.artifact .meta{color:var(--muted);font-size:11px;margin:4px 0}.artifact .badge2{display:inline-block;font:700 9px Arial;padding:1px 5px;border-radius:3px;background:#334155;color:#e2e8f0}.approved{background:#14532d!important;color:#bbf7d0!important}.draft{background:#7f1d1d!important;color:#fecaca!important}@media(max-width:950px){.wrap{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.artifact-grid{grid-template-columns:1fr}}
 </style></head><body>
-<header><div><div class="muted" style="font-size:11px;letter-spacing:.16em;text-transform:uppercase">Forge · live run inspector</div><h1 id="project">Loading…</h1><div class="muted" id="sub">Connecting to Forge</div></div><div style="display:flex;gap:8px;align-items:center"><select id="projects"></select><button id="pause">Pause</button><button id="resume">Resume</button></div></header>
-<div class="wrap"><main class="panel"><div class="current"><span class="dot" id="dot"></span><div><div class="phase" id="phase">—</div><div class="title" id="stage">—</div></div></div><div class="bar"><i id="bar"></i></div><div class="kpis"><div class="kpi"><b id="pct">0%</b><span>lifecycle</span></div><div class="kpi"><b id="research">—</b><span>research</span></div><div class="kpi"><b id="questions">0/0</b><span>questions</span></div><div class="kpi"><b id="gate">—</b><span>gate</span></div></div><div class="todo-title">Current stage steps</div><div class="todos" id="todos"></div><div class="next"><b>Next action</b><span id="next">—</span></div><div class="todo-title">Lifecycle</div><div class="stages" id="stages"></div></main>
-<aside class="panel"><h2>Stage detail</h2><div id="detail" class="muted">No stage selected.</div><h2 style="margin-top:18px">Warnings</h2><div id="warnings" class="muted">None.</div></aside></div>
+<header><div><div class="muted" style="font-size:11px;letter-spacing:.16em;text-transform:uppercase">Forge - live run inspector</div><h1 id="project">Loading...</h1><div class="muted" id="sub">Connecting to Forge</div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="tabs"><button id="tabRun" class="tab active">Run</button><button id="tabArtifacts" class="tab">Artifacts <span id="acount">0</span></button></div><select id="projects"></select><button id="pause">Pause</button><button id="resume">Resume</button></div></header>
+<div class="wrap"><section id="runView" style="display:contents"><main class="panel"><div class="current"><span class="dot" id="dot"></span><div><div class="phase" id="phase">-</div><div class="title" id="stage">-</div></div></div><div class="bar"><i id="bar"></i></div><div class="kpis"><div class="kpi"><b id="pct">0%</b><span>lifecycle</span></div><div class="kpi"><b id="research">-</b><span>research</span></div><div class="kpi"><b id="questions">0/0</b><span>questions</span></div><div class="kpi"><b id="gate">-</b><span>gate</span></div></div><div class="todo-title">Current stage steps</div><div class="todos" id="todos"></div><div class="next"><b>Next action</b><span id="next">-</span></div><div class="todo-title">Lifecycle</div><div class="stages" id="stages"></div></main>
+<aside class="panel"><h2>Stage detail</h2><div id="detail" class="muted">No stage selected.</div><h2 style="margin-top:18px">Warnings</h2><div id="warnings" class="muted">None.</div><h2 style="margin-top:18px">Artifacts</h2><div id="stageArtifacts" class="muted">No artifacts for this stage.</div></aside></section>
+<section id="artifactView" class="panel" style="display:none;grid-column:1/-1"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">Artifact library</h2><select id="stageFilter"><option value="">All stages</option></select></div><div id="artifactList" class="artifact-grid" style="margin-top:12px"></div></section></div>
 <script>
 let data=null, selected=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-const glyph={complete:'✓',current:'●',pending:'○',skipped:'-',fail:'!',pass:'✓',conditional:'!',waived:'-',open:'○'};
-function render(d){data=d; $('project').textContent=d.project.name; $('sub').textContent=d.project.profile+' · '+d.project.status+' · revision '+d.revision;
- $('phase').textContent=d.phase; $('stage').textContent='G'+d.stage.index+' · '+d.stage.name; $('dot').style.background=d.stage.tone==='error'?'#f87171':d.stage.tone==='research'?'#7dd3fc':d.stage.tone==='paused'?'#fbbf24':'#4ade80';
+const glyph={complete:'OK',current:'>>',pending:'..',skipped:'-',fail:'!',pass:'OK',conditional:'!',waived:'-',open:'..'};
+function render(d){data=d; $('project').textContent=d.project.name; $('sub').textContent=d.project.profile+' - '+d.project.status+' - revision '+d.revision;
+ $('phase').textContent=d.phase; $('stage').textContent='G'+d.stage.index+' - '+d.stage.name; $('dot').style.background=d.stage.tone==='error'?'#f87171':d.stage.tone==='research'?'#7dd3fc':d.stage.tone==='paused'?'#fbbf24':'#4ade80';
  $('dot').style.color=$('dot').style.background; $('bar').style.width=d.progress.percent+'%'; $('pct').textContent=d.progress.percent+'%';
  $('research').textContent=d.research.status==='complete'?d.research.sources+' sources':d.research.status.replace('_',' '); $('questions').textContent=d.questions.answered+'/'+d.questions.total; $('gate').textContent=d.gate.status;
- $('next').textContent=d.next_action; $('todos').innerHTML=d.todos.map(t=>`<div class="todo ${t.status==='completed'?'done':t.status==='in_progress'?'now':''}"><span>${glyph[t.status]||'○'}</span><span>${esc(t.label)}</span></div>`).join('');
- $('stages').innerHTML=d.stages.map(s=>`<div class="stage ${s.current?'current':''}" data-id="${s.id}"><span class="ico ${s.status==='complete'?'done':s.current?'now':s.status==='fail'?'bad':s.status==='skipped'?'skip':'wait'}">${glyph[s.status]||'○'}</span><span>${s.number}. ${esc(s.name)}</span><span class="gate">G${s.number} ${esc(s.gate_status)}</span></div>`).join('');
+ $('next').textContent=d.next_action; $('todos').innerHTML=d.todos.map(t=>`<div class="todo ${t.status==='completed'?'done':t.status==='in_progress'?'now':''}"><span>${glyph[t.status]||'..'}</span><span>${esc(t.label)}</span></div>`).join('');
+ $('stages').innerHTML=d.stages.map(s=>`<div class="stage ${s.current?'current':''}" data-id="${s.id}"><span class="ico ${s.status==='complete'?'done':s.current?'now':s.status==='fail'?'bad':s.status==='skipped'?'skip':'wait'}">${glyph[s.status]||'..'}</span><span>${s.number}. ${esc(s.name)}</span><span class="gate">G${s.number} ${esc(s.gate_status)}</span></div>`).join('');
  document.querySelectorAll('.stage').forEach(el=>el.onclick=()=>{selected=el.dataset.id; detail()});
- $('warnings').textContent=d.warnings?.length?d.warnings.join(' · '):'None.'; detail();}
+ $('warnings').textContent=d.warnings?.length?d.warnings.join(' - '):'None.'; detail();}
+async function loadArtifacts(){if(!data)return;const r=await fetch('/api/artifacts?project='+encodeURIComponent(data.project.id)+(selectedStage?'&stage='+encodeURIComponent(selectedStage):''));const d=await r.json();const rows=d.artifacts||[];const box=document.getElementById('artifactList');box.innerHTML=rows.map(a=>`<div class="artifact"><a href="${a.preview_url}" target="_blank">${esc(a.title)}</a><div class="meta">${esc(a.stage)} / ${esc(a.key)} · v${a.version}</div><span class="badge2 ${esc(a.status)}">${esc(a.status)}</span></div>`).join('')||'<div class="muted">No artifacts recorded yet.</div>';if(data) $('stageArtifacts').innerHTML=rows.length?rows.slice(0,5).map(a=>`<div><a href="${a.preview_url}" target="_blank">${esc(a.title)}</a></div>`).join(''):'No artifacts for this stage.';}
+let selectedStage='';
 function detail(){if(!data)return;const s=data.stages.find(x=>x.id===(selected||data.stage.id));if(!s){document.getElementById('detail').textContent='No stage selected.';return}
- $('detail').innerHTML=`<div class="title" style="font-size:18px">${esc(s.name)}</div><div class="muted">Status: ${esc(s.status)} · Gate: ${esc(s.gate)} ${esc(s.gate_status)}</div><div class="muted" style="margin-top:8px">${s.current?'Current stage':'Not active'}</div>`;}
+ $('detail').innerHTML=`<div class="title" style="font-size:18px">${esc(s.name)}</div><div class="muted">Status: ${esc(s.status)} - Gate: ${esc(s.gate)} ${esc(s.gate_status)}</div><div class="muted" style="margin-top:8px">${s.current?'Current stage':'Not active'}</div>`;}
 function connect(){const es=new EventSource('/api/events'); es.onmessage=e=>render(JSON.parse(e.data)); es.onerror=()=>{es.close();setTimeout(connect,2000)}}
-async function load(){try{const r=await fetch('/api/status');render(await r.json())}catch{};try{const r=await fetch('/api/projects');const ps=await r.json();$('projects').innerHTML=ps.map(p=>`<option value="${p.id}" ${data&&p.id===data.project.id?'selected':''}>${esc(p.name)} · ${p.current_stage}</option>`).join('')}catch{}}
-$('projects').onchange=async e=>{await fetch('/api/active',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({project:e.target.value})});load()};
+async function load(){try{const r=await fetch('/api/status');render(await r.json())}catch{};try{const r=await fetch('/api/projects');const ps=await r.json();$('projects').innerHTML=ps.map(p=>`<option value="${p.id}" ${data&&p.id===data.project.id?'selected':''}>${esc(p.name)} - ${p.current_stage}</option>`).join('')}catch{}}
+$('projects').onchange=async e=>{await fetch('/api/active',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({project:e.target.value})});load();loadArtifacts()};
+$('tabRun').onclick=()=>{document.getElementById('runView').style.display='contents';document.getElementById('artifactView').style.display='none';$('tabRun').classList.add('active');$('tabArtifacts').classList.remove('active')};
+$('tabArtifacts').onclick=async()=>{document.getElementById('runView').style.display='none';document.getElementById('artifactView').style.display='block';$('tabArtifacts').classList.add('active');$('tabRun').classList.remove('active');await loadArtifacts()};
+$('stageFilter').onchange=async e=>{selectedStage=e.target.value;await loadArtifacts()};
 $('pause').onclick=async()=>{await fetch('/api/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'pause'})});load()};
 $('resume').onclick=async()=>{await fetch('/api/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'resume'})});load()};
 load();connect();
@@ -263,6 +276,43 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/projects":
             self._json(projects_view(self.config))
+            return
+        if parsed.path == "/api/artifacts":
+            ref = parse_qs(parsed.query).get("project", [None])[0]
+            try:
+                project, _ = active_project(self.config, ref)
+                stage = parse_qs(parsed.query).get("stage", [None])[0]
+                rows = list_artifacts(project, stage)
+                for item in rows:
+                    item["preview_url"] = f"/artifact/{item['id']}"
+                self._json({"ok": True, "artifacts": rows, "audit": artifact_audit(project, stage)})
+            except ForgeError as exc:
+                self._json({"ok": False, "error": str(exc)}, 404)
+            return
+        if parsed.path.startswith("/artifact/"):
+            artifact_id = parsed.path.split("/")[-1]
+            try:
+                project, _ = active_project(self.config, None)
+                row: dict[str, Any] | None = None
+                for candidate in list_artifacts(project):
+                    if candidate["id"] == artifact_id:
+                        row = candidate
+                        break
+                if row is None:
+                    raise ForgeError("artifact not found", "artifact")
+                path = Path(row["rendered"].get("html") or row["path"])
+                ctype = {
+                    ".html": "text/html; charset=utf-8",
+                    ".pdf": "application/pdf",
+                    ".png": "image/png",
+                    ".svg": "image/svg+xml",
+                    ".json": "application/json",
+                    ".csv": "text/csv; charset=utf-8",
+                    ".md": "text/markdown; charset=utf-8",
+                }.get(path.suffix.lower(), "application/octet-stream")
+                self._send(200, path.read_bytes(), ctype)
+            except (ForgeError, OSError) as exc:
+                self._json({"ok": False, "error": str(exc)}, 404)
             return
         if parsed.path == "/api/status":
             ref = parse_qs(parsed.query).get("project", [None])[0]

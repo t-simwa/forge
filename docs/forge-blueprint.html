@@ -1,24 +1,44 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forge — Requirements and Architecture Blueprint</title>
+
 <style>
+
 :root{--ink:#17202c;--navy:#0f2039;--navy2:#193458;--gold:#b7862f;--paper:#f5f1e8;--card:#fffdf8;--line:#c9d3df;--blue:#eaf1fa;--muted:#5d6878;--green:#166534;--red:#991b1b}
+
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:12.5px/1.48 Georgia,serif}
+
 header{background:linear-gradient(135deg,#0d192b,#1b3155 55%,#3b2a46);color:#fff;padding:38px 30px 30px;border-bottom:5px solid var(--gold)}
+
 header h1{margin:0 0 8px;font:700 34px/1.12 Georgia,serif;letter-spacing:-.4px}header p{margin:5px 0;color:#dce7f4;max-width:1100px}
+
 .kicker{text-transform:uppercase;letter-spacing:.16em;font:700 10px/1.2 Arial,sans-serif;color:#e7c77d}
+
 .wrap{max-width:1180px;margin:0 auto;padding:20px}
+
 h1,h2,h3,h4{color:var(--navy);font-family:Georgia,serif}h2{font-size:21px;margin:30px 0 10px;border-bottom:2px solid var(--gold);padding-bottom:5px}h3{font-size:15px;margin:19px 0 6px}h4{font-size:13px;margin:14px 0 4px}
+
 p{margin:7px 0}a{color:#174a8b;text-decoration:none}a:hover{text-decoration:underline}
+
 code,pre{font-family:Consolas,"Cascadia Mono",monospace}code{background:#ece7db;padding:1px 4px;border-radius:3px;font-size:11px}pre{background:#0f1b2c;color:#e8eef7;padding:11px 13px;border-left:4px solid var(--gold);overflow:auto;font-size:10.7px;line-height:1.42}
+
 table{width:100%;border-collapse:collapse;background:var(--card);font-size:10.8px;line-height:1.37;margin:9px 0}th{background:var(--navy);color:#fff;text-align:left;padding:6px;vertical-align:top}td{border:1px solid var(--line);padding:5px 6px;vertical-align:top}tr:nth-child(even) td{background:var(--blue)}
+
 .num{text-align:right;white-space:nowrap}.toc{columns:2;column-gap:34px;background:var(--card);border:1px solid var(--line);padding:14px 18px}.toc a{display:block;padding:2px 0}
+
 .box{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--gold);padding:12px 15px;margin:10px 0}
+
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.metric{background:var(--card);border:1px solid var(--line);padding:10px}.metric b{display:block;font-size:20px;color:var(--navy)}
+
 .small{font-size:10.5px;color:var(--muted)}.chapter{page-break-before:always}footer{border-top:1px solid var(--line);margin-top:26px;padding:12px 0;color:var(--muted);font:10.5px Arial,sans-serif}
+
 @media print{body{background:#fff;font-size:9.4px}header{padding:18px}.wrap{max-width:none;padding:0 8px}h2{page-break-after:avoid}.chapter{page-break-before:always}table,pre,.box{break-inside:avoid}}
+
 @media(max-width:900px){.grid{grid-template-columns:1fr}.toc{columns:1}}
+
 </style></head><body><header><div class="kicker">Requirements and architecture blueprint · 8 December 2026</div>
+
 <h1>Forge</h1><p>A research-first, spec-driven engine for taking a software product idea to a production-grade, evidence-backed release — and resuming at any point with full recall.</p>
-<p>Single user · Python core · Kilo `/forge` command · local-first · adaptive enterprise lifecycle · full checkpointing · 500-repository capability matrix.</p></header><div class="wrap"><h1>Contents</h1><div class="toc"><a href="#1-1-product-statement">1.1 Product statement</a><a href="#1-2-primary-user">1.2 Primary user</a><a href="#1-3-product-scope">1.3 Product scope</a><a href="#1-4-design-principles">1.4 Design principles</a><a href="#1-5-relationship-to-sdd-engine">1.5 Relationship to SDD Engine</a><a href="#1-6-relationship-to-kilo">1.6 Relationship to Kilo</a><a href="#1-7-non-goals">1.7 Non-goals</a><a href="#1-8-success-definition">1.8 Success definition</a><a href="#2-1-functional-requirements">2.1 Functional requirements</a><a href="#2-2-non-functional-requirements">2.2 Non-functional requirements</a><a href="#2-3-acceptance-criteria-for-the-blueprint">2.3 Acceptance criteria for the blueprint</a><a href="#3-1-lifecycle-profiles">3.1 Lifecycle profiles</a><a href="#3-2-stages">3.2 Stages</a><a href="#3-3-gate-rules">3.3 Gate rules</a><a href="#3-4-stage-navigator">3.4 Stage navigator</a><a href="#4-1-shape">4.1 Shape</a><a href="#4-2-package-layout">4.2 Package layout</a><a href="#4-3-core-domain-objects">4.3 Core domain objects</a><a href="#4-4-state-model">4.4 State model</a><a href="#4-5-event-types">4.5 Event types</a><a href="#4-6-command-surfaces">4.6 Command surfaces</a><a href="#4-7-module-boundaries">4.7 Module boundaries</a><a href="#4-8-model-and-research-execution">4.8 Model and research execution</a><a href="#4-9-repository-intelligence">4.9 Repository intelligence</a><a href="#4-10-security">4.10 Security</a><a href="#4-11-failure-handling">4.11 Failure handling</a><a href="#4-12-deployment">4.12 Deployment</a><a href="#5-1-principle">5.1 Principle</a><a href="#5-2-canonical-model">5.2 Canonical model</a><a href="#5-3-ears-forms">5.3 EARS forms</a><a href="#5-4-correctness-properties">5.4 Correctness properties</a><a href="#5-5-traceability">5.5 Traceability</a><a href="#5-6-spec-lifecycle">5.6 Spec lifecycle</a><a href="#5-7-spec-code-drift">5.7 Spec-code drift</a><a href="#5-8-ecosystem-interoperability">5.8 Ecosystem interoperability</a><a href="#5-9-anti-patterns">5.9 Anti-patterns</a><a href="#6-1-research-principle">6.1 Research principle</a><a href="#6-2-stage-research">6.2 Stage research</a><a href="#6-3-batch-research">6.3 Batch research</a><a href="#6-4-parallel-tool-usage">6.4 Parallel tool usage</a><a href="#6-5-evidence-ledger">6.5 Evidence ledger</a><a href="#6-6-contradictions">6.6 Contradictions</a><a href="#6-7-budget">6.7 Budget</a><a href="#6-8-question-contract">6.8 Question contract</a><a href="#6-9-recommendation-rules">6.9 Recommendation rules</a><a href="#6-10-brainstorm">6.10 Brainstorm</a><a href="#6-11-stop-conditions">6.11 Stop conditions</a><a href="#7-1-decision-model">7.1 Decision model</a><a href="#7-2-runtime-integrations-selected-for-v1">7.2 Runtime integrations selected for v1</a><a href="#7-3-patterns-to-borrow">7.3 Patterns to borrow</a><a href="#7-4-repo-to-stage-mapping">7.4 Repo-to-stage mapping</a><a href="#7-5-rejection-rules">7.5 Rejection rules</a><a href="#7-6-capability-matrix-schema">7.6 Capability matrix schema</a><a href="#7-7-refresh-policy">7.7 Refresh policy</a><a href="#8-1-requirement">8.1 Requirement</a><a href="#8-2-source-of-truth">8.2 Source of truth</a><a href="#8-3-checkpoint-triggers">8.3 Checkpoint triggers</a><a href="#8-4-checkpoint-content">8.4 Checkpoint content</a><a href="#8-5-resume-algorithm">8.5 Resume algorithm</a><a href="#8-6-crash-recovery">8.6 Crash recovery</a><a href="#8-7-project-registry">8.7 Project registry</a><a href="#8-8-pause-and-resume-contract">8.8 Pause and resume contract</a><a href="#8-9-invalidation">8.9 Invalidation</a><a href="#9-1-rule">9.1 Rule</a><a href="#9-2-per-stage-documentation">9.2 Per-stage documentation</a><a href="#9-3-decision-records">9.3 Decision records</a><a href="#9-4-evidence-records">9.4 Evidence records</a><a href="#9-5-combined-dossier">9.5 Combined dossier</a><a href="#9-6-artifact-manifest">9.6 Artifact manifest</a><a href="#9-7-documentation-standard">9.7 Documentation standard</a><a href="#9-8-completion-receipts">9.8 Completion receipts</a><a href="#10-1-status">10.1 Status</a><a href="#10-2-supported-input">10.2 Supported input</a><a href="#10-3-forge-policy">10.3 Forge policy</a><a href="#10-4-command-forms">10.4 Command forms</a><a href="#10-5-security">10.5 Security</a><a href="#10-6-limitations-and-fallback">10.6 Limitations and fallback</a><a href="#10-7-verification-evidence">10.7 Verification evidence</a><a href="#11-1-validation-order">11.1 Validation order</a><a href="#11-2-synthetic-pilot">11.2 Synthetic pilot</a><a href="#11-3-biashara-benchmark">11.3 Biashara benchmark</a><a href="#11-4-pilot-evidence">11.4 Pilot evidence</a><a href="#11-5-failure-criteria">11.5 Failure criteria</a><a href="#12-1-delivery-phases">12.1 Delivery phases</a><a href="#12-2-risk-register">12.2 Risk register</a><a href="#12-3-success-metrics">12.3 Success metrics</a><a href="#12-4-open-decisions-for-implementation">12.4 Open decisions for implementation</a></div><div class="box"><p><b>Status.</b> Implemented in Forge 0.1.0. The blueprint remains the design reference; the runtime, CLI, tests and private repository are in place.</p></div><section class="chapter"><h1>1. Vision and principles</h1>
+
+<p>Single user · Python core · Kilo `/forge` command · local-first · adaptive enterprise lifecycle · full checkpointing · 500-repository capability matrix.</p></header><div class="wrap"><h1>Contents</h1><div class="toc"><a href="#1-1-product-statement">1.1 Product statement</a><a href="#1-2-primary-user">1.2 Primary user</a><a href="#1-3-product-scope">1.3 Product scope</a><a href="#1-4-design-principles">1.4 Design principles</a><a href="#1-5-relationship-to-sdd-engine">1.5 Relationship to SDD Engine</a><a href="#1-6-relationship-to-kilo">1.6 Relationship to Kilo</a><a href="#1-7-non-goals">1.7 Non-goals</a><a href="#1-8-success-definition">1.8 Success definition</a><a href="#2-1-functional-requirements">2.1 Functional requirements</a><a href="#2-2-non-functional-requirements">2.2 Non-functional requirements</a><a href="#2-3-acceptance-criteria-for-the-blueprint">2.3 Acceptance criteria for the blueprint</a><a href="#3-1-lifecycle-profiles">3.1 Lifecycle profiles</a><a href="#3-2-stages">3.2 Stages</a><a href="#3-3-gate-rules">3.3 Gate rules</a><a href="#3-4-stage-navigator">3.4 Stage navigator</a><a href="#4-1-shape">4.1 Shape</a><a href="#4-2-package-layout">4.2 Package layout</a><a href="#4-3-core-domain-objects">4.3 Core domain objects</a><a href="#4-4-state-model">4.4 State model</a><a href="#4-5-event-types">4.5 Event types</a><a href="#4-6-command-surfaces">4.6 Command surfaces</a><a href="#4-7-module-boundaries">4.7 Module boundaries</a><a href="#4-8-model-and-research-execution">4.8 Model and research execution</a><a href="#4-9-repository-intelligence">4.9 Repository intelligence</a><a href="#4-10-security">4.10 Security</a><a href="#4-11-failure-handling">4.11 Failure handling</a><a href="#4-12-deployment">4.12 Deployment</a><a href="#5-1-principle">5.1 Principle</a><a href="#5-2-canonical-model">5.2 Canonical model</a><a href="#5-3-ears-forms">5.3 EARS forms</a><a href="#5-4-correctness-properties">5.4 Correctness properties</a><a href="#5-5-traceability">5.5 Traceability</a><a href="#5-6-spec-lifecycle">5.6 Spec lifecycle</a><a href="#5-7-spec-code-drift">5.7 Spec-code drift</a><a href="#5-8-ecosystem-interoperability">5.8 Ecosystem interoperability</a><a href="#5-9-anti-patterns">5.9 Anti-patterns</a><a href="#6-1-research-principle">6.1 Research principle</a><a href="#6-2-stage-research">6.2 Stage research</a><a href="#6-3-batch-research">6.3 Batch research</a><a href="#6-4-parallel-tool-usage">6.4 Parallel tool usage</a><a href="#6-5-evidence-ledger">6.5 Evidence ledger</a><a href="#6-6-contradictions">6.6 Contradictions</a><a href="#6-7-budget">6.7 Budget</a><a href="#6-8-question-contract">6.8 Question contract</a><a href="#6-9-recommendation-rules">6.9 Recommendation rules</a><a href="#6-10-brainstorm">6.10 Brainstorm</a><a href="#6-11-stop-conditions">6.11 Stop conditions</a><a href="#7-1-decision-model">7.1 Decision model</a><a href="#7-2-runtime-integrations-selected-for-v1">7.2 Runtime integrations selected for v1</a><a href="#7-3-patterns-to-borrow">7.3 Patterns to borrow</a><a href="#7-4-repo-to-stage-mapping">7.4 Repo-to-stage mapping</a><a href="#7-5-rejection-rules">7.5 Rejection rules</a><a href="#7-6-capability-matrix-schema">7.6 Capability matrix schema</a><a href="#7-7-refresh-policy">7.7 Refresh policy</a><a href="#8-1-requirement">8.1 Requirement</a><a href="#8-2-source-of-truth">8.2 Source of truth</a><a href="#8-3-checkpoint-triggers">8.3 Checkpoint triggers</a><a href="#8-4-checkpoint-content">8.4 Checkpoint content</a><a href="#8-5-resume-algorithm">8.5 Resume algorithm</a><a href="#8-6-crash-recovery">8.6 Crash recovery</a><a href="#8-7-project-registry">8.7 Project registry</a><a href="#8-8-pause-and-resume-contract">8.8 Pause and resume contract</a><a href="#8-9-invalidation">8.9 Invalidation</a><a href="#9-1-rule">9.1 Rule</a><a href="#9-2-per-stage-documentation">9.2 Per-stage documentation</a><a href="#9-3-decision-records">9.3 Decision records</a><a href="#9-4-evidence-records">9.4 Evidence records</a><a href="#9-5-combined-dossier">9.5 Combined dossier</a><a href="#9-6-artifact-manifest">9.6 Artifact manifest</a><a href="#9-7-documentation-standard">9.7 Documentation standard</a><a href="#9-8-completion-receipts">9.8 Completion receipts</a><a href="#10-1-status">10.1 Status</a><a href="#10-2-supported-input">10.2 Supported input</a><a href="#10-3-forge-policy">10.3 Forge policy</a><a href="#10-4-command-forms">10.4 Command forms</a><a href="#10-5-security">10.5 Security</a><a href="#10-6-limitations-and-fallback">10.6 Limitations and fallback</a><a href="#10-7-verification-evidence">10.7 Verification evidence</a><a href="#11-1-validation-order">11.1 Validation order</a><a href="#11-2-synthetic-pilot">11.2 Synthetic pilot</a><a href="#11-3-biashara-benchmark">11.3 Biashara benchmark</a><a href="#11-4-pilot-evidence">11.4 Pilot evidence</a><a href="#11-5-failure-criteria">11.5 Failure criteria</a><a href="#12-1-delivery-phases">12.1 Delivery phases</a><a href="#12-2-risk-register">12.2 Risk register</a><a href="#12-3-success-metrics">12.3 Success metrics</a><a href="#12-4-open-decisions-for-implementation">12.4 Open decisions for implementation</a><a href="#15-1-rule">15.1 Rule</a><a href="#15-2-storage">15.2 Storage</a><a href="#15-3-required-artifact-matrix">15.3 Required artifact matrix</a><a href="#15-4-validation">15.4 Validation</a><a href="#15-5-gate-enforcement">15.5 Gate enforcement</a><a href="#15-6-approval">15.6 Approval</a><a href="#15-7-ui">15.7 UI</a><a href="#15-8-resume-and-migration">15.8 Resume and migration</a><a href="#15-9-design-system">15.9 Design system</a><a href="#15-10-relationship-to-tools">15.10 Relationship to tools</a></div><div class="box"><p><b>Status.</b> Implemented in Forge 0.1.0. The blueprint remains the design reference; the runtime, CLI, tests and private repository are in place.</p></div><section class="chapter"><h1>1. Vision and principles</h1>
 <h2 id="1-1-product-statement">1.1 Product statement</h2>
 <p>Forge is a local-first, single-user software product engineering engine. It takes a software idea, a plan or an existing codebase and drives it through an adaptive enterprise lifecycle from framing to production operation.</p>
 <p>Forge is not a chat wrapper around a coding model. It is a stateful engineering system: every stage has a contract, every question is informed by research, every recommendation has evidence, every artifact has a hash, and every gate has an explicit status.</p>
@@ -2269,31 +2289,294 @@ python -c &quot;from markitdown import MarkItDown; print(MarkItDown().convert('d
 <li>Packaging: pipx, uv tool or local console script.</li>
 </ol>
 <p>These are implementation decisions, not unresolved product scope.</p>
-</section><h1>Appendix A — Repository decision summary</h1><p>The complete 500-row decision set is in <code>docs/repo-integration/forge-repo-capability-matrix.csv</code>. Summary:</p>
-<div class="grid"><div class="metric"><b>500</b>repositories assessed</div><div class="metric"><b>6</b>decision classes</div><div class="metric"><b>16</b>Forge modules</div></div>
-<table><tr><th>Decision</th><th>Count</th></tr><tr><td>REJECT</td><td class='num'>400</td></tr><tr><td>REFERENCE</td><td class='num'>85</td></tr><tr><td>EVALUATE</td><td class='num'>6</td></tr><tr><td>RUNTIME</td><td class='num'>4</td></tr><tr><td>PATTERN</td><td class='num'>3</td></tr><tr><td>INTEROP</td><td class='num'>2</td></tr></table>
-<h2>Module distribution</h2><table><tr><th>Forge module</th><th>Repositories mapped</th></tr><tr><td>reference</td><td class='num'>128</td></tr><tr><td>policy/commands</td><td class='num'>121</td></tr><tr><td>docs</td><td class='num'>71</td></tr><tr><td>state</td><td class='num'>54</td></tr><tr><td>repo_intel</td><td class='num'>40</td></tr><tr><td>docs/diagrams</td><td class='num'>27</td></tr><tr><td>production</td><td class='num'>19</td></tr><tr><td>cli</td><td class='num'>11</td></tr><tr><td>security</td><td class='num'>8</td></tr><tr><td>product_guidance</td><td class='num'>6</td></tr><tr><td>delivery/verification</td><td class='num'>5</td></tr><tr><td>research</td><td class='num'>3</td></tr><tr><td>adapters/intake</td><td class='num'>3</td></tr><tr><td>spec/interop</td><td class='num'>2</td></tr><tr><td>adapters</td><td class='num'>1</td></tr><tr><td>policy/model</td><td class='num'>1</td></tr></table>
-<h2>Runtime integrations selected for v1</h2><table><tr><th>Repository</th><th>Forge use</th><th>Decision</th></tr>
-<tr><td>microsoft/markitdown</td><td>Document intake</td><td>RUNTIME</td></tr>
-<tr><td>Graphify-Labs/graphify</td><td>Repository context</td><td>RUNTIME</td></tr>
-<tr><td>microsoft/playwright</td><td>Verification evidence</td><td>RUNTIME</td></tr>
-<tr><td>tt-a1i/archify</td><td>Diagrams and dossiers</td><td>RUNTIME</td></tr>
-<tr><td>github/spec-kit</td><td>Spec interoperability</td><td>INTEROP</td></tr>
-<tr><td>Fission-AI/OpenSpec</td><td>Change-delta interoperability</td><td>INTEROP</td></tr></table>
-<h1>Appendix B — Sources</h1>
+</section><section class="chapter"><h1>15. Artifact system</h1>
+<h2 id="15-1-rule">15.1 Rule</h2>
+<p>A stage is complete only when its required artifacts exist, validate and are approved. Evidence alone is not enough.</p>
+<pre><code class="language-text">stage state → required artifacts → validation → approval → evidence → gate
+</code></pre>
+<h2 id="15-2-storage">15.2 Storage</h2>
+<pre><code class="language-text">&lt;project&gt;/.forge/
+  artifact-registry.json
+  artifacts/
+    &lt;stage&gt;/&lt;artifact-key&gt;/
+      draft/
+      v1/
+      v2/
+</code></pre>
+<p>Every version is immutable. The registry stores:</p>
 <ul>
-<li>ISO/IEC/IEEE 12207:2026, Software life cycle processes — <a href="https://www.iso.org/standard/90219.html">iso.org/standard/90219.html</a></li>
-<li>ISO/IEC/IEEE 15288:2023 — <a href="https://www.iso.org/standard/81702.html">iso.org/standard/81702.html</a></li>
-<li>Google SRE, Production Readiness Review — <a href="https://sre.google/sre-book/evolving-sre-engagement-model">sre.google</a></li>
-<li>Google SRE launch checklist — <a href="https://sre.google/sre-book/launch-checklist">sre.google/sre-book/launch-checklist</a></li>
-<li>Stage-Gate idea-to-launch model — <a href="https://onlinelibrary.wiley.com/doi/full/10.1002/9781444316568.wiem05014">Wiley</a></li>
-<li>Microsoft, Spec-Driven Development — <a href="https://developer.microsoft.com/blog/spec-driven-development-ai-native-engineering">developer.microsoft.com</a></li>
-<li>AI-DLC, executable specifications before generated code — <a href="https://builder.aws.com/content/39JQkFAR7GEN9jCF0Wt9J3KYkwp/ai-dlc-put-executable-specifications-before-generated-code">AWS Builder</a></li>
-<li>Microsoft Durable Agents patterns — <a href="https://learn.microsoft.com/en-us/azure/durable-task/sdks/durable-agents-patterns">learn.microsoft.com</a></li>
-<li>MarkItDown — <a href="https://github.com/microsoft/markitdown">github.com/microsoft/markitdown</a></li>
-<li>MarkItDown format matrix — <a href="https://markitdown.dev/formats">markitdown.dev/formats</a></li>
-<li>Biashara source — local MarkItDown extraction of <code>13-projects-and-shipped-systems.pdf</code></li>
-<li>Top 500 landscape — <code>D:\Projects\trending-github-projects\repo-landscape-2026</code></li>
+<li>artifact ID, stage, key, title and kind;</li>
+<li>version and SHA-256;</li>
+<li>source path and generator version;</li>
+<li>validation result and warnings;</li>
+<li>approval reviewer and timestamp;</li>
+<li>rendered HTML/PDF path.</li>
 </ul>
+<h2 id="15-3-required-artifact-matrix">15.3 Required artifact matrix</h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Artifact</th>
+<th>Kind</th>
+<th>Standard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Intake</td>
+<td>Project Brief</td>
+<td>Markdown</td>
+<td>Problem, scope, non-goals, sources</td>
+</tr>
+<tr>
+<td>Opportunity</td>
+<td>Market Research</td>
+<td>Markdown</td>
+<td>Market, competitors, evidence, recommendation</td>
+</tr>
+<tr>
+<td>Opportunity</td>
+<td>Competitor Matrix</td>
+<td>CSV</td>
+<td>Named competitors and evidence</td>
+</tr>
+<tr>
+<td>Users</td>
+<td>User Research</td>
+<td>Markdown</td>
+<td>Personas, jobs, journey, assumptions</td>
+</tr>
+<tr>
+<td>Feasibility</td>
+<td>Feasibility Report</td>
+<td>Markdown</td>
+<td>Technical, legal, economic, risks</td>
+</tr>
+<tr>
+<td>Business case</td>
+<td>Business Case</td>
+<td>Markdown</td>
+<td>Value, costs, metrics, kill criteria</td>
+</tr>
+<tr>
+<td>Constitution</td>
+<td>Product Constitution</td>
+<td>Markdown</td>
+<td>Principles, quality, security, definition of done</td>
+</tr>
+<tr>
+<td>Requirements</td>
+<td>Requirements Specification</td>
+<td>Markdown</td>
+<td>EARS, properties, acceptance, traceability</td>
+</tr>
+<tr>
+<td>Requirements</td>
+<td>Machine Spec</td>
+<td>JSON</td>
+<td>Requirements and trace links</td>
+</tr>
+<tr>
+<td>Architecture</td>
+<td>Architecture Document</td>
+<td>Markdown</td>
+<td>Context, containers, components, decisions</td>
+</tr>
+<tr>
+<td>Architecture</td>
+<td>ADR</td>
+<td>Markdown</td>
+<td>Context, decision, alternatives, consequences</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Threat Model</td>
+<td>Markdown</td>
+<td>Trust boundaries, STRIDE, controls, ASVS</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>Data Design</td>
+<td>Markdown</td>
+<td>Entities, ERD, migrations, idempotency</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>OpenAPI Contract</td>
+<td>OpenAPI 3.2</td>
+<td>API paths and schemas</td>
+</tr>
+<tr>
+<td>Plan</td>
+<td>Delivery Plan</td>
+<td>Markdown</td>
+<td>Waves, tasks, test strategy, evidence</td>
+</tr>
+<tr>
+<td>Plan</td>
+<td>Backlog</td>
+<td>CSV</td>
+<td>Requirement-linked backlog</td>
+</tr>
+<tr>
+<td>Build</td>
+<td>Implementation Record</td>
+<td>Markdown</td>
+<td>Tasks, files, tests, deviations</td>
+</tr>
+<tr>
+<td>Build</td>
+<td>Source Code</td>
+<td>Project files</td>
+<td>Real implementation only</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td>Verification Report</td>
+<td>Markdown</td>
+<td>Scope, tests, results, defects</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td>JUnit Results</td>
+<td>JUnit XML</td>
+<td>Machine-readable tests</td>
+</tr>
+<tr>
+<td>Production</td>
+<td>Production Readiness</td>
+<td>Markdown</td>
+<td>SLOs, observability, backup, rollback</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>Release Notes</td>
+<td>Markdown</td>
+<td>Version, changes, migration, rollback</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>SBOM</td>
+<td>CycloneDX 1.7</td>
+<td>Components and versions</td>
+</tr>
+<tr>
+<td>Operate</td>
+<td>Operations Review</td>
+<td>Markdown</td>
+<td>Metrics, incidents, feedback, backlog</td>
+</tr>
+</tbody>
+</table>
+<h2 id="15-4-validation">15.4 Validation</h2>
+<p>Markdown artifacts must contain every required section and substantive content. Research artifacts must cite sources. Machine artifacts are shape-checked:</p>
+<ul>
+<li>JSON must parse.</li>
+<li>OpenAPI must declare <code>openapi</code>.</li>
+<li>AsyncAPI must declare <code>asyncapi</code>.</li>
+<li>JUnit must contain <code>testsuite</code>.</li>
+<li>CycloneDX must use <code>bomFormat: CycloneDX</code>.</li>
+<li>CSV must have a header and rows.</li>
+</ul>
+<p>Draft placeholders are rejected for approval.</p>
+<h2 id="15-5-gate-enforcement">15.5 Gate enforcement</h2>
+<pre><code class="language-powershell">forge artifact &lt;project&gt; --action audit --stage &lt;stage&gt;
+forge gate &lt;project&gt; --stage &lt;stage&gt; --action pass
+</code></pre>
+<p>A gate fails with <code>gate_artifacts</code> when any required artifact is missing, draft or unapproved.</p>
+<p>For the build stage, Forge also requires:</p>
+<ul>
+<li>all delivery tasks complete;</li>
+<li>task evidence;</li>
+<li>at least one real implementation source file outside <code>.forge</code>.</li>
+</ul>
+<h2 id="15-6-approval">15.6 Approval</h2>
+<pre><code class="language-powershell">forge artifact &lt;project&gt; --action scaffold --stage requirements --key requirements-spec --complete
+forge artifact &lt;project&gt; --action add --stage requirements --key requirements-spec --file artifact.md
+forge artifact &lt;project&gt; --action approve --artifact &lt;artifact-id&gt;
+</code></pre>
+<p>Only validated artifacts can be approved. Approval is always a human decision.</p>
+<h2 id="15-7-ui">15.7 UI</h2>
+<pre><code class="language-powershell">forge serve --project &quot;&lt;project&gt;&quot;
+</code></pre>
+<p>The web Run Inspector has a <strong>Run</strong> tab and an <strong>Artifacts</strong> tab. Artifacts show their stage, key, version and approval state, and open in the browser. HTML, PDF, SVG, PNG, JSON, CSV and Markdown are served directly.</p>
+<p>The Kilo sidebar shows artifact count and missing count.</p>
+<h2 id="15-8-resume-and-migration">15.8 Resume and migration</h2>
+<p>State migrations are automatic on load:</p>
+<ul>
+<li>project schema version is upgraded;</li>
+<li>a backup is written before migration;</li>
+<li>artifact registry and stage artifact fields are added;</li>
+<li>existing answers, research and evidence are preserved.</li>
+</ul>
+<pre><code class="language-powershell">forge upgrade &lt;project&gt;
+</code></pre>
+<p><code>upgrade</code> re-audits artifacts and reopens stages with missing or stale artifacts. It never invents content.</p>
+<h2 id="15-9-design-system">15.9 Design system</h2>
+<p>Generated artifact HTML uses the Forge document system: navy and gold palette, serif headings, accessible tables, print styles, status badges and source sections. PDF rendering uses local Chromium.</p>
+<h2 id="15-10-relationship-to-tools">15.10 Relationship to tools</h2>
+<ul>
+<li><strong>MarkItDown</strong> converts source documents.</li>
+<li><strong>Archify</strong> produces architecture and workflow diagrams.</li>
+<li><strong>Graphify</strong> supplies repository context.</li>
+<li><strong>Playwright</strong> produces browser evidence and PDFs.</li>
+<li><strong>Spec Kit/OpenSpec</strong> are import/export targets.</li>
+<li><strong>JUnit/SARIF/CycloneDX/OpenAPI/AsyncAPI</strong> are machine-readable standards.</li>
+</ul>
+<p>Forge owns the artifact registry, validation and gate decision.</p>
+</section><h1>Appendix A — Repository decision summary</h1><p>The complete 500-row decision set is in <code>docs/repo-integration/forge-repo-capability-matrix.csv</code>. Summary:</p>
+
+<div class="grid"><div class="metric"><b>500</b>repositories assessed</div><div class="metric"><b>6</b>decision classes</div><div class="metric"><b>16</b>Forge modules</div></div>
+
+<table><tr><th>Decision</th><th>Count</th></tr><tr><td>REJECT</td><td class='num'>400</td></tr><tr><td>REFERENCE</td><td class='num'>85</td></tr><tr><td>EVALUATE</td><td class='num'>6</td></tr><tr><td>RUNTIME</td><td class='num'>4</td></tr><tr><td>PATTERN</td><td class='num'>3</td></tr><tr><td>INTEROP</td><td class='num'>2</td></tr></table>
+
+<h2>Module distribution</h2><table><tr><th>Forge module</th><th>Repositories mapped</th></tr><tr><td>reference</td><td class='num'>128</td></tr><tr><td>policy/commands</td><td class='num'>121</td></tr><tr><td>docs</td><td class='num'>71</td></tr><tr><td>state</td><td class='num'>54</td></tr><tr><td>repo_intel</td><td class='num'>40</td></tr><tr><td>docs/diagrams</td><td class='num'>27</td></tr><tr><td>production</td><td class='num'>19</td></tr><tr><td>cli</td><td class='num'>11</td></tr><tr><td>security</td><td class='num'>8</td></tr><tr><td>product_guidance</td><td class='num'>6</td></tr><tr><td>delivery/verification</td><td class='num'>5</td></tr><tr><td>research</td><td class='num'>3</td></tr><tr><td>adapters/intake</td><td class='num'>3</td></tr><tr><td>spec/interop</td><td class='num'>2</td></tr><tr><td>adapters</td><td class='num'>1</td></tr><tr><td>policy/model</td><td class='num'>1</td></tr></table>
+
+<h2>Runtime integrations selected for v1</h2><table><tr><th>Repository</th><th>Forge use</th><th>Decision</th></tr>
+
+<tr><td>microsoft/markitdown</td><td>Document intake</td><td>RUNTIME</td></tr>
+
+<tr><td>Graphify-Labs/graphify</td><td>Repository context</td><td>RUNTIME</td></tr>
+
+<tr><td>microsoft/playwright</td><td>Verification evidence</td><td>RUNTIME</td></tr>
+
+<tr><td>tt-a1i/archify</td><td>Diagrams and dossiers</td><td>RUNTIME</td></tr>
+
+<tr><td>github/spec-kit</td><td>Spec interoperability</td><td>INTEROP</td></tr>
+
+<tr><td>Fission-AI/OpenSpec</td><td>Change-delta interoperability</td><td>INTEROP</td></tr></table>
+
+<h1>Appendix B — Sources</h1>
+
+<ul>
+
+<li>ISO/IEC/IEEE 12207:2026, Software life cycle processes — <a href="https://www.iso.org/standard/90219.html">iso.org/standard/90219.html</a></li>
+
+<li>ISO/IEC/IEEE 15288:2023 — <a href="https://www.iso.org/standard/81702.html">iso.org/standard/81702.html</a></li>
+
+<li>Google SRE, Production Readiness Review — <a href="https://sre.google/sre-book/evolving-sre-engagement-model">sre.google</a></li>
+
+<li>Google SRE launch checklist — <a href="https://sre.google/sre-book/launch-checklist">sre.google/sre-book/launch-checklist</a></li>
+
+<li>Stage-Gate idea-to-launch model — <a href="https://onlinelibrary.wiley.com/doi/full/10.1002/9781444316568.wiem05014">Wiley</a></li>
+
+<li>Microsoft, Spec-Driven Development — <a href="https://developer.microsoft.com/blog/spec-driven-development-ai-native-engineering">developer.microsoft.com</a></li>
+
+<li>AI-DLC, executable specifications before generated code — <a href="https://builder.aws.com/content/39JQkFAR7GEN9jCF0Wt9J3KYkwp/ai-dlc-put-executable-specifications-before-generated-code">AWS Builder</a></li>
+
+<li>Microsoft Durable Agents patterns — <a href="https://learn.microsoft.com/en-us/azure/durable-task/sdks/durable-agents-patterns">learn.microsoft.com</a></li>
+
+<li>MarkItDown — <a href="https://github.com/microsoft/markitdown">github.com/microsoft/markitdown</a></li>
+
+<li>MarkItDown format matrix — <a href="https://markitdown.dev/formats">markitdown.dev/formats</a></li>
+
+<li>Biashara source — local MarkItDown extraction of <code>13-projects-and-shipped-systems.pdf</code></li>
+
+<li>Top 500 landscape — <code>D:\Projects\trending-github-projects\repo-landscape-2026</code></li>
+
+</ul>
+
 <p class="small">Generated from the Forge Markdown blueprint on 8 December 2026. Forge 0.1.0 implementation is in this repository.</p>
+
 <footer>Forge · Requirements and Architecture Blueprint · Implemented 0.1.0 · 8 December 2026</footer></div></body></html>

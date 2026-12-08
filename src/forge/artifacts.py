@@ -1,0 +1,554 @@
+from __future__ import annotations
+
+import csv
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+from .core import ForgeError, file_digest, new_id, now, read_json, write_json
+from .lifecycle import STAGES, ensure_stage_state
+
+CONTRACT_VERSION = 1
+PROFILES = {"prototype", "product", "regulated", "brownfield"}
+
+# Required artifacts are a contract, not a suggestion.
+SPECS: dict[str, list[dict[str, Any]]] = {
+    "intake": [
+        {
+            "key": "project-brief",
+            "title": "Project Brief",
+            "kind": "markdown",
+            "sections": ["Problem", "Scope", "Non-goals", "Sources"],
+            "profiles": {"product", "regulated", "brownfield"},
+        }
+    ],
+    "opportunity": [
+        {
+            "key": "market-research",
+            "title": "Market and Opportunity Research",
+            "kind": "markdown",
+            "sections": ["Market", "Competitors", "Evidence", "Recommendation", "Sources"],
+            "profiles": {"product", "regulated", "brownfield"},
+        },
+        {
+            "key": "competitor-matrix",
+            "title": "Competitor Matrix",
+            "kind": "csv",
+            "profiles": {"product", "regulated"},
+        },
+    ],
+    "users": [
+        {
+            "key": "user-research",
+            "title": "Users, Jobs and Domain Evidence",
+            "kind": "markdown",
+            "sections": ["Personas", "Jobs to be Done", "Journey", "Assumptions", "Sources"],
+            "profiles": {"product", "regulated", "brownfield"},
+        }
+    ],
+    "feasibility": [
+        {
+            "key": "feasibility-report",
+            "title": "Feasibility and Constraints",
+            "kind": "markdown",
+            "sections": ["Technical", "Legal", "Economic", "Risks", "Recommendation"],
+            "profiles": {"product", "regulated", "brownfield"},
+        }
+    ],
+    "business-case": [
+        {
+            "key": "business-case",
+            "title": "Business Case",
+            "kind": "markdown",
+            "sections": ["Value", "Costs", "Metrics", "Kill Criteria", "Assumptions"],
+            "profiles": {"product", "regulated"},
+        }
+    ],
+    "constitution": [
+        {
+            "key": "constitution",
+            "title": "Product Constitution",
+            "kind": "markdown",
+            "sections": ["Principles", "Quality Attributes", "Security", "Definition of Done"],
+            "profiles": {"product", "regulated", "brownfield"},
+        }
+    ],
+    "requirements": [
+        {
+            "key": "requirements-spec",
+            "title": "Requirements Specification",
+            "kind": "markdown",
+            "sections": ["Scope", "EARS Requirements", "Properties", "Acceptance", "Traceability"],
+            "profiles": {"product", "regulated", "brownfield"},
+        },
+        {
+            "key": "spec",
+            "title": "Machine-readable Spec",
+            "kind": "json",
+            "profiles": {"product", "regulated", "brownfield"},
+        },
+    ],
+    "architecture": [
+        {
+            "key": "architecture-doc",
+            "title": "Architecture Document",
+            "kind": "markdown",
+            "sections": ["Context", "Containers", "Components", "Decisions", "Quality Attributes"],
+            "profiles": {"product", "regulated", "brownfield"},
+        },
+        {
+            "key": "adr",
+            "title": "Architecture Decision Record",
+            "kind": "markdown",
+            "sections": ["Context", "Decision", "Alternatives", "Consequences"],
+            "profiles": {"product", "regulated", "brownfield"},
+        },
+    ],
+    "security": [
+        {
+            "key": "threat-model",
+            "title": "Threat Model",
+            "kind": "markdown",
+            "sections": ["Trust Boundaries", "STRIDE", "Controls", "ASVS", "Residual Risk"],
+            "profiles": {"product", "regulated", "brownfield"},
+        }
+    ],
+    "data": [
+        {
+            "key": "data-design",
+            "title": "Data and Integration Design",
+            "kind": "markdown",
+            "sections": ["Entities", "ERD", "Migrations", "Idempotency", "Interfaces"],
+            "profiles": {"product", "regulated", "brownfield"},
+        },
+        {
+            "key": "openapi",
+            "title": "OpenAPI Contract",
+            "kind": "openapi",
+            "profiles": {"product", "regulated"},
+        },
+    ],
+    "plan": [
+        {
+            "key": "delivery-plan",
+            "title": "Delivery Plan",
+            "kind": "markdown",
+            "sections": ["Waves", "Tasks", "Test Strategy", "Risks", "Evidence"],
+            "profiles": {"product", "regulated", "brownfield"},
+        },
+        {"key": "backlog", "title": "Backlog", "kind": "csv", "profiles": {"product", "regulated"}},
+    ],
+    "build": [
+        {
+            "key": "implementation",
+            "title": "Implementation Record",
+            "kind": "markdown",
+            "sections": ["Tasks", "Files Changed", "Tests", "Deviations", "Evidence"],
+            "profiles": {"product", "regulated", "brownfield"},
+        }
+    ],
+    "verification": [
+        {
+            "key": "verification-report",
+            "title": "Verification Report",
+            "kind": "markdown",
+            "sections": ["Scope", "Tests", "Results", "Defects", "Acceptance"],
+            "profiles": {"product", "regulated", "brownfield"},
+        },
+        {
+            "key": "junit",
+            "title": "JUnit Results",
+            "kind": "junit",
+            "profiles": {"product", "regulated"},
+        },
+    ],
+    "production": [
+        {
+            "key": "production-readiness",
+            "title": "Production Readiness Review",
+            "kind": "markdown",
+            "sections": ["SLOs", "Observability", "Backup", "Rollback", "Operations"],
+            "profiles": {"product", "regulated", "brownfield"},
+        }
+    ],
+    "release": [
+        {
+            "key": "release-notes",
+            "title": "Release Notes",
+            "kind": "markdown",
+            "sections": ["Version", "Changes", "Migration", "Rollback", "Artifact Digest"],
+            "profiles": {"product", "regulated", "brownfield"},
+        },
+        {
+            "key": "sbom",
+            "title": "CycloneDX SBOM",
+            "kind": "cyclonedx",
+            "profiles": {"product", "regulated", "brownfield"},
+        },
+    ],
+    "operate": [
+        {
+            "key": "operations-review",
+            "title": "Operations Review",
+            "kind": "markdown",
+            "sections": ["Metrics", "Incidents", "Feedback", "Backlog", "Next Review"],
+            "profiles": {"product", "regulated", "brownfield"},
+        }
+    ],
+}
+
+
+def artifact_root(project: dict[str, Any]) -> Path:
+    return Path(project["root"]) / ".forge" / "artifacts"
+
+
+def registry_path(project: dict[str, Any]) -> Path:
+    return Path(project["root"]) / ".forge" / "artifact-registry.json"
+
+
+def load_registry(project: dict[str, Any]) -> dict[str, Any]:
+    data = read_json(registry_path(project), {"schema_version": 1, "artifacts": []})
+    if not isinstance(data, dict) or not isinstance(data.get("artifacts"), list):
+        raise ForgeError("artifact registry is corrupt", "artifact_registry")
+    return data
+
+
+def save_registry(project: dict[str, Any], data: dict[str, Any]) -> None:
+    data["schema_version"] = 1
+    data["updated_at"] = now()
+    write_json(registry_path(project), data)
+
+
+def specs_for(stage: str, profile: str) -> list[dict[str, Any]]:
+    return [
+        s
+        for s in SPECS.get(stage, [])
+        if profile in s.get("profiles", {"product", "regulated", "brownfield"})
+    ]
+
+
+def spec_for(stage: str, key: str, profile: str) -> dict[str, Any]:
+    spec = next((s for s in specs_for(stage, profile) if s["key"] == key), None)
+    if not spec:
+        raise ForgeError(f"unknown artifact {stage}/{key} for profile {profile}", "artifact_spec")
+    return spec
+
+
+def _filename(spec: dict[str, Any]) -> str:
+    return {
+        "markdown": "artifact.md",
+        "json": "artifact.json",
+        "csv": "artifact.csv",
+        "openapi": "openapi.json",
+        "asyncapi": "asyncapi.json",
+        "junit": "junit.xml",
+        "sarif": "results.sarif",
+        "cyclonedx": "bom.json",
+    }.get(spec["kind"], "artifact.txt")
+
+
+def validate_content(path: Path, spec: dict[str, Any], draft: bool = False) -> dict[str, Any]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    kind = spec["kind"]
+    text = path.read_text(encoding="utf-8", errors="replace")
+    minimum = 200 if kind == "markdown" else 60
+    if len(text.strip()) < minimum:
+        errors.append("artifact is too short to be substantive")
+    if not draft and ("<fill" in text.lower() or "todo:" in text.lower()):
+        errors.append("draft placeholders must be replaced")
+    if kind == "markdown":
+        for section in spec.get("sections", []):
+            if f"## {section}" not in text:
+                errors.append(f"missing section: {section}")
+        if "## Sources" in spec.get("sections", []) and "http" not in text:
+            warnings.append("research artifact has no cited URL")
+    elif kind in ("json", "openapi", "asyncapi", "sarif", "cyclonedx"):
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            return {"ok": False, "errors": [f"invalid JSON: {exc}"], "warnings": warnings}
+        if kind == "openapi" and "openapi" not in data:
+            errors.append("OpenAPI artifact must contain an openapi version")
+        if kind == "asyncapi" and "asyncapi" not in data:
+            errors.append("AsyncAPI artifact must contain an asyncapi version")
+        if kind == "sarif" and ("version" not in data or "runs" not in data):
+            errors.append("SARIF artifact must contain version and runs")
+        if kind == "cyclonedx" and data.get("bomFormat") != "CycloneDX":
+            errors.append("SBOM must be CycloneDX")
+        if kind == "json" and not isinstance(data, dict):
+            errors.append("JSON artifact must be an object")
+    elif kind == "csv":
+        rows = list(csv.reader(text.splitlines()))
+        if len(rows) < 2:
+            errors.append("CSV artifact needs a header and at least one row")
+    elif kind == "junit":
+        if "<testsuite" not in text and "<testsuites" not in text:
+            errors.append("JUnit artifact must contain testsuite data")
+    else:
+        warnings.append(f"no deep validator for {kind}")
+    return {"ok": not errors, "errors": errors, "warnings": warnings}
+
+
+def _render(project: dict[str, Any], path: Path, spec: dict[str, Any]) -> dict[str, str]:
+    from .docs import render_html
+
+    out: dict[str, str] = {}
+    if spec["kind"] == "markdown":
+        body = path.read_text(encoding="utf-8")
+        html = path.with_suffix(".html")
+        html.write_text(render_html(body, spec["title"]), encoding="utf-8")
+        out["html"] = str(html)
+    return out
+
+
+def scaffold(project: dict[str, Any], stage: str, key: str, complete: bool = False) -> Path:
+    spec = spec_for(stage, key, project["profile"])
+    root = artifact_root(project) / stage / key / "draft"
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / _filename(spec)
+    sections = spec.get("sections", [])
+    if complete:
+        body = [f"# {spec['title']}", "", f"Project: {project['name']}", "", f"Stage: {stage}", ""]
+        for section in sections:
+            body += [
+                f"## {section}",
+                "",
+                f"{section} for {project['name']} is recorded here with project-specific decisions, evidence and review notes.",
+                "",
+            ]
+        if "Sources" in sections:
+            body += ["Reference: https://example.com/industry-standard", ""]
+        text = "\n".join(body)
+    else:
+        body = [
+            f"# {spec['title']}",
+            "",
+            f"Project: {project['name']}",
+            "",
+            "> Draft. Replace every placeholder.",
+            "",
+        ]
+        for section in sections:
+            body += [f"## {section}", "", "<fill this section>", ""]
+        text = "\n".join(body)
+    if spec["kind"] == "json":
+        text = json.dumps(
+            {
+                "schema_version": 1,
+                "title": spec["title"],
+                "status": "validated" if complete else "draft",
+                "description": f"Machine-readable record for {project['name']}.",
+                "project": project["slug"],
+                "requirements": [
+                    {
+                        "id": f"REQ-{i:03d}",
+                        "statement": f"The system shall satisfy requirement {i}.",
+                        "acceptance": [f"AC-{i:03d}"],
+                    }
+                    for i in range(1, 4)
+                ],
+                "traceability": {
+                    "REQ-001": ["TSK-001"],
+                    "REQ-002": ["TSK-002"],
+                    "REQ-003": ["TSK-003"],
+                },
+            },
+            indent=2,
+        )
+    elif spec["kind"] == "openapi":
+        text = json.dumps(
+            {
+                "openapi": "3.2.1",
+                "info": {
+                    "title": spec["title"],
+                    "version": "0.1.0",
+                    "description": f"API contract for {project['name']}.",
+                },
+                "servers": [{"url": "https://api.example.com"}],
+                "paths": {
+                    "/health": {
+                        "get": {
+                            "summary": "Health check",
+                            "responses": {"200": {"description": "Healthy"}},
+                        }
+                    }
+                },
+            },
+            indent=2,
+        )
+    elif spec["kind"] == "asyncapi":
+        text = json.dumps(
+            {
+                "asyncapi": "3.0.0",
+                "info": {
+                    "title": spec["title"],
+                    "version": "0.1.0",
+                    "description": f"Event contract for {project['name']}.",
+                },
+                "channels": {
+                    "events": {
+                        "address": "events",
+                        "messages": {"event": {"payload": {"type": "object"}}},
+                    }
+                },
+            },
+            indent=2,
+        )
+    elif spec["kind"] == "csv":
+        text = "id,title,status,requirement,evidence,owner\n1,Primary outcome,planned,REQ-001,ev-001,product\n2,Failure path,planned,REQ-002,ev-002,engineering\n3,Operational readiness,planned,REQ-003,ev-003,operations\n"
+    elif spec["kind"] == "junit":
+        text = '<testsuites><testsuite name="forge" tests="2" failures="0"><testcase name="primary-path"/><testcase name="failure-path"/></testsuite></testsuites>'
+    elif spec["kind"] == "cyclonedx":
+        text = json.dumps(
+            {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.7",
+                "version": 1,
+                "metadata": {
+                    "component": {
+                        "type": "application",
+                        "name": project["slug"],
+                        "version": "0.1.0",
+                    }
+                },
+                "components": [{"type": "library", "name": "markdown-it-py", "version": "3.0.0"}],
+            },
+            indent=2,
+        )
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def add_artifact(
+    project: dict[str, Any],
+    stage: str,
+    key: str,
+    source: Path,
+    title: str | None = None,
+    draft: bool = False,
+) -> dict[str, Any]:
+    spec = spec_for(stage, key, project["profile"])
+    if not source.exists():
+        raise ForgeError(f"artifact file not found: {source}", "artifact_file")
+    validation = validate_content(source, spec, draft)
+    data = load_registry(project)
+    existing = [a for a in data["artifacts"] if a["stage"] == stage and a["key"] == key]
+    version = max((a["version"] for a in existing), default=0) + 1
+    dest_dir = artifact_root(project) / stage / key / f"v{version}"
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / source.name
+    shutil.copy2(source, dest)
+    rendered = _render(project, dest, spec)
+    entry = {
+        "id": new_id("art"),
+        "stage": stage,
+        "key": key,
+        "title": title or spec["title"],
+        "kind": spec["kind"],
+        "version": version,
+        "status": "validated" if validation["ok"] else "draft",
+        "path": str(dest),
+        "rendered": rendered,
+        "sha256": file_digest(dest),
+        "bytes": dest.stat().st_size,
+        "provenance": {
+            "created_at": now(),
+            "generator": "forge",
+            "generator_version": "0.2.0",
+            "source": str(source),
+            "contract_version": CONTRACT_VERSION,
+            "validation": validation,
+        },
+        "approved": None,
+    }
+    data["artifacts"].append(entry)
+    save_registry(project, data)
+    state = ensure_stage_state(project, stage)
+    state.setdefault("artifact_ids", []).append(entry["id"])
+    state["artifact_created"] = True
+    return entry
+
+
+def approve(project: dict[str, Any], artifact_id: str, reviewer: str = "user") -> dict[str, Any]:
+    data = load_registry(project)
+    entry = next((a for a in data["artifacts"] if a["id"] == artifact_id), None)
+    if not entry:
+        raise ForgeError(f"unknown artifact: {artifact_id}", "artifact")
+    if entry["status"] != "validated":
+        raise ForgeError("artifact must validate before approval", "artifact_validation")
+    entry["approved"] = {"at": now(), "by": reviewer}
+    entry["status"] = "approved"
+    save_registry(project, data)
+    return entry
+
+
+def list_artifacts(project: dict[str, Any], stage: str | None = None) -> list[dict[str, Any]]:
+    rows = load_registry(project)["artifacts"]
+    if stage:
+        rows = [a for a in rows if a["stage"] == stage]
+    return sorted(rows, key=lambda a: (a["stage"], a["key"], a["version"]))
+
+
+def audit(project: dict[str, Any], stage: str | None = None) -> dict[str, Any]:
+    stages = [stage] if stage else [s.id for s in STAGES]
+    registry = load_registry(project)["artifacts"]
+    result = []
+    missing_total = 0
+    for sid in stages:
+        required = specs_for(sid, project["profile"])
+        rows = []
+        for spec in required:
+            entries = [a for a in registry if a["stage"] == sid and a["key"] == spec["key"]]
+            latest = max(entries, key=lambda a: a["version"]) if entries else None
+            ok = bool(latest and latest["status"] == "approved")
+            if not ok:
+                missing_total += 1
+            rows.append(
+                {
+                    "key": spec["key"],
+                    "title": spec["title"],
+                    "required": True,
+                    "status": latest["status"] if latest else "missing",
+                    "artifact_id": latest["id"] if latest else None,
+                    "version": latest["version"] if latest else None,
+                    "ok": ok,
+                }
+            )
+        result.append({"stage": sid, "ok": all(r["ok"] for r in rows), "artifacts": rows})
+    return {"ok": missing_total == 0, "missing": missing_total, "stages": result}
+
+
+def gate_ready(project: dict[str, Any], stage: str) -> dict[str, Any]:
+    stage_audit = audit(project, stage)
+    result = stage_audit["stages"][0] if stage_audit["stages"] else {"ok": False}
+    blockers: list[str] = []
+    if stage == "build":
+        delivery = project.get("delivery") or {}
+        tasks = delivery.get("tasks", [])
+        if not tasks or not all(t.get("status") == "complete" for t in tasks):
+            result["ok"] = False
+            blockers.append("all delivery tasks must be complete")
+        files = [
+            p
+            for p in Path(project["root"]).rglob("*")
+            if p.is_file()
+            and ".forge" not in p.parts
+            and ".git" not in p.parts
+            and p.suffix in {".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java", ".cs"}
+        ]
+        if not files:
+            result["ok"] = False
+            blockers.append("no implementation source files found")
+    if blockers:
+        result["blockers"] = blockers
+    return result
+
+
+def public_registry(project: dict[str, Any], stage: str | None = None) -> dict[str, Any]:
+    audit_data = audit(project)
+    return {
+        "artifacts": list_artifacts(project, stage),
+        "audit": audit_data,
+    }
