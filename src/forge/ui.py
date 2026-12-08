@@ -265,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(projects_view(self.config))
             return
         if parsed.path == "/api/status":
-            ref = parse_qs(parsed.query).get("project", [self.initial])[0]
+            ref = parse_qs(parsed.query).get("project", [None])[0]
             try:
                 self._json(_db(self.config, ref))
             except ForgeError as exc:
@@ -281,7 +281,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 while True:
                     try:
-                        data = _db(self.config, self.initial)
+                        data = _db(self.config, None)
                     except ForgeError as exc:
                         data = {"ok": False, "error": str(exc)}
                     payload = json.dumps(data)
@@ -311,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/action":
             try:
-                project, _ = active_project(self.config, self.initial)
+                project, _ = active_project(self.config, None)
                 action = body.get("action")
                 if action == "pause":
                     pause(project, body.get("reason") or "paused from Forge inspector")
