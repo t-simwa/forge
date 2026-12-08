@@ -26,7 +26,7 @@ Date: 2026-12-08
 | Markdown/HTML/PDF dossier | Implemented | `forge docs` |
 | MarkItDown intake | Implemented | `forge idea --doc` |
 | Repository capability matrix | Implemented | 500 + supplements, `forge repo` |
-| Archify/Graphify/Playwright checks | Implemented | `forge doctor` |
+| Archify/Graphify/Playwright checks | Implemented | `forge doctor`; Graphify 0.9.128 and skill installed |
 | CLI and `/forge` command | Implemented | `src/forge/cli.py`, command protocol |
 | Export/import | Implemented | `forge export`, `forge import` |
 | Test suite | Implemented | 12 tests including full lifecycle |
