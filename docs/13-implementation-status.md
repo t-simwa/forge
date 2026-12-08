@@ -34,7 +34,6 @@ Date: 2026-12-08
 | Hard gate artifact enforcement | Implemented | `delivery.gate` |
 | Artifact UI tab | Implemented | `/api/artifacts`, `/artifact/<id>` |
 | State migrations | Implemented | `src/forge/migrations.py`, `forge upgrade` |
-| Kilo Forge sidebar | Implemented | `packages/tui/src/feature-plugins/sidebar/forge.tsx` |
 | Derived live todos | Implemented | `status_view()` in `src/forge/ui.py` |
 | Export/import | Implemented | `forge export`, `forge import` |
 | Test suite | Implemented | 15 tests including full lifecycle |

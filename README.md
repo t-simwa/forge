@@ -175,9 +175,9 @@ Use `--json` for machine-readable output. The full agent workflow is in
 forge serve --project "Acme Books"
 ```
 
-Open `http://127.0.0.1:8766/` or use the **Forge** panel in the Kilo sidebar. Both are derived from
-the Forge event log and always show the current stage, gate, research progress, questions and next
-action. The Kilo todo list is not used for Forge stages.
+Open `http://127.0.0.1:8766/`. The dashboard is derived from the Forge event log and always shows
+the current stage, gate, research progress, questions and next action. The Kilo todo list is not used
+for Forge stages.
 
 ## State layout
 

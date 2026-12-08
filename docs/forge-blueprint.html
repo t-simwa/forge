@@ -2289,10 +2289,10 @@ python -c &quot;from markitdown import MarkItDown; print(MarkItDown().convert('d
 <li>Packaging: pipx, uv tool or local console script.</li>
 </ol>
 <p>These are implementation decisions, not unresolved product scope.</p>
-</section><section class="chapter"><h1>15. Artifact system</h1>
+</section><section class="chapter"><p>﻿# 15. Artifact system</p>
 <h2 id="15-1-rule">15.1 Rule</h2>
 <p>A stage is complete only when its required artifacts exist, validate and are approved. Evidence alone is not enough.</p>
-<pre><code class="language-text">stage state → required artifacts → validation → approval → evidence → gate
+<pre><code class="language-text">stage state â†’ required artifacts â†’ validation â†’ approval â†’ evidence â†’ gate
 </code></pre>
 <h2 id="15-2-storage">15.2 Storage</h2>
 <pre><code class="language-text">&lt;project&gt;/.forge/
@@ -2501,7 +2501,7 @@ forge artifact &lt;project&gt; --action approve --artifact &lt;artifact-id&gt;
 <pre><code class="language-powershell">forge serve --project &quot;&lt;project&gt;&quot;
 </code></pre>
 <p>The web Run Inspector has a <strong>Run</strong> tab and an <strong>Artifacts</strong> tab. Artifacts show their stage, key, version and approval state, and open in the browser. HTML, PDF, SVG, PNG, JSON, CSV and Markdown are served directly.</p>
-<p>The Kilo sidebar shows artifact count and missing count.</p>
+<p>The Run Inspector shows artifact totals and missing counts.</p>
 <h2 id="15-8-resume-and-migration">15.8 Resume and migration</h2>
 <p>State migrations are automatic on load:</p>
 <ul>
@@ -2514,7 +2514,7 @@ forge artifact &lt;project&gt; --action approve --artifact &lt;artifact-id&gt;
 </code></pre>
 <p><code>upgrade</code> re-audits artifacts and reopens stages with missing or stale artifacts. It never invents content.</p>
 <h2 id="15-9-design-system">15.9 Design system</h2>
-<p>Generated artifact HTML uses the Forge document system: navy and gold palette, serif headings, accessible tables, print styles, status badges and source sections. PDF rendering uses local Chromium.</p>
+<p>Generated artifact HTML uses the Forge document system: navy and gold palette, serif headings, accessible tables, print styles, status badges and source sections. The combined dossier and user guide are rendered to PDF with local Chromium.</p>
 <h2 id="15-10-relationship-to-tools">15.10 Relationship to tools</h2>
 <ul>
 <li><strong>MarkItDown</strong> converts source documents.</li>
