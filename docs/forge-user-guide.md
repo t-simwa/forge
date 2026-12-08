@@ -232,6 +232,12 @@ forge repo <project> --record microsoft/markitdown --decision RUNTIME --reason "
 
 The matrix contains the top 500 buildable repositories plus relevant outside-top-500 supplements.
 
+Refresh the local snapshot without changing a project:
+
+```powershell
+forge repo --refresh
+```
+
 ## 13. Pause, resume and verify
 
 ```powershell

@@ -169,6 +169,9 @@ forge repo --query &quot;document intake&quot; --decision RUNTIME
 forge repo &lt;project&gt; --record microsoft/markitdown --decision RUNTIME --reason &quot;Canonical document intake&quot;
 </code></pre>
 <p>The matrix contains the top 500 buildable repositories plus relevant outside-top-500 supplements.</p>
+<p>Refresh the local snapshot without changing a project:</p>
+<pre><code class="language-powershell">forge repo --refresh
+</code></pre>
 <h2>13. Pause, resume and verify</h2>
 <pre><code class="language-powershell">forge pause &quot;Biashara&quot; --reason &quot;end of day&quot;
 forge resume &quot;Biashara&quot;
