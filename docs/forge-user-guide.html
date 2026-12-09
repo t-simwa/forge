@@ -7,13 +7,15 @@ main{max-width:1050px;margin:0 auto;padding:20px}h1,h2,h3{color:var(--navy)}h2{b
 code,pre{font-family:Consolas,monospace}code{background:#ece7db;padding:1px 4px;border-radius:3px}pre{background:#0f1b2c;color:#e8eef7;padding:11px;overflow:auto;border-left:4px solid var(--gold)}
 table{width:100%;border-collapse:collapse;background:#fffdf8;font-size:11px}th{background:var(--navy);color:#fff;text-align:left;padding:6px}td{border:1px solid var(--line);padding:5px}
 @media print{body{background:#fff;font-size:9.5px}header{padding:18px}main{max-width:none;padding:0 8px}table,pre{break-inside:avoid}}
-</style></head><body><header><h1>Forge User Guide</h1><p>Research-first, spec-driven product engineering with resumable stages and evidence gates.</p><p>Version 0.1.0 · 8 December 2026</p></header><main><h1>Forge user guide</h1>
+</style></head><body><header><h1>Forge User Guide</h1><p>Step-approved autonomous product engineering with research, evidence gates and private delivery.</p><p>Version 0.3.0 · 8 December 2026</p></header><main><h1>Forge user guide</h1>
 <h2>1. What Forge does</h2>
 <p>Forge drives a software product through sixteen stages, from intake to operations. At each stage it:</p>
 <ol>
+<li>Presents one real engineering step at a time.</li>
 <li>Asks for research before questions.</li>
 <li>Turns research into project-specific recommendations.</li>
 <li>Records the user's answers.</li>
+<li>Creates the code, artifacts, private repository, CI and release.</li>
 <li>Requires evidence before a gate can pass.</li>
 <li>Checkpoints every step.</li>
 <li>Produces documentation from the recorded state.</li>
@@ -22,10 +24,11 @@ table{width:100%;border-collapse:collapse;background:#fffdf8;font-size:11px}th{b
 <pre><code class="language-powershell">cd D:\Projects\forge
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e &quot;.[dev,intake,pdf]&quot;
+python -m pip install -e &quot;.[dev,intake,pdf,desktop]&quot;
 forge doctor
 </code></pre>
-<p><code>forge doctor</code> reports Python, MarkItDown, Archify, Playwright and Edge availability.</p>
+<p><code>forge doctor</code> reports Python, MarkItDown, Archify, Playwright, Edge, GitHub authentication, desktop
+support and the stack toolchain.</p>
 <h2>3. Create a project</h2>
 <pre><code class="language-powershell">forge --json init
 forge --json idea &quot;A multi-tenant invoicing and reconciliation product for Kenyan SMEs&quot; `
@@ -52,6 +55,30 @@ forge idea &quot;Internal billing tool&quot; --name &quot;Billing&quot; --root &
 <li><code>navigator</code>;</li>
 <li><code>next</code>.</li>
 </ul>
+<h2>4b. Autonomous runbook</h2>
+<pre><code class="language-powershell">forge --json run &quot;Biashara&quot; --action next
+forge --json run &quot;Biashara&quot; --action approve --step &lt;step-id&gt;
+forge --json run &quot;Biashara&quot; --action reject --step &lt;step-id&gt; --reason &quot;Needs rework&quot;
+</code></pre>
+<p>The runbook presents research, questions, implementation, artifacts, repository, CI, publish,
+deploy, evidence, gate and advance in order. No step executes without approval.</p>
+<p>Executor settings:</p>
+<pre><code class="language-powershell">forge run &quot;Biashara&quot; --action settings --executor kilo
+forge run &quot;Biashara&quot; --action settings --executor manual
+</code></pre>
+<p><code>kilo</code> runs the installed Kilo CLI after approval. <code>manual</code> writes the prompt into the step workspace
+without launching an agent. You can also force manual mode for one shell:</p>
+<pre><code class="language-powershell">$env:FORGE_EXECUTOR = &quot;manual&quot;
+</code></pre>
+<p>Stack, GitHub and validation helpers:</p>
+<pre><code class="language-powershell">forge stack &quot;Biashara&quot; --action detect
+forge stack &quot;Biashara&quot; --action baseline
+forge github &quot;Biashara&quot; --action status
+forge github &quot;Biashara&quot; --action setup --dry-run
+forge validate &quot;Biashara&quot; --stage build --record
+</code></pre>
+<p>The repository step creates a private repository and applies branch protection, a required <code>verify</code>
+check, secret scanning, push protection and Dependabot. The release step requires explicit approval.</p>
 <h2>5. Research a stage</h2>
 <pre><code class="language-powershell">forge --json research &quot;Biashara&quot; --stage opportunity --file research.json
 </code></pre>
@@ -181,23 +208,26 @@ forge artifact &quot;Biashara&quot; --action approve --artifact &lt;artifact-id&
 </code></pre>
 <p>Artifacts are stored as immutable versions under <code>.forge/artifacts/&lt;stage&gt;/&lt;key&gt;/vN/</code>. The registry records hashes, validation, provenance and approval.</p>
 <p>The <strong>Artifacts</strong> tab in the Run Inspector opens every artifact in the browser, including HTML, PDF, SVG, PNG, JSON, CSV and Markdown.</p>
-<h2>14. Live Run Inspector</h2>
-<p>Start the local inspector once per session:</p>
+<h2>14. Web and desktop inspectors</h2>
+<p>Start the local web inspector once per session:</p>
 <pre><code class="language-powershell">forge serve --project &quot;Biashara&quot;
 </code></pre>
 <p>Open <code>http://127.0.0.1:8766/</code>.</p>
-<p>The browser dashboard is a projection of the Forge event log. It updates from the local event
-stream and shows:</p>
+<p>Open the native desktop window:</p>
+<pre><code class="language-powershell">forge desktop --project &quot;Biashara&quot;
+</code></pre>
+<p>Both are projections of the Forge event log. They update from the local event stream and show:</p>
 <ul>
 <li>phase, current stage, gate and next action;</li>
 <li>lifecycle progress and all 16 stages;</li>
 <li>research, question and evidence progress;</li>
 <li>current stage sub-steps;</li>
+<li>the approval runbook with approve and reject controls;</li>
 <li>pause and resume controls;</li>
 <li>project switcher in the web dashboard.</li>
 </ul>
-<p>Do not maintain a separate Kilo todo list for Forge. The Run Inspector is the always-current todo
-surface. If a previous Forge run left a Kilo todo list behind, clear it once.</p>
+<p>Do not maintain a separate Kilo todo list for Forge. The runbook and inspector are the
+always-current todo surface. If a previous Forge run left a Kilo todo list behind, clear it once.</p>
 <h2>15. Pause, resume and verify</h2>
 <pre><code class="language-powershell">forge pause &quot;Biashara&quot; --reason &quot;end of day&quot;
 forge resume &quot;Biashara&quot;

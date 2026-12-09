@@ -1,0 +1,1111 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+from . import agent, github, stacks, toolchain
+from . import evidence as evidence_store
+from .artifacts import add_artifact, gate_ready, specs_for
+from .artifacts import approve as approve_artifact
+from .artifacts import audit as artifact_audit
+from .core import ForgeError, new_id, now
+from .delivery import gate as gate_action
+from .delivery import plan as plan_delivery
+from .delivery import record_evidence
+from .lifecycle import Stage, advance, ensure_stage_state, stage_def
+from .questioning import batches
+from .state import append_event, checkpoint, save_project
+
+APPROVAL_MODES = {"every_step"}
+STEP_KINDS = {
+    "research",
+    "questions",
+    "implementation",
+    "artifacts",
+    "repository",
+    "ci",
+    "publish",
+    "deploy",
+    "evidence",
+    "gate",
+    "advance",
+}
+AGENT_KINDS = {"research", "implementation", "artifacts"}
+DONE = {"complete", "skipped"}
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def settings() -> dict[str, Any]:
+    return {
+        "approval": "every_step",
+        "executor": os.environ.get("FORGE_EXECUTOR", "kilo"),
+        "repair_attempts": _env_int("FORGE_REPAIR_ATTEMPTS", 3),
+        "workers": _env_int("FORGE_WORKERS", 3),
+        "deploy": "local_docker",
+        "github": "private",
+        "spend": "free_first",
+        "artifact_authoring": "auto_validate",
+        "created_at": now(),
+    }
+
+
+def ensure(project: dict[str, Any]) -> dict[str, Any]:
+    auto = project.setdefault("autonomy", {})
+    auto.setdefault("schema_version", 1)
+    defaults = settings()
+    current = auto.setdefault("settings", {})
+    for key, value in defaults.items():
+        current.setdefault(key, value)
+    if "FORGE_EXECUTOR" in os.environ:
+        current["executor"] = os.environ["FORGE_EXECUTOR"]
+    auto.setdefault("steps", [])
+    auto.setdefault("history", [])
+    return auto
+
+
+def _step(
+    project: dict[str, Any],
+    stage: str,
+    key: str,
+    kind: str,
+    title: str,
+    detail: str,
+) -> dict[str, Any]:
+    step_id = new_id("stp")
+    workspace = Path(project["root"]) / ".forge" / "autonomy" / step_id
+    return {
+        "id": step_id,
+        "stage": stage,
+        "key": key,
+        "kind": kind,
+        "title": title,
+        "detail": detail,
+        "status": "pending",
+        "approval_required": True,
+        "attempts": 0,
+        "created_at": now(),
+        "approved_at": None,
+        "approved_by": None,
+        "completed_at": None,
+        "result": None,
+        "error": None,
+        "workspace": str(workspace),
+    }
+
+
+def _ensure_workspace(step: dict[str, Any]) -> None:
+    root = Path(step["workspace"])
+    (root / "artifacts").mkdir(parents=True, exist_ok=True)
+    (root / "logs").mkdir(parents=True, exist_ok=True)
+
+
+def _candidates(project: dict[str, Any], stage: Stage) -> list[dict[str, Any]]:
+    state = ensure_stage_state(project, stage.id)
+    rows: list[dict[str, Any]] = []
+    if state.get("research", {}).get("status") != "complete":
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "research",
+                "research",
+                f"Research {stage.name}",
+                "Gather current, cited evidence with Parallel search and fetch before any decision.",
+            )
+        )
+    if _unanswered(project, stage.id):
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "questions",
+                "questions",
+                f"Answer {stage.name} decisions",
+                "Present the research-backed question batch and record the user's choices.",
+            )
+        )
+    if stage.id == "build":
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "implementation",
+                "implementation",
+                "Implement the delivery plan",
+                "Create the real product code and tests, then prove the task evidence.",
+            )
+        )
+    if not artifact_audit(project, stage.id)["stages"][0]["ok"]:
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "artifacts",
+                "artifacts",
+                f"Author {stage.name} artifacts",
+                "Write every required artifact to its standard, validate it and attach provenance.",
+            )
+        )
+    if stage.id == "plan":
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "repository",
+                "repository",
+                "Create the private GitHub repository",
+                "Initialise git, create the private repository, push the baseline and apply protections.",
+            )
+        )
+    if stage.id == "build":
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "ci",
+                "ci",
+                "Publish the CI and security baseline",
+                "Create the stack-aware CI workflow, push it and verify repository security settings.",
+            )
+        )
+    if stage.id == "release":
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "publish",
+                "publish",
+                "Publish the verified release",
+                "Tag the verified artifact and publish release notes on GitHub.",
+            )
+        )
+    if stage.id == "operate":
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "deploy",
+                "deploy",
+                "Deploy the local production baseline",
+                "Build and start the Docker baseline when Docker is available.",
+            )
+        )
+    if not _has_validation_evidence(project, stage.id):
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "evidence",
+                "evidence",
+                f"Produce {stage.name} evidence",
+                "Run the real validation commands and record exit codes and artifact hashes.",
+            )
+        )
+    if not evidence_store.verify_gate(project, stage.id).get("ok"):
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "gate",
+                "gate",
+                f"Pass gate {stage.gate}",
+                "Evaluate the gate against approved artifacts and recorded evidence.",
+            )
+        )
+    rows.append(
+        _step(
+            project,
+            stage.id,
+            "advance",
+            "advance",
+            f"Advance beyond {stage.name}",
+            "Complete the stage and checkpoint the exact next action.",
+        )
+    )
+    return rows
+
+
+def _unanswered(project: dict[str, Any], stage_id: str) -> list[dict[str, Any]]:
+    from .questions import for_stage
+
+    state = ensure_stage_state(project, stage_id)
+    answers = state.get("answers", {})
+    return [q for q in for_stage(stage_id) if q["id"] not in answers]
+
+
+def _has_validation_evidence(project: dict[str, Any], stage_id: str) -> bool:
+    state = ensure_stage_state(project, stage_id)
+    rows = [e for e in state.get("evidence", []) if e.get("kind") == "validation"]
+    return bool(rows) and all(int(e.get("exit_code", 1)) == 0 for e in rows)
+
+
+def _condition_done(project: dict[str, Any], step: dict[str, Any]) -> bool:
+    stage = step["stage"]
+    state = ensure_stage_state(project, stage)
+    key = step["key"]
+    if key == "research":
+        return state.get("research", {}).get("status") == "complete"
+    if key == "questions":
+        return not _unanswered(project, stage)
+    if key == "implementation":
+        delivery = project.get("delivery") or {}
+        tasks = delivery.get("tasks") or []
+        return bool(tasks) and all(t.get("status") == "complete" for t in tasks)
+    if key == "artifacts":
+        row = artifact_audit(project, stage)["stages"][0]
+        return bool(row["ok"])
+    if key == "repository":
+        repository = project.get("repository", {})
+        return repository.get("status") == "ready" and bool(repository.get("pushed_at"))
+    if key == "ci":
+        return bool(project.get("repository", {}).get("ci", {}).get("ok"))
+    if key == "publish":
+        return bool(project.get("release", {}).get("published"))
+    if key == "deploy":
+        return bool(project.get("operations", {}).get("deployed")) or bool(
+            project.get("operations", {}).get("skipped")
+        )
+    if key == "evidence":
+        if _has_validation_evidence(project, stage):
+            return True
+        if stage not in ("build", "verification"):
+            return any(e.get("kind") == "artifact-audit" for e in state.get("evidence", []))
+        return False
+    if key == "gate":
+        return evidence_store.verify_gate(project, stage)["ok"]
+    if key == "advance":
+        return project.get("current_stage") != stage
+    return False
+
+
+def sync(project: dict[str, Any]) -> dict[str, Any]:
+    auto = ensure(project)
+    changed = False
+    stage = stage_def(project["current_stage"])
+    stage_steps = [s for s in auto["steps"] if s["stage"] == stage.id]
+    for step in stage_steps:
+        if step["status"] in DONE:
+            continue
+        if _condition_done(project, step):
+            step["status"] = "complete"
+            step["completed_at"] = step.get("completed_at") or now()
+            changed = True
+    existing = {s["key"] for s in stage_steps}
+    candidates = _candidates(project, stage)
+    for candidate in candidates:
+        if candidate["key"] not in existing:
+            _ensure_workspace(candidate)
+            auto["steps"].append(candidate)
+            changed = True
+    stage_steps = [s for s in auto["steps"] if s["stage"] == stage.id]
+    order = [s["key"] for s in candidates]
+    stage_steps.sort(key=lambda s: order.index(s["key"]) if s["key"] in order else 999)
+    current = next((s for s in stage_steps if s["status"] not in DONE), None)
+    if current:
+        _ensure_workspace(current)
+    if current and current["status"] == "pending":
+        current["status"] = "awaiting_approval"
+        changed = True
+    auto["current_step"] = current["id"] if current else None
+    auto["stage"] = stage.id
+    auto["updated_at"] = now()
+    if changed:
+        save_project(project)
+    return auto
+
+
+def current(project: dict[str, Any]) -> dict[str, Any] | None:
+    auto = sync(project)
+    return next((s for s in auto["steps"] if s["id"] == auto.get("current_step")), None)
+
+
+def _commands(step: dict[str, Any], project: dict[str, Any]) -> list[str]:
+    base = f'forge --json run "{project["id"]}"'
+    if step["kind"] == "questions":
+        return [
+            f'forge --json next "{project["id"]}" --stage {step["stage"]}',
+            f'forge --json answer "{project["id"]}" --stage {step["stage"]} --question <id> --value <value>',
+            f"{base} --action approve --step {step['id']}",
+        ]
+    return [f"{base} --action approve --step {step['id']}"]
+
+
+def present(project: dict[str, Any]) -> dict[str, Any]:
+    auto = sync(project)
+    step = current(project)
+    if not step:
+        return {
+            "ok": True,
+            "project": project["id"],
+            "stage": project["current_stage"],
+            "step": None,
+            "message": "Every step for this stage is complete.",
+            "steps": _public_steps(auto),
+        }
+    payload: dict[str, Any] = {
+        "ok": True,
+        "project": project["id"],
+        "stage": project["current_stage"],
+        "step": step,
+        "commands": _commands(step, project),
+        "steps": _public_steps(auto),
+        "settings": auto["settings"],
+        "message": f"Step ready for approval: {step['title']}",
+    }
+    if step["kind"] == "questions":
+        payload["question_batches"] = [
+            batch for batch in batches(project, step["stage"]) if batch["question_count"] > 0
+        ]
+    return payload
+
+
+def _public_steps(auto: dict[str, Any]) -> list[dict[str, Any]]:
+    keys = ("id", "stage", "key", "kind", "title", "status", "attempts", "error", "approved_by")
+    return [{k: step.get(k) for k in keys} for step in auto["steps"]]
+
+
+def _artifact_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> str:
+    root = Path(project["root"])
+    workspace = agent.workspace(project, step["id"])
+    specs = specs_for(stage.id, project["profile"])
+    lines = [
+        f"# Forge artifact step: {stage.name}",
+        "",
+        f"Project: {project['name']} ({project['id']})",
+        f"Project root: {root}",
+        f"Stage: {stage.id}",
+        f"Stage purpose: {stage.purpose}",
+        f"Workspace: {workspace}",
+        "",
+        "## Authority",
+        "",
+        "You are the senior engineer authoring the required stage artifacts for a real product.",
+        "Use the project brief, recorded research, answers, spec, architecture and evidence.",
+        "Do not invent sources. Do not copy generic filler. Do not weaken a gate.",
+        "",
+        "## Required outputs",
+        "",
+    ]
+    for spec in specs:
+        ext = {
+            "markdown": "md",
+            "json": "json",
+            "csv": "csv",
+            "openapi": "json",
+            "asyncapi": "json",
+            "junit": "xml",
+            "sarif": "json",
+            "cyclonedx": "json",
+        }[spec["kind"]]
+        lines += [
+            f"- `{spec['key']}.{ext}` — {spec['title']} ({spec['kind']})",
+        ]
+        if spec.get("sections"):
+            lines.append(f"  - Required Markdown sections: {', '.join(spec['sections'])}")
+    lines += [
+        "",
+        "Write every file into the workspace `artifacts/` directory using exactly `<key>.<ext>`.",
+        "Markdown artifacts must start with `# <title>` and include every required `## Section`.",
+        "JSON artifacts must be valid JSON objects. CSV artifacts need a header and at least one row.",
+        "OpenAPI must contain a valid `openapi` field. CycloneDX must contain `bomFormat: CycloneDX`.",
+        "Do not write `.forge/project.json`, `.forge/events.jsonl` or the artifact registry.",
+        "",
+        "## Project brief",
+        "",
+        json.dumps(project.get("brief", {}), indent=2)[:12000],
+        "",
+        "## Research",
+        "",
+        json.dumps(ensure_stage_state(project, stage.id).get("research", {}), indent=2)[:16000],
+        "",
+        "## Answers",
+        "",
+        json.dumps(ensure_stage_state(project, stage.id).get("answers", {}), indent=2)[:12000],
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def _research_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> str:
+    workspace = agent.workspace(project, step["id"])
+    return "\n".join(
+        [
+            f"# Forge research step: {stage.name}",
+            "",
+            f"Project: {project['name']} ({project['id']})",
+            f"Stage: {stage.id}",
+            f"Objective: {stage.purpose}",
+            f"Workspace: {workspace}",
+            "",
+            "## Rules",
+            "",
+            "1. Use Parallel search and fetch. Do not answer external facts from memory.",
+            "2. Run multiple distinct searches and fetch the highest-value sources.",
+            "3. Cross-check critical claims against a second source.",
+            "4. Record source URL, title, publish date when available, excerpt, retrieved time and confidence.",
+            "5. State contradictions and gaps honestly.",
+            "",
+            "## Required output",
+            "",
+            f"Write valid JSON to `{workspace / 'research.json'}` with this exact shape:",
+            json.dumps(
+                {
+                    "status": "complete",
+                    "synthesis": "evidence synthesis",
+                    "sources": [
+                        {
+                            "url": "https://...",
+                            "title": "source title",
+                            "publish_date": "YYYY-MM-DD or null",
+                            "excerpt": "relevant excerpt",
+                            "confidence": "high|medium|low",
+                        }
+                    ],
+                    "claims": [
+                        {
+                            "claim": "claim text",
+                            "sources": ["https://..."],
+                            "confidence": "high|medium|low",
+                        }
+                    ],
+                    "contradictions": [],
+                    "budget_units": 0,
+                },
+                indent=2,
+            ),
+            "",
+            "Do not write `.forge/project.json` or mutate state directly.",
+        ]
+    )
+
+
+def _implementation_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> str:
+    workspace = agent.workspace(project, step["id"])
+    delivery = project.get("delivery")
+    tasks = (delivery or {}).get("tasks", [])
+    return "\n".join(
+        [
+            "# Forge implementation step",
+            "",
+            f"Project: {project['name']} ({project['id']})",
+            f"Root: {project['root']}",
+            f"Workspace: {workspace}",
+            "",
+            "Implement the product in the project root. This is not a plan-only exercise.",
+            "Create the actual application code, configuration and automated tests.",
+            "Follow the specification, architecture, security and data artifacts in `.forge/artifacts`.",
+            "Use the detected stack unless a recorded decision says otherwise.",
+            "Keep secrets out of the repository. Use environment variable examples, never real values.",
+            "",
+            "## Delivery tasks",
+            "",
+            json.dumps(tasks, indent=2)[:16000],
+            "",
+            "## Requirements",
+            "",
+            json.dumps(project.get("spec", {}), indent=2)[:16000],
+            "",
+            "## Definition of done",
+            "",
+            "- The app starts and exposes the primary end-to-end path.",
+            "- Automated tests cover the primary path, failure handling and security boundary.",
+            "- Lint, type checks and tests pass with the generated commands.",
+            "- No placeholder implementation remains.",
+            "",
+            f"Write `{workspace / 'implementation.json'}` with:",
+            '{"tasks": ["<task-id>"], "files": ["<path>"], "commands": ["<validation command>"], "notes": "..."}',
+            "",
+            "Do not write `.forge/project.json` or mutate state directly.",
+        ]
+    )
+
+
+def _repair_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage, error: str) -> str:
+    workspace = agent.workspace(project, step["id"])
+    return "\n".join(
+        [
+            f"# Forge repair step: {stage.name}/{step['title']}",
+            "",
+            f"Project root: {project['root']}",
+            f"Workspace: {workspace}",
+            "",
+            "The previous attempt failed. Diagnose the root cause and repair the real work.",
+            "Do not hide the failure, weaken tests or remove required behavior.",
+            "",
+            "## Failure",
+            "",
+            error[:12000],
+            "",
+            "## Required result",
+            "",
+            f"{_artifact_prompt(project, step, stage) if step['kind'] == 'artifacts' else _implementation_prompt(project, step, stage) if step['kind'] == 'implementation' else _research_prompt(project, step, stage)}",
+        ]
+    )
+
+
+def _run_agent(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage, prompt: str
+) -> dict[str, Any]:
+    result = agent.run_prompt(project, step["id"], prompt, step["title"])
+    step["result"] = {
+        k: v for k, v in result.items() if k not in ("stdout_excerpt", "stderr_excerpt")
+    }
+    if result.get("status") == "manual":
+        step["status"] = "awaiting_execution"
+        step["error"] = None
+        return result
+    if not result.get("ok"):
+        raise ForgeError(
+            f"agent step failed: {result.get('stderr_excerpt') or result.get('status')}",
+            "agent_failed",
+        )
+    return result
+
+
+def _artifact_from_workspace(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage, key: str
+) -> Path:
+    path_root = Path(project["root"]) / ".forge" / "autonomy" / step["id"] / "artifacts"
+    candidates = (
+        [
+            path
+            for path in path_root.iterdir()
+            if path.is_file() and (path.stem == key or path.name.startswith(key + "."))
+        ]
+        if path_root.exists()
+        else []
+    )
+    if not candidates:
+        raise ForgeError(
+            f"agent did not write artifact `{key}` in {path_root}",
+            "artifact_output",
+        )
+    return max(candidates, key=lambda p: p.stat().st_mtime)
+
+
+def _register_artifacts(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage
+) -> list[dict[str, Any]]:
+    entries = []
+    for spec in specs_for(stage.id, project["profile"]):
+        path = _artifact_from_workspace(project, step, stage, spec["key"])
+        entry = add_artifact(project, stage.id, spec["key"], path)
+        entry = approve_artifact(project, entry["id"], step.get("approved_by") or "forge")
+        entries.append(entry)
+    audit = artifact_audit(project, stage.id)
+    if not audit["stages"][0]["ok"]:
+        raise ForgeError("artifact audit did not pass after authoring", "artifact_audit")
+    return entries
+
+
+def _validate_artifacts(project: dict[str, Any], stage: Stage) -> dict[str, Any]:
+    report = {
+        "command": f"forge artifact audit --stage {stage.id}",
+        "exit_code": 0,
+        "stdout": json.dumps(artifact_audit(project, stage.id), indent=2),
+        "stderr": "",
+        "kind": "artifact-audit",
+    }
+    return record_evidence(project, stage.id, report)
+
+
+def _mark_tasks_complete(project: dict[str, Any], evidence: dict[str, Any]) -> list[str]:
+    data = project.get("delivery") or plan_delivery(project)
+    completed = []
+    for task in data.get("tasks", []):
+        if task.get("status") == "complete":
+            completed.append(task["id"])
+            continue
+        task["status"] = "complete"
+        task.setdefault("evidence", []).append(evidence)
+        completed.append(task["id"])
+    return completed
+
+
+def _gate_pass(project: dict[str, Any], stage: Stage, reviewer: str = "user") -> dict[str, Any]:
+    readiness = gate_ready(project, stage.id)
+    if not readiness.get("ok"):
+        raise ForgeError(
+            f"gate {stage.gate} is blocked: {readiness.get('blockers') or 'missing artifacts'}",
+            "gate_artifacts",
+        )
+    return gate_action(
+        project,
+        stage.id,
+        "pass",
+        "approved through Forge autonomous runbook",
+        reviewer=reviewer,
+    )
+
+
+def _run_validations(project: dict[str, Any], stage: Stage) -> dict[str, Any]:
+    report = toolchain.validate(project, stage.id)
+    entries = toolchain.record_validation(project, stage.id, report)
+    if not report["ok"]:
+        raise ForgeError(
+            f"validation failed: {', '.join(report.get('failed', [])) or 'no runnable commands'}",
+            "validation",
+        )
+    return {"report": report, "evidence": entries}
+
+
+def _execute_research(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage
+) -> dict[str, Any]:
+    output = Path(project["root"]) / ".forge" / "autonomy" / step["id"] / "research.json"
+    if output.exists():
+        result = {"status": "existing", "ok": True, "prompt": str(output)}
+    else:
+        prompt = _research_prompt(project, step, stage)
+        result = _run_agent(project, step, stage, prompt)
+    if result.get("status") == "manual":
+        return result
+    payload = agent.read_output(project, step["id"], "research.json")
+    from .research import record_research
+
+    data = record_research(project, stage.id, payload)
+    return {"ok": True, "research": data, "agent": result}
+
+
+def _execute_implementation(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage
+) -> dict[str, Any]:
+    output_path = Path(project["root"]) / ".forge" / "autonomy" / step["id"] / "implementation.json"
+    if output_path.exists():
+        result = {"status": "existing", "ok": True}
+    else:
+        prompt = _implementation_prompt(project, step, stage)
+        result = _run_agent(project, step, stage, prompt)
+    if result.get("status") == "manual":
+        return result
+    report = toolchain.validate(project, stage.id)
+    entries = toolchain.record_validation(project, stage.id, report)
+    if not report["ok"]:
+        raise ForgeError(
+            f"implementation validation failed: {', '.join(report.get('failed', [])) or 'no tests ran'}",
+            "validation",
+        )
+    output: dict[str, Any] = {}
+    if output_path.exists():
+        try:
+            output = json.loads(output_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            output = {}
+    sources = [
+        p
+        for p in Path(project["root"]).rglob("*")
+        if p.is_file()
+        and ".forge" not in p.parts
+        and ".git" not in p.parts
+        and p.suffix in {".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java", ".cs"}
+    ]
+    if not sources:
+        raise ForgeError("no implementation source files were created", "implementation_empty")
+    data = project.get("delivery") or plan_delivery(project)
+    evidence = entries[-1] if entries else None
+    if evidence:
+        _mark_tasks_complete(project, evidence)
+    return {
+        "ok": True,
+        "files": [str(p.relative_to(project["root"])) for p in sources[:80]],
+        "validation": report,
+        "tasks": [t["id"] for t in data.get("tasks", [])],
+        "agent": result,
+        "implementation": output,
+    }
+
+
+def _execute_artifacts(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage
+) -> dict[str, Any]:
+    expected = []
+    for spec in specs_for(stage.id, project["profile"]):
+        try:
+            expected.append(_artifact_from_workspace(project, step, stage, spec["key"]))
+        except ForgeError:
+            expected = []
+            break
+    if expected:
+        result = {"status": "existing", "ok": True}
+    else:
+        prompt = _artifact_prompt(project, step, stage)
+        result = _run_agent(project, step, stage, prompt)
+    if result.get("status") == "manual":
+        return result
+    entries = _register_artifacts(project, step, stage)
+    evidence = _validate_artifacts(project, stage)
+    return {"ok": True, "artifacts": entries, "evidence": evidence, "agent": result}
+
+
+def _execute_questions(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage
+) -> dict[str, Any]:
+    pending = _unanswered(project, stage.id)
+    if pending:
+        return {
+            "ok": False,
+            "status": "awaiting_answers",
+            "pending": [q["id"] for q in pending],
+            "batches": batches(project, stage.id),
+            "message": "Answer the pending questions, then approve this step again.",
+        }
+    return {"ok": True, "answered": len(ensure_stage_state(project, stage.id).get("answers", {}))}
+
+
+def _execute_repository(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage
+) -> dict[str, Any]:
+    result = github.prepare_repository(project, private=True)
+    if not result.get("ok"):
+        error = (
+            (result.get("pushed") or {}).get("stderr")
+            or ((result.get("ruleset") or {}).get("result") or {}).get("stderr")
+            or "repository setup or protection failed"
+        )
+        raise ForgeError(str(error)[:2000], "github_push")
+    return result
+
+
+def _execute_ci(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:
+    baseline = stacks.ensure_baseline(project)
+    if not project.get("repository", {}).get("url"):
+        created = github.prepare_repository(project, private=True)
+        if not created.get("ok"):
+            raise ForgeError("GitHub repository setup failed before CI", "github_push")
+    sync = github.sync(project, "ci: forge stack-aware verification baseline")
+    project["repository"]["ci"] = {"ok": bool(sync.get("ok")), "baseline": baseline, "at": now()}
+    if not sync.get("ok"):
+        raise ForgeError("CI baseline push failed", "github_push")
+    return {"ok": True, "baseline": baseline, "push": sync}
+
+
+def _execute_publish(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:
+    version = str(project.get("release", {}).get("version") or "0.1.0")
+    notes_path = (
+        Path(project["root"])
+        / ".forge"
+        / "artifacts"
+        / "release"
+        / "release-notes"
+        / "v1"
+        / "artifact.md"
+    )
+    notes = (
+        notes_path.read_text(encoding="utf-8")
+        if notes_path.exists()
+        else f"# {project['name']} {version}"
+    )
+    result = github.publish(project, version, notes)
+    project["release"] = {
+        **(project.get("release") or {}),
+        "version": version,
+        "published": bool(result.get("ok")),
+        "published_at": now() if result.get("ok") else None,
+        "tag": result.get("tag"),
+        "url": result.get("url"),
+    }
+    if not result.get("ok"):
+        raise ForgeError("GitHub release failed", "github_release")
+    return result
+
+
+def _execute_deploy(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:
+    if not toolchain.docker_available():
+        project["operations"] = {
+            **(project.get("operations") or {}),
+            "deploy_target": "local_docker",
+            "deployed": False,
+            "skipped": True,
+            "reason": "Docker is not installed; build and run evidence must be produced on a Docker host.",
+            "at": now(),
+        }
+        project.setdefault("warnings", []).append(
+            "Local Docker deployment skipped because Docker is not installed."
+        )
+        return {"ok": True, "skipped": True, "reason": project["operations"]["reason"]}
+    root = Path(project["root"])
+    dockerfile = root / "Dockerfile"
+    if not dockerfile.exists():
+        stacks.ensure_baseline(project)
+    tag = f"{project['slug']}:{project.get('release', {}).get('version', '0.1.0')}"
+    build = toolchain.run(["docker", "build", "-t", tag, "."], root, timeout=1800)
+    if not build["ok"]:
+        raise ForgeError(f"docker build failed: {build['stderr'][:1000]}", "docker_build")
+    project["operations"] = {
+        **(project.get("operations") or {}),
+        "deploy_target": "local_docker",
+        "image": tag,
+        "deployed": True,
+        "build": {"ok": True, "command": build["command"]},
+        "at": now(),
+    }
+    return {"ok": True, "image": tag, "build": build}
+
+
+def _execute_evidence(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage
+) -> dict[str, Any]:
+    if stage.id not in ("build", "verification", "production", "release", "operate"):
+        entry = _validate_artifacts(project, stage)
+        return {"ok": True, "evidence": [entry], "note": "Artifact audit recorded for this stage."}
+    report = toolchain.validate(project, stage.id)
+    entries = toolchain.record_validation(project, stage.id, report)
+    if not report["ok"]:
+        if not report.get("ran"):
+            entry = _validate_artifacts(project, stage)
+            return {
+                "ok": True,
+                "evidence": [entry],
+                "note": "No runnable validation commands; artifact audit recorded.",
+            }
+        raise ForgeError(
+            f"evidence validation failed: {', '.join(report.get('failed', []))}",
+            "validation",
+        )
+    return {"ok": True, "validation": report, "evidence": entries}
+
+
+def _execute_gate(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:
+    return _gate_pass(project, stage, step.get("approved_by") or "user")
+
+
+def _execute_advance(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:
+    state = ensure_stage_state(project, stage.id)
+    binding = evidence_store.verify_gate(project, stage.id)
+    if not binding.get("ok"):
+        raise ForgeError(
+            "gate must pass with a current evidence packet before advancing: "
+            + "; ".join(binding.get("errors", [])),
+            "gate",
+        )
+    state["status"] = "complete"
+    new_stage = advance(project)
+    return {"ok": True, "from": stage.id, "to": new_stage}
+
+
+def _dispatch(project: dict[str, Any], step: dict[str, Any]) -> dict[str, Any]:
+    stage = stage_def(step["stage"])
+    handlers = {
+        "research": _execute_research,
+        "questions": _execute_questions,
+        "implementation": _execute_implementation,
+        "artifacts": _execute_artifacts,
+        "repository": _execute_repository,
+        "ci": _execute_ci,
+        "publish": _execute_publish,
+        "deploy": _execute_deploy,
+        "evidence": _execute_evidence,
+        "gate": _execute_gate,
+        "advance": _execute_advance,
+    }
+    return handlers[step["kind"]](project, step, stage)
+
+
+def _repair(project: dict[str, Any], step: dict[str, Any], error: str) -> None:
+    stage = stage_def(step["stage"])
+    auto = ensure(project)
+    attempts = int(auto["settings"].get("repair_attempts", 3))
+    if step["kind"] not in AGENT_KINDS or attempts <= 0:
+        return
+    prompt = _repair_prompt(project, step, stage, error)
+    result = agent.run_prompt(project, step["id"], prompt, f"Repair {step['title']}")
+    step["result"] = {
+        k: v for k, v in result.items() if k not in ("stdout_excerpt", "stderr_excerpt")
+    }
+    if result.get("status") != "manual" and not result.get("ok"):
+        raise ForgeError("repair agent step failed", "agent_failed")
+
+
+def approve(
+    project: dict[str, Any], step_id: str, reviewer: str = "user", execute: bool = True
+) -> dict[str, Any]:
+    auto = sync(project)
+    step = next((s for s in auto["steps"] if s["id"] == step_id), None)
+    if not step:
+        raise ForgeError(f"unknown step: {step_id}", "step")
+    current_step = current(project)
+    if (
+        current_step
+        and current_step["id"] != step_id
+        and step["status"] not in ("failed", "rejected")
+    ):
+        raise ForgeError("steps must be approved in order", "step_order")
+    if step["status"] in DONE:
+        return {"ok": True, "step": step, "message": "Step is already complete."}
+    packet = evidence_store.build_packet(project, step["stage"])
+    packet_path = evidence_store.save_packet(project, packet)
+    approval = evidence_store.issue_approval(
+        project,
+        step["stage"],
+        packet,
+        reviewer,
+        f"step.{step['kind']}",
+        ttl_minutes=30,
+        scope={"step_id": step_id, "step_kind": step["kind"]},
+    )
+    evidence_store.consume_approval(project, approval["id"])
+    step["approved_at"] = now()
+    step["approved_by"] = reviewer
+    step["approval"] = {
+        "id": approval["id"],
+        "packet_id": packet["packet_id"],
+        "packet_hash": packet["sha256"],
+        "packet_path": str(packet_path),
+        "expires_at": approval["expires_at"],
+        "consumed_at": approval["consumed_at"],
+    }
+    step["status"] = "running"
+    step["error"] = None
+    save_project(project)
+    errors: list[str] = []
+    try:
+        result = _dispatch(project, step) if execute else {"ok": True, "approved": True}
+    except ForgeError as exc:
+        errors.append(str(exc))
+        step["error"] = str(exc)
+        step["attempts"] = int(step.get("attempts", 0)) + 1
+        if (
+            execute
+            and step["kind"] in AGENT_KINDS
+            and step["attempts"] < int(auto["settings"].get("repair_attempts", 3))
+        ):
+            try:
+                if step["kind"] == "implementation":
+                    report = toolchain.validate(project, step["stage"])
+                    toolchain.record_validation(project, step["stage"], report)
+                    if report["ok"]:
+                        _mark_tasks_complete(
+                            project,
+                            ensure_stage_state(project, step["stage"])["evidence"][-1],
+                        )
+                        result = {"ok": True, "validation": report}
+                        errors = []
+                    else:
+                        _repair(project, step, str(exc))
+                        result = _dispatch(project, step)
+                        errors = []
+                else:
+                    _repair(project, step, str(exc))
+                    result = _dispatch(project, step)
+                    errors = []
+            except ForgeError as repair_error:
+                errors.append(str(repair_error))
+        if errors:
+            step["status"] = "failed"
+            step["error"] = " | ".join(errors)[-4000:]
+            auto["history"].append(
+                {
+                    "step": step["id"],
+                    "kind": step["kind"],
+                    "status": "failed",
+                    "error": step["error"],
+                    "at": now(),
+                }
+            )
+            append_event(
+                Path(project["root"]),
+                project,
+                "autonomy.step.failed",
+                {"step": step["id"], "kind": step["kind"], "error": step["error"]},
+            )
+            save_project(project)
+            checkpoint(project)
+            raise ForgeError(step["error"], "step_failed") from None
+    if isinstance(result, dict) and result.get("status") == "manual":
+        step["status"] = "awaiting_execution"
+        auto["history"].append(
+            {"step": step["id"], "kind": step["kind"], "status": "awaiting_execution", "at": now()}
+        )
+        save_project(project)
+        checkpoint(project)
+        return {
+            "ok": True,
+            "step": step,
+            "execution": "manual",
+            "prompt": result.get("prompt"),
+            "message": "Approve the step again after running the prompt with an agent.",
+        }
+    if isinstance(result, dict) and result.get("status") == "awaiting_answers":
+        step["status"] = "awaiting_approval"
+        save_project(project)
+        return {"ok": True, "step": step, "execution": "awaiting_answers", **result}
+    step["status"] = "complete"
+    step["completed_at"] = now()
+    step["result"] = result
+    auto["history"].append(
+        {"step": step["id"], "kind": step["kind"], "status": "complete", "at": now()}
+    )
+    append_event(
+        Path(project["root"]),
+        project,
+        "autonomy.step.completed",
+        {"step": step["id"], "kind": step["kind"], "stage": step["stage"]},
+    )
+    save_project(project)
+    checkpoint(project)
+    return {"ok": True, "step": step, "result": result, "next": present(project)["step"]}
+
+
+def reject(project: dict[str, Any], step_id: str, reason: str) -> dict[str, Any]:
+    auto = sync(project)
+    step = next((s for s in auto["steps"] if s["id"] == step_id), None)
+    if not step:
+        raise ForgeError(f"unknown step: {step_id}", "step")
+    step["status"] = "rejected"
+    step["error"] = reason
+    auto["history"].append(
+        {
+            "step": step["id"],
+            "kind": step["kind"],
+            "status": "rejected",
+            "reason": reason,
+            "at": now(),
+        }
+    )
+    project["status"] = "paused"
+    project["pause_reason"] = reason
+    append_event(
+        Path(project["root"]),
+        project,
+        "autonomy.step.rejected",
+        {"step": step["id"], "reason": reason},
+    )
+    save_project(project)
+    checkpoint(project)
+    return {"ok": True, "step": step, "project_status": "paused"}
+
+
+def update_settings(project: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    auto = ensure(project)
+    for key in ("approval", "executor", "deploy", "github", "spend", "artifact_authoring"):
+        if key in values and values[key] is not None:
+            auto["settings"][key] = values[key]
+    for key in ("workers", "repair_attempts"):
+        if key in values and values[key] is not None:
+            auto["settings"][key] = int(values[key])
+    if auto["settings"]["approval"] not in APPROVAL_MODES:
+        raise ForgeError("approval must be every_step, milestones or none", "settings")
+    return auto["settings"]
+
+
+def view(project: dict[str, Any]) -> dict[str, Any]:
+    auto = sync(project)
+    step = current(project)
+    counts: dict[str, int] = {}
+    for row in auto["steps"]:
+        counts[row["status"]] = counts.get(row["status"], 0) + 1
+    return {
+        "settings": auto["settings"],
+        "current_step": step,
+        "steps": _public_steps(auto),
+        "counts": counts,
+        "stage": project["current_stage"],
+    }

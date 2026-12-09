@@ -1,5 +1,5 @@
 ---
-description: Forge — research-first, spec-driven engine that takes a software product from idea to production with resumable stages, evidence gates and full documentation
+description: Forge — research-first, spec-driven, step-approved autonomous product engineering from idea to production
 ---
 
 Use the installed `forge` CLI. The engine is:
@@ -22,11 +22,11 @@ D:\Projects\forge-projects
 forge --json doctor
 ```
 
-If a required check fails, report it and stop.
+If a required check fails, report it and stop. Do not silently substitute another engine.
 
-## Step 1 — Open the menu
+## Step 1 — Open the menu or resolve the project
 
-If `$ARGUMENTS` names a project or a clear action, skip the menu and resolve it. Otherwise ask exactly:
+If `$ARGUMENTS` names a project or a clear action, resolve it. Otherwise ask exactly:
 
 Header: `Forge`
 Question: "What should Forge do?"
@@ -35,6 +35,8 @@ Options:
 
 - **Start a product** — create a new project from an idea, document or repository.
 - **Resume a product** — continue a paused or existing project.
+- **Approve the next step** — drive the current runbook.
+- **Open the desktop inspector** — use the native window.
 - **Explore lifecycle** — show stages, gates and profiles.
 - **Repository intelligence** — query the 500-repo capability matrix.
 
@@ -59,82 +61,144 @@ forge --json resume <project>
 
 Show the resume summary before continuing: stage, last decision, pending item, next action and warnings.
 
-## Step 3 — Stage research
+## Step 3 — Drive the approval runbook
+
+Forge is step-by-step autonomous. Every step is presented for approval before it runs.
 
 ```powershell
-forge --json next <project>
+forge --json run <project> --action next
 ```
 
-Read `stage_research_request`. Before asking any stage question:
+The response contains:
 
-1. Run 2–3 `parallel_web_search` calls with distinct objectives and 2–3 queries each.
-2. Fetch the 3–5 highest-value URLs with `parallel_web_fetch`.
-3. Cross-check critical claims against a second source.
-4. Use billed deep research only with approval.
-5. Write a JSON payload with `status`, `synthesis`, `sources` and `claims`.
-6. Record it:
+- `step`: the current step (`kind`, `title`, `detail`, `status`, `workspace`).
+- `commands`: the exact approval command.
+- `steps`: the stage runbook.
+- `question_batches`: present only for a `questions` step.
+
+Present the step to the user and ask for approval. Do not execute a step without approval.
+
+After approval:
 
 ```powershell
-forge --json research <project> --stage <stage> --file <research.json>
+forge --json run <project> --action approve --step <step-id>
 ```
+
+The engine executes the approved step, records evidence and checkpoints. To stop:
+
+```powershell
+forge --json run <project> --action reject --step <step-id> --reason "<reason>"
+```
+
+Runbook step order:
+
+1. `research` — cited research.
+2. `questions` — research-backed decisions.
+3. `implementation` — real code and tests (build stage).
+4. `artifacts` — every required artifact.
+5. `repository` — private GitHub repo and protections (plan stage).
+6. `ci` — stack-aware CI and security baseline (build stage).
+7. `publish` — verified release (release stage).
+8. `deploy` — local Docker baseline (operate stage).
+9. `evidence` — validation receipts.
+10. `gate` — evidence-gated decision.
+11. `advance` — checkpoint and next stage.
+
+## Step 4 — Research quality
+
+When the current step is `research`:
+
+1. The executor is Kilo by default. After approval it runs the prepared prompt and writes `research.json` in the step workspace.
+2. If Forge is in manual mode, run the prompt yourself.
+3. Use 2–3 `parallel_web_search` calls with distinct objectives and 2–3 queries each.
+4. Fetch the 3–5 highest-value URLs with `parallel_web_fetch`.
+5. Cross-check critical claims against a second source.
+6. Never fabricate URLs, titles, dates, quotes, numbers or sources.
 
 Every source needs `url` and `title`; every claim needs at least one source.
 
-## Step 4 — Batch research and recommendations
+## Step 5 — Questions and recommendations
 
-`next` returns `question_batches`. Do not present a batch until `recommendations_recorded` is true.
+When the current step is `questions`, `run --action next` returns `question_batches`.
 
-For the first batch with `research_required: true`:
+For each batch:
 
 1. Research the exact questions against the project brief and prior answers.
 2. Recommend only the options genuinely best for this project.
 3. Respect `recommendation_min` and `recommendation_max`.
 4. Cite at least one URL per recommendation.
-5. Write the payload:
-
-```json
-{
-  "research_status": "complete",
-  "questions": {
-    "question-id": {
-      "recommended": ["option-value"],
-      "reason": "Project-specific reason.",
-      "sources": ["https://..."]
-    }
-  }
-}
-```
-
-6. Record it:
+5. Record recommendations:
 
 ```powershell
 forge --json recommend <project> --stage <stage> --batch <n> --file <recommendations.json>
 ```
 
-7. Re-run `forge --json next <project> --stage <stage>` and present the returned `question_tool`.
-
-Never mark every valid option recommended. If evidence is insufficient, recommend `[]` and state the gap.
-
-## Step 5 — Ask and answer
-
-Use the `question` tool with the returned `question_tool.questions`. Every option has a description; recommended options are first and labelled.
-
-After the user answers:
+6. Use the `question` tool with `question_tool.questions`.
+7. Record each answer:
 
 ```powershell
 forge --json answer <project> --stage <stage> --question <qid> --value <value>
 ```
 
-For multi-select questions repeat `--value`. After each answer, re-run `next`; if the next batch needs research, repeat Step 4 before asking it.
+After all answers, approve the `questions` step. Never invent an answer.
 
-Never invent an answer. Never advance without a checkpoint.
+## Step 6 — Artifacts
 
-## Step 6 — Evidence and gates
+A gate cannot pass until every required artifact exists, validates and is approved.
 
-Before a gate:
+The `artifacts` step authors them from the project state and records provenance. For manual work:
 
-1. Run the actual validation command.
-2. Record the receipt:
+```powershell
+forge --json artifact <project> --action audit --stage <stage>
+forge --json artifact <project> --action scaffold --stage <stage> --key <key> --complete
+forge --json artifact <project> --action add --stage <stage> --key <key> --file <artifact>
+forge --json artifact <project> --action approve --artifact <artifact-id>
+```
+
+Required artifacts:
+
+| Stage | Required artifacts |
+|---|---|
+| Intake | Project brief |
+| Opportunity | Market research, competitor matrix |
+| Users | User research |
+| Feasibility | Feasibility report |
+| Business case | Business case |
+| Constitution | Product constitution |
+| Requirements | Requirements specification, machine-readable spec |
+| Architecture | Architecture document, ADR |
+| Security | Threat model |
+| Data | Data design, OpenAPI contract |
+| Plan | Delivery plan, backlog |
+| Build | Implementation record, source code, completed tasks and evidence |
+| Verification | Verification report, JUnit results |
+| Production | Production readiness review |
+| Release | Release notes, CycloneDX SBOM |
+| Operate | Operations review |
+
+Use research, code, tests and configuration evidence. Never approve a fabricated draft.
+
+## Step 7 — Repository, CI and release
+
+The `repository` step creates a private GitHub repository, pushes the baseline and applies:
+
+- a default-branch ruleset with deletion and force-push protection;
+- pull-request review and required `verify` status check;
+- secret scanning and push protection;
+- Dependabot alerts and security fixes.
+
+The `ci` step writes the stack-aware workflow and pushes it. The `publish` step creates the release tag and GitHub release. All three require explicit step approval. Never make a repository public or deploy to cloud without a separate recorded decision.
+
+## Step 8 — Evidence and gates
+
+Before a gate, the `evidence` step runs the real validation commands:
+
+- Python: install, Ruff, pytest, build.
+- Node: install, lint, test, build.
+- Go, Rust, Java and .NET use their native commands.
+- Documentation-only stages record an artifact audit.
+
+Manual receipt:
 
 ```powershell
 forge --json evidence <project> --stage <stage> --file <evidence.json>
@@ -146,16 +210,9 @@ Evidence payload:
 {"command": "pytest", "exit_code": 0, "stdout": "…", "artifact_hashes": []}
 ```
 
-Then:
+A gate never passes without approved artifacts and evidence. Conditional pass and waiver require a reason and approval. If a step fails, Forge auto-repairs up to three attempts, then pauses with evidence.
 
-```powershell
-forge --json gate <project> --stage <stage> --action pass
-forge --json stage <project> --stage <stage> --action next
-```
-
-A gate never passes without evidence. Conditional pass and waiver require a reason and approval. If the gate fails, repair the artifact; do not weaken the gate.
-
-## Step 7 — Spec, plan and delivery
+## Step 9 — Spec, plan and delivery
 
 ```powershell
 forge --json spec <project> --action derive
@@ -168,27 +225,39 @@ forge --json task <project> --task <task-id> --action complete --evidence-file <
 
 Every task links to requirement IDs. No task completes without evidence.
 
-## Step 8 — Documentation
+## Step 10 — Interfaces
+
+Web inspector:
+
+```powershell
+forge serve --project "<PROJECT>" --port 8766
+```
+
+Desktop app:
+
+```powershell
+forge desktop --project "<PROJECT>"
+```
+
+Both show the same derived runbook and support approve/reject. The web inspector is canonical for automation.
+
+## Step 11 — Documentation, pause and resume
 
 ```powershell
 forge --json docs <project> --format md,html,pdf
-```
-
-Return the absolute HTML and PDF paths. State any warning, including unavailable PDF rendering.
-
-## Step 9 — Pause and resume
-
-```powershell
 forge --json pause <project> --reason "<reason>"
-```
-
-A new session resumes with:
-
-```powershell
 forge --json resume <project>
 ```
 
-Show the checkpoint and next action before doing work.
+Return the absolute HTML and PDF paths. State any warning, including unavailable PDF rendering. A new session resumes with the checkpoint and next action before doing work.
+
+## Upgrade a resumed project
+
+Older projects migrate automatically on load. To re-audit and reopen incomplete stages:
+
+```powershell
+forge --json upgrade <project>
+```
 
 ## Rules
 
@@ -196,8 +265,10 @@ Show the checkpoint and next action before doing work.
 - Greenfield and brownfield.
 - Research before questions.
 - Recommendations are project-specific, not every valid option.
+- Every runbook step requires approval.
 - No gate pass without evidence.
-- Full checkpointing after every answer, research result, recommendation, evidence and gate.
-- Local-first; no network by default.
-- Never claim a visual or browser check without evidence.
+- Full checkpointing after every approved step, answer, research result, evidence record and gate.
+- Free and local first; pause before paid spend, new secrets, public publishing or cloud deployment.
+- Never claim a visual, browser, test or deployment check without evidence.
+- Never use Kilo `todowrite` for Forge stages. The Forge runbook and inspector are the current todo surface.
 - Never edit state files manually when a CLI command exists.

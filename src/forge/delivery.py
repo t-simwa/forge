@@ -89,6 +89,8 @@ def record_evidence(
         "stdout_hash": digest(payload.get("stdout", "")),
         "stderr": payload.get("stderr", "")[:4000],
         "artifact_hashes": payload.get("artifact_hashes", []),
+        "kind": payload.get("kind", "validation"),
+        "duration_ms": int(payload.get("duration_ms", 0)),
         "stage": stage_id,
         "task": payload.get("task"),
         "timestamp": now(),
@@ -100,7 +102,14 @@ def record_evidence(
     return entry
 
 
-def gate(project: dict[str, Any], stage_id: str, action: str, reason: str = "") -> dict[str, Any]:
+def gate(
+    project: dict[str, Any],
+    stage_id: str,
+    action: str,
+    reason: str = "",
+    reviewer: str = "user",
+    ttl_minutes: int = 10080,
+) -> dict[str, Any]:
     stage = next((s for s in STAGES if s.id == stage_id), None)
     if not stage:
         raise ForgeError(f"unknown stage: {stage_id}", "stage")
@@ -134,14 +143,60 @@ def gate(project: dict[str, Any], stage_id: str, action: str, reason: str = "") 
         raise ForgeError("conditional pass and waiver require a reason", "gate_reason")
     if action == "pass" and len(evidence) < 1:
         raise ForgeError("gate requires at least one evidence record", "gate_evidence")
-    state["gate_status"] = action
-    state["gate"] = {
+    status = "waived" if action == "waive" else action
+    gate_record: dict[str, Any] = {
         "id": stage.gate,
-        "status": action,
+        "status": status,
         "reason": reason,
         "evidence": [e["id"] for e in evidence],
         "decided_at": now(),
+        "reviewer": reviewer,
     }
     if action in ("pass", "conditional", "waive"):
+        from . import evidence as evidence_store
+
+        packet = evidence_store.build_packet(project, stage_id)
+        has_git = (Path(project["root"]) / ".git").exists()
+        verification = evidence_store.verify_packet(
+            project,
+            packet,
+            require_commit=has_git and stage_id in evidence_store.HIGH_RISK_STAGES,
+            require_clean=has_git and stage_id in evidence_store.HIGH_RISK_STAGES,
+        )
+        if not verification["ok"]:
+            raise ForgeError(
+                "gate evidence packet rejected: " + "; ".join(verification["errors"]),
+                "gate_evidence",
+            )
+        approval = evidence_store.issue_approval(
+            project,
+            stage_id,
+            packet,
+            reviewer,
+            f"gate.{status}",
+            ttl_minutes=ttl_minutes,
+            scope={"gate": stage.gate},
+        )
+        path = evidence_store.save_packet(project, packet)
+        gate_record.update(
+            {
+                "packet_id": packet["packet_id"],
+                "packet_hash": packet["sha256"],
+                "packet_path": str(path),
+                "approval_id": approval["id"],
+                "approval_expires_at": approval["expires_at"],
+                "candidate": packet["candidate"],
+            }
+        )
+    state["gate_status"] = status
+    state["gate"] = gate_record
+    if action in ("pass", "conditional", "waive"):
         state["status"] = "complete"
-    return {"gate": stage.gate, "status": action, "reason": reason, "stage": stage_id}
+    return {
+        "gate": stage.gate,
+        "status": status,
+        "reason": reason,
+        "stage": stage_id,
+        "packet_id": gate_record.get("packet_id"),
+        "approval_id": gate_record.get("approval_id"),
+    }

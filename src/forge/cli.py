@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import __version__
+from . import __version__, autonomy, desktop, github, stacks, toolchain
+from . import evidence as evidence_store
 from .adapters import convert_document, health
 from .artifacts import (
     add_artifact,
@@ -230,8 +231,14 @@ def cmd_stage(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     if args.action == "next":
         current_state = ensure_stage_state(project, project["current_stage"])
 
-        if current_state.get("gate_status") not in ("pass", "conditional", "waived"):
-            raise ForgeError("current gate must pass or be waived before advancing", "gate")
+        binding = evidence_store.verify_gate(project, project["current_stage"])
+
+        if not binding.get("ok"):
+            raise ForgeError(
+                "current gate must pass with a current evidence packet before advancing: "
+                + "; ".join(binding.get("errors", [])),
+                "gate",
+            )
 
         current_state["status"] = "complete"
 
@@ -506,7 +513,14 @@ def cmd_gate(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
     stage = stage_def(args.stage)
 
-    result = gate_action(project, stage.id, args.action, args.reason or "")
+    result = gate_action(
+        project,
+        stage.id,
+        args.action,
+        args.reason or "",
+        reviewer=args.reviewer or "user",
+        ttl_minutes=args.ttl_minutes or 10080,
+    )
 
     append_event(
         root, project, f"gate.{args.action}", {"stage": stage.id, "reason": args.reason or ""}
@@ -604,14 +618,27 @@ def cmd_doctor(args: argparse.Namespace, config: Config) -> dict[str, Any]:
             "home": str(config.home),
             "projects_root": str(config.projects_root),
             "registry": str(config.registry_path),
+            "github": github.auth_status(),
+            "desktop": desktop.status(),
+            "toolchain": stacks.doctor(),
+            "executor": autonomy.settings()["executor"],
         }
     )
 
     return {
         "ok": all(
-            v is True or (isinstance(v, dict) and v.get("available", True))
+            v is True or (isinstance(v, dict) and v.get("available", v.get("ok", True)))
             for k, v in checks.items()
-            if k not in ("home", "projects_root", "registry", "python")
+            if k
+            not in (
+                "home",
+                "projects_root",
+                "registry",
+                "python",
+                "executor",
+                "toolchain",
+                "desktop",
+            )
         ),
         "checks": checks,
     }
@@ -741,6 +768,135 @@ def cmd_upgrade(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     }
 
 
+def cmd_run(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    if args.action == "next":
+        return autonomy.present(project)
+    if args.action == "status":
+        return {"ok": True, **autonomy.view(project)}
+    if args.action == "sync":
+        data = autonomy.sync(project)
+        save_project(project)
+        checkpoint(project)
+        return {"ok": True, **data}
+    if args.action == "approve":
+        if not args.step:
+            raise ForgeError("run approve requires --step", "step")
+        result = autonomy.approve(project, args.step, args.reviewer or "user")
+        update_registry_row(config, project)
+        return result
+    if args.action == "reject":
+        if not args.step:
+            raise ForgeError("run reject requires --step", "step")
+        result = autonomy.reject(project, args.step, args.reason or "rejected")
+        update_registry_row(config, project)
+        return result
+    if args.action == "settings":
+        result = autonomy.update_settings(
+            project,
+            {
+                "approval": args.approval,
+                "executor": args.executor,
+                "workers": args.workers,
+                "repair_attempts": args.repair_attempts,
+                "deploy": args.deploy,
+                "github": args.github,
+                "spend": args.spend,
+            },
+        )
+        save_project(project)
+        checkpoint(project)
+        return {"ok": True, "settings": result}
+    raise ForgeError(
+        "run action must be status, next, sync, approve, reject or settings", "run_action"
+    )
+
+
+def cmd_github(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    if args.action == "status":
+        return {
+            "ok": True,
+            "auth": github.auth_status(),
+            "repository": project.get("repository"),
+            "tool": github.available(),
+        }
+    if args.action == "setup":
+        result = github.prepare_repository(
+            project,
+            dry_run=args.dry_run,
+            private=not args.public,
+            push=not args.no_push,
+        )
+        save_project(project)
+        append_event(
+            Path(project["root"]),
+            project,
+            "github.repository.ready",
+            {"url": project.get("repository", {}).get("url"), "ok": result.get("ok")},
+        )
+        checkpoint(project)
+        update_registry_row(config, project)
+        return result
+    if args.action == "sync":
+        result = github.sync(project, args.message or "chore: forge checkpoint")
+        save_project(project)
+        checkpoint(project)
+        return result
+    if args.action == "publish":
+        version = args.version or project.get("release", {}).get("version") or "0.1.0"
+        notes = args.notes or f"# {project['name']} {version}\n"
+        result = github.publish(project, version, notes)
+        project["release"] = {
+            **(project.get("release") or {}),
+            "version": version,
+            "published": bool(result.get("ok")),
+            "tag": result.get("tag"),
+            "published_at": now() if result.get("ok") else None,
+        }
+        save_project(project)
+        checkpoint(project)
+        update_registry_row(config, project)
+        return result
+    raise ForgeError("github action must be status, setup, sync or publish", "github_action")
+
+
+def cmd_stack(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    if args.action == "detect":
+        stack = stacks.detect(Path(project["root"]))
+        return {
+            "ok": True,
+            "stack": {"id": stack.id, "name": stack.name, "language": stack.language},
+            "commands": stacks.commands(Path(project["root"])),
+        }
+    if args.action == "baseline":
+        result = stacks.ensure_baseline(project)
+        save_project(project)
+        checkpoint(project)
+        return {"ok": True, **result}
+    raise ForgeError("stack action must be detect or baseline", "stack_action")
+
+
+def cmd_desktop(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    if args.check:
+        return {"ok": True, **desktop.status()}
+    return desktop.open_desktop(config, args.project or args.project_flag, args.port)
+
+
+def cmd_validate(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    report = toolchain.validate(project, args.stage or project["current_stage"])
+    if args.record:
+        entries = toolchain.record_validation(
+            project, args.stage or project["current_stage"], report
+        )
+        save_project(project)
+        checkpoint(project)
+        report["evidence"] = entries
+    return {"ok": report["ok"], **report}
+
+
 def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
     return {
@@ -748,6 +904,8 @@ def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
         "menu": [
             {"label": "Start a product", "command": "forge idea <name> --text <idea>"},
             {"label": "Resume a product", "command": "forge projects --json"},
+            {"label": "Approve the next step", "command": "forge run <project> --action next"},
+            {"label": "Open the desktop inspector", "command": "forge desktop --project <project>"},
             {"label": "Explore lifecycle", "command": "forge doctor --json"},
             {"label": "Repository intelligence", "command": "forge repo --summary --json"},
         ],
@@ -963,6 +1121,10 @@ def parser() -> argparse.ArgumentParser:
 
     x.add_argument("--reason")
 
+    x.add_argument("--reviewer")
+
+    x.add_argument("--ttl-minutes", type=int, default=10080)
+
     x.set_defaults(func=cmd_gate)
 
     x = sub.add_parser("repo")
@@ -1030,6 +1192,58 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--path")
     x.set_defaults(func=cmd_active)
 
+    x = sub.add_parser("run")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument(
+        "--action",
+        default="status",
+        choices=["status", "next", "sync", "approve", "reject", "settings"],
+    )
+    x.add_argument("--step")
+    x.add_argument("--reviewer")
+    x.add_argument("--reason")
+    x.add_argument("--approval", choices=["every_step"])
+    x.add_argument("--executor", choices=["kilo", "manual", "auto"])
+    x.add_argument("--workers", type=int)
+    x.add_argument("--repair-attempts", type=int)
+    x.add_argument("--deploy", choices=["local_docker", "none", "cloud"])
+    x.add_argument("--github", choices=["private", "public", "none"])
+    x.add_argument("--spend", choices=["free_first", "approved_budget", "none"])
+    x.set_defaults(func=cmd_run)
+
+    x = sub.add_parser("github")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--action", default="status", choices=["status", "setup", "sync", "publish"])
+    x.add_argument("--dry-run", action="store_true")
+    x.add_argument("--public", action="store_true")
+    x.add_argument("--no-push", action="store_true")
+    x.add_argument("--message")
+    x.add_argument("--version")
+    x.add_argument("--notes")
+    x.set_defaults(func=cmd_github)
+
+    x = sub.add_parser("stack")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--action", default="detect", choices=["detect", "baseline"])
+    x.set_defaults(func=cmd_stack)
+
+    x = sub.add_parser("desktop")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--project", dest="project_flag")
+    x.add_argument("--port", type=int, default=0)
+    x.add_argument("--check", action="store_true")
+    x.set_defaults(func=cmd_desktop)
+
+    x = sub.add_parser("validate")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--stage")
+    x.add_argument("--record", action="store_true")
+    x.set_defaults(func=cmd_validate)
+
     x = sub.add_parser("artifact")
     x.add_argument("project", nargs="?")
     x.add_argument("--path")
@@ -1061,6 +1275,10 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
 
     args = parser().parse_args()
 

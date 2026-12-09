@@ -1,0 +1,299 @@
+from __future__ import annotations
+
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from .artifacts import list_artifacts, specs_for
+from .core import (
+    ForgeError,
+    digest,
+    expires_at,
+    file_digest,
+    is_expired,
+    new_id,
+    now,
+    read_json,
+    write_json,
+)
+from .lifecycle import ensure_stage_state
+
+HIGH_RISK_STAGES = {"build", "verification", "production", "release", "operate"}
+IGNORED_DIRTY = (
+    ".forge/",
+    ".playwright-artifacts/",
+    ".pytest_cache/",
+    ".mypy_cache/",
+    ".ruff_cache/",
+    "__pycache__/",
+    "node_modules/",
+    ".venv/",
+)
+
+
+def _git(root: Path, *args: str) -> str | None:
+    if not shutil.which("git") or not (root / ".git").exists():
+        return None
+    try:
+        result = subprocess.run(
+            ["git", *args],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip()
+
+
+def _meaningful_dirty(root: Path) -> bool:
+    raw = _git(root, "status", "--porcelain")
+    if raw is None:
+        return False
+    for line in raw.splitlines():
+        path = line[3:].strip().replace("\\", "/")
+        if not path or path.startswith(IGNORED_DIRTY):
+            continue
+        return True
+    return False
+
+
+def artifact_snapshot(project: dict[str, Any], stage: str) -> list[dict[str, Any]]:
+    rows = list_artifacts(project, stage)
+    snapshot = []
+    for spec in specs_for(stage, project["profile"]):
+        entries = [row for row in rows if row["key"] == spec["key"]]
+        latest = max(entries, key=lambda row: row["version"]) if entries else None
+        if latest:
+            path = Path(latest.get("path", ""))
+            snapshot.append(
+                {
+                    "key": spec["key"],
+                    "artifact_id": latest["id"],
+                    "version": latest["version"],
+                    "status": latest["status"],
+                    "sha256": latest["sha256"],
+                    "file_sha256": file_digest(path) if path.exists() else None,
+                    "approved_at": (latest.get("approved") or {}).get("at"),
+                    "approved_by": (latest.get("approved") or {}).get("by"),
+                }
+            )
+    return snapshot
+
+
+def candidate(project: dict[str, Any], stage: str) -> dict[str, Any]:
+    root = Path(project["root"])
+    artifacts = artifact_snapshot(project, stage)
+    data = {
+        "commit": _git(root, "rev-parse", "HEAD"),
+        "tree_hash": _git(root, "rev-parse", "HEAD^{tree}"),
+        "branch": _git(root, "rev-parse", "--abbrev-ref", "HEAD"),
+        "dirty": _meaningful_dirty(root),
+        "artifacts": artifacts,
+    }
+    data["fingerprint"] = digest(data)
+    return data
+
+
+def environment() -> dict[str, Any]:
+    return {
+        "system": platform.system(),
+        "release": platform.release(),
+        "machine": platform.machine(),
+        "python": sys.version.split()[0],
+        "implementation": platform.python_implementation(),
+        "os": os.name,
+    }
+
+
+def checks_for(project: dict[str, Any], stage: str) -> list[dict[str, Any]]:
+    state = ensure_stage_state(project, stage)
+    return [
+        {
+            "id": row["id"],
+            "command": row.get("command"),
+            "exit_code": int(row.get("exit_code", 1)),
+            "kind": row.get("kind", "validation"),
+            "timestamp": row.get("timestamp"),
+        }
+        for row in state.get("evidence", [])
+    ]
+
+
+def build_packet(project: dict[str, Any], stage: str) -> dict[str, Any]:
+    packet = {
+        "schema_version": 1,
+        "packet_id": new_id("evp"),
+        "project_id": project["id"],
+        "stage": stage,
+        "candidate": candidate(project, stage),
+        "environment": environment(),
+        "checks": checks_for(project, stage),
+        "created_at": now(),
+    }
+    packet["sha256"] = digest(packet)
+    return packet
+
+
+def packet_path(project: dict[str, Any], packet_id: str) -> Path:
+    return Path(project["root"]) / ".forge" / "evidence" / "packets" / f"{packet_id}.json"
+
+
+def save_packet(project: dict[str, Any], packet: dict[str, Any]) -> Path:
+    path = packet_path(project, packet["packet_id"])
+    write_json(path, packet)
+    return path
+
+
+def _find_approval(project: dict[str, Any], approval_id: str) -> dict[str, Any]:
+    row = next(
+        (a for a in project.get("approvals", []) if a.get("id") == approval_id),
+        None,
+    )
+    if not row:
+        raise ForgeError(f"unknown approval: {approval_id}", "approval")
+    return row
+
+
+def issue_approval(
+    project: dict[str, Any],
+    stage: str,
+    packet: dict[str, Any],
+    reviewer: str,
+    action: str,
+    ttl_minutes: int = 30,
+    scope: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    approval = {
+        "id": new_id("apr"),
+        "project_id": project["id"],
+        "stage": stage,
+        "action": action,
+        "packet_id": packet["packet_id"],
+        "packet_hash": packet["sha256"],
+        "candidate": packet["candidate"],
+        "reviewer": reviewer,
+        "scope": scope or {},
+        "issued_at": now(),
+        "expires_at": expires_at(minutes=ttl_minutes),
+        "consumed_at": None,
+    }
+    project.setdefault("approvals", []).append(approval)
+    return approval
+
+
+def validate_approval(
+    project: dict[str, Any],
+    approval_id: str,
+    packet: dict[str, Any] | None = None,
+    allow_consumed: bool = False,
+) -> dict[str, Any]:
+    approval = _find_approval(project, approval_id)
+    errors = []
+    if is_expired(approval.get("expires_at")):
+        errors.append("approval expired")
+    if approval.get("consumed_at") and not allow_consumed:
+        errors.append("approval already consumed")
+    if packet and approval.get("packet_hash") != packet.get("sha256"):
+        errors.append("approval does not match evidence packet")
+    return {"ok": not errors, "errors": errors, "approval": approval}
+
+
+def consume_approval(project: dict[str, Any], approval_id: str) -> dict[str, Any]:
+    result = validate_approval(project, approval_id, allow_consumed=False)
+    if not result["ok"]:
+        raise ForgeError("; ".join(result["errors"]), "approval")
+    approval = result["approval"]
+    approval["consumed_at"] = now()
+    return approval
+
+
+def verify_packet(
+    project: dict[str, Any],
+    packet: dict[str, Any],
+    require_commit: bool = False,
+    require_clean: bool = False,
+) -> dict[str, Any]:
+    errors: list[str] = []
+    claimed = packet.get("sha256")
+    body = {key: value for key, value in packet.items() if key != "sha256"}
+    if claimed != digest(body):
+        errors.append("packet hash mismatch")
+    current = candidate(project, packet["stage"])
+    bound = packet.get("candidate") or {}
+    for key in ("commit", "tree_hash"):
+        if bound.get(key) != current.get(key):
+            errors.append(f"{key} changed since evidence packet")
+    if bound.get("artifacts") != current.get("artifacts"):
+        errors.append("artifact set changed since evidence packet")
+    if require_commit and not current.get("commit"):
+        errors.append("a git commit is required for this gate")
+    if require_clean and current.get("dirty"):
+        errors.append("working tree has uncommitted changes")
+    env = packet.get("environment") or {}
+    live_env = environment()
+    for key in ("system", "python"):
+        if env.get(key) and env.get(key) != live_env.get(key):
+            errors.append(f"{key} changed since evidence packet")
+    checks = packet.get("checks") or []
+    live_checks = {row["id"]: row for row in checks_for(project, packet["stage"])}
+    for row in checks:
+        live = live_checks.get(row.get("id"))
+        if not live:
+            errors.append(f"evidence check missing: {row.get('id')}")
+        elif int(live.get("exit_code", 1)) != 0:
+            errors.append(f"evidence check failed: {row.get('id')}")
+    if any(int(row.get("exit_code", 1)) != 0 for row in live_checks.values()):
+        errors.append("a current evidence check failed")
+    return {"ok": not errors, "errors": errors, "packet_id": packet.get("packet_id")}
+
+
+def verify_gate(project: dict[str, Any], stage: str) -> dict[str, Any]:
+    state = ensure_stage_state(project, stage)
+    if state.get("gate_status") not in ("pass", "conditional", "waived"):
+        return {"ok": False, "errors": ["gate is not passed"]}
+    gate = state.get("gate") or {}
+    path = gate.get("packet_path")
+    if not path or not Path(path).exists():
+        return {"ok": False, "errors": ["gate evidence packet is missing"]}
+    packet = read_json(Path(path))
+    if not isinstance(packet, dict):
+        return {"ok": False, "errors": ["gate evidence packet is unreadable"]}
+    result = verify_packet(
+        project,
+        packet,
+        require_commit=(Path(project["root"]) / ".git").exists() and stage in HIGH_RISK_STAGES,
+        require_clean=(Path(project["root"]) / ".git").exists() and stage in HIGH_RISK_STAGES,
+    )
+    approval = gate.get("approval_id")
+    if not approval:
+        result["errors"].append("gate approval is missing")
+    else:
+        approved = validate_approval(project, approval, packet=packet, allow_consumed=True)
+        result["errors"].extend(approved["errors"])
+    result["ok"] = not result["errors"]
+    return result
+
+
+def describe_packet(packet: dict[str, Any]) -> str:
+    return json.dumps(
+        {
+            "packet_id": packet.get("packet_id"),
+            "sha256": packet.get("sha256"),
+            "stage": packet.get("stage"),
+            "candidate": packet.get("candidate"),
+            "created_at": packet.get("created_at"),
+        },
+        indent=2,
+    )

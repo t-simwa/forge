@@ -1,6 +1,6 @@
-# 13. Implementation status
+﻿# 13. Implementation status
 
-Version: 0.1.0  
+Version: 0.3.0  
 Date: 2026-12-08
 
 ## Implemented surfaces
@@ -29,14 +29,22 @@ Date: 2026-12-08
 | Archify/Graphify/Playwright checks | Implemented | `forge doctor`; Graphify 0.9.128 and skill installed |
 | CLI and `/forge` command | Implemented | `src/forge/cli.py`, command protocol |
 | Live Run Inspector | Implemented | `forge serve`, SSE status stream, web dashboard |
+| Desktop inspector | Implemented | `forge desktop`, pywebview 5.x |
 | Stage artifact contracts | Implemented | `src/forge/artifacts.py` |
 | Artifact registry and versions | Implemented | `.forge/artifact-registry.json` |
 | Hard gate artifact enforcement | Implemented | `delivery.gate` |
 | Artifact UI tab | Implemented | `/api/artifacts`, `/artifact/<id>` |
-| State migrations | Implemented | `src/forge/migrations.py`, `forge upgrade` |
+| State migrations | Implemented | schema 3 in `src/forge/migrations.py`, `forge upgrade` |
 | Derived live todos | Implemented | `status_view()` in `src/forge/ui.py` |
+| Step-approved autonomy runbook | Implemented | `src/forge/autonomy.py`, `forge run` |
+| Agent executor and repair loop | Implemented | `src/forge/agent.py`, three repair attempts |
+| Stack detection and CI/Docker baseline | Implemented | `src/forge/stacks.py`, `forge stack` |
+| GitHub repository automation | Implemented | `src/forge/github.py`, private repo, ruleset, secret scanning, Dependabot |
+| Local Docker deployment policy | Implemented | `forge run` deploy step; explicit skip when Docker is absent |
+| Validation and evidence bridge | Implemented | `src/forge/toolchain.py`, `forge validate` |
+| Web approve/reject API | Implemented | `/api/run`, inspector runbook controls |
 | Export/import | Implemented | `forge export`, `forge import` |
-| Test suite | Implemented | 15 tests including full lifecycle |
+| Hash-bound evidence packets | Implemented | `src/forge/evidence.py`; gates and step approvals bound to candidate, artifacts and expiry |\n| Test suite | Implemented | 26 tests including full lifecycle, autonomous runbook and evidence binding |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
 ## Requirement trace
@@ -49,9 +57,10 @@ Date: 2026-12-08
 | FR-030–036 questions | `questions`, `questioning` |
 | FR-040–045 spec | `spec` |
 | FR-050–054 delivery | `delivery` |
-| FR-060–065 verification | `delivery`, `docs` |
+| FR-060–065 verification | `delivery`, `docs`, `toolchain` |
 | FR-070–074 documentation | `docs`, `state` |
 | FR-080–084 repository intelligence | `repo_intel` |
+| FR-090–096 autonomy, GitHub and desktop | `autonomy`, `agent`, `github`, `stacks`, `desktop` |
 | NFR-001–015 | `state`, `core`, `config`, `policy` |
 
 ## Verification
@@ -59,18 +68,22 @@ Date: 2026-12-08
 | Check | Result |
 |---|---|
 | `python -m ruff check src tests` | pass |
-| `python -m ruff format --check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 15 passed |
+| `python -m pytest` | 26 passed |
 | Full 16-stage synthetic lifecycle | pass |
+| Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |
 | HTML/PDF dossier | pass |
 | Package build | wheel and sdist built |
+| `forge doctor` | GitHub and desktop available; Docker absent on this host |
+| `forge desktop --check` | pywebview available |
 
 ## Known limits
 
-- Forge does not call a model directly; the active Kilo agent authors research, recommendations and implementation.
+- The default executor launches the installed Kilo CLI; direct model API execution is not used.
+- Docker is absent on the current host, so local deployment records an explicit skip.
 - Optional deep research requires the user's approval and budget.
 - Archify, Graphify and Playwright are optional external capabilities; `forge doctor` reports availability.
 - The capability matrix is a snapshot and refreshes only by explicit command.
 - The engine is single-user and local-first; it is not a hosted multi-tenant service.
+

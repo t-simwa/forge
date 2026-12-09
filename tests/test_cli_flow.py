@@ -390,6 +390,6 @@ def test_existing_project_migrates_and_reopens(forge: Forge, project: tuple[dict
     project_data.pop("artifact_registry", None)
     state_file.write_text(json.dumps(project_data), encoding="utf-8")
     upgraded = forge.run("upgrade", "--path", str(root))
-    assert upgraded["schema_version"] == 2
+    assert upgraded["schema_version"] == 3
     assert (root / ".forge" / "project.v1.backup.json").exists()
     assert upgraded["missing_stages"] == 16

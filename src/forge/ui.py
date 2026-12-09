@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from . import autonomy as autonomy_engine
 from .artifacts import audit as artifact_audit
 from .artifacts import list_artifacts
 from .config import Config
@@ -16,7 +17,7 @@ from .core import ForgeError, now, read_json, read_jsonl, write_json
 from .lifecycle import STAGE_INDEX, STAGES, ensure_stage_state, navigator
 from .questions import for_stage
 from .registry import list_projects
-from .state import next_action, pause, resolve_project, resume, update_registry_row
+from .state import next_action, pause, resolve_project, resume, save_project, update_registry_row
 
 PHASES = [
     ("Understand", ["intake", "opportunity", "users", "feasibility", "business-case"]),
@@ -125,6 +126,7 @@ def status_view(project: dict[str, Any]) -> dict[str, Any]:
         )
     gate = state.get("gate_status", "open")
     research = state.get("research", {})
+    runbook = autonomy_engine.view(project)
     tone = "neutral"
     if project.get("status") == "paused":
         tone = "paused"
@@ -168,6 +170,7 @@ def status_view(project: dict[str, Any]) -> dict[str, Any]:
         "questions": {"answered": answered, "total": len(questions)},
         "gate": {"id": stage.gate, "status": gate, "evidence": len(state.get("evidence", []))},
         "todos": _todos(project, current),
+        "autonomy": runbook,
         "artifacts": {
             "total": len(list_artifacts(project)),
             "current_stage": len(list_artifacts(project, current)),
@@ -219,7 +222,7 @@ select{background:#0a1526;color:#e8eef7;border:1px solid var(--line);border-radi
 .tabs{display:flex;gap:4px;background:#0a1526;border:1px solid var(--line);border-radius:8px;padding:3px}.tab{background:transparent;border:0;color:var(--muted);padding:5px 10px}.tab.active{background:var(--gold);color:#111;border-radius:5px}.artifact-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.artifact{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px}.artifact a{color:#fff;font-weight:700}.artifact .meta{color:var(--muted);font-size:11px;margin:4px 0}.artifact .badge2{display:inline-block;font:700 9px Arial;padding:1px 5px;border-radius:3px;background:#334155;color:#e2e8f0}.approved{background:#14532d!important;color:#bbf7d0!important}.draft{background:#7f1d1d!important;color:#fecaca!important}@media(max-width:950px){.wrap{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.artifact-grid{grid-template-columns:1fr}}
 </style></head><body>
 <header><div><div class="muted" style="font-size:11px;letter-spacing:.16em;text-transform:uppercase">Forge - live run inspector</div><h1 id="project">Loading...</h1><div class="muted" id="sub">Connecting to Forge</div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="tabs"><button id="tabRun" class="tab active">Run</button><button id="tabArtifacts" class="tab">Artifacts <span id="acount">0</span></button></div><select id="projects"></select><button id="pause">Pause</button><button id="resume">Resume</button></div></header>
-<div class="wrap"><section id="runView" style="display:contents"><main class="panel"><div class="current"><span class="dot" id="dot"></span><div><div class="phase" id="phase">-</div><div class="title" id="stage">-</div></div></div><div class="bar"><i id="bar"></i></div><div class="kpis"><div class="kpi"><b id="pct">0%</b><span>lifecycle</span></div><div class="kpi"><b id="research">-</b><span>research</span></div><div class="kpi"><b id="questions">0/0</b><span>questions</span></div><div class="kpi"><b id="gate">-</b><span>gate</span></div></div><div class="todo-title">Current stage steps</div><div class="todos" id="todos"></div><div class="next"><b>Next action</b><span id="next">-</span></div><div class="todo-title">Lifecycle</div><div class="stages" id="stages"></div></main>
+<div class="wrap"><section id="runView" style="display:contents"><main class="panel"><div class="current"><span class="dot" id="dot"></span><div><div class="phase" id="phase">-</div><div class="title" id="stage">-</div></div></div><div class="bar"><i id="bar"></i></div><div class="kpis"><div class="kpi"><b id="pct">0%</b><span>lifecycle</span></div><div class="kpi"><b id="research">-</b><span>research</span></div><div class="kpi"><b id="questions">0/0</b><span>questions</span></div><div class="kpi"><b id="gate">-</b><span>gate</span></div></div><div class="todo-title">Current stage steps</div><div class="todos" id="todos"></div><div class="todo-title">Approval runbook</div><div id="runbook" class="todos"></div><div class="next"><b>Next action</b><span id="next">-</span></div><div class="todo-title">Lifecycle</div><div class="stages" id="stages"></div></main>
 <aside class="panel"><h2>Stage detail</h2><div id="detail" class="muted">No stage selected.</div><h2 style="margin-top:18px">Warnings</h2><div id="warnings" class="muted">None.</div><h2 style="margin-top:18px">Artifacts</h2><div id="stageArtifacts" class="muted">No artifacts for this stage.</div></aside></section>
 <section id="artifactView" class="panel" style="display:none;grid-column:1/-1"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">Artifact library</h2><select id="stageFilter"><option value="">All stages</option></select></div><div id="artifactList" class="artifact-grid" style="margin-top:12px"></div></section></div>
 <script>
@@ -232,11 +235,15 @@ function render(d){data=d; $('project').textContent=d.project.name; $('sub').tex
  $('dot').style.color=$('dot').style.background; $('bar').style.width=d.progress.percent+'%'; $('pct').textContent=d.progress.percent+'%';
  $('research').textContent=d.research.status==='complete'?d.research.sources+' sources':d.research.status.replace('_',' '); $('questions').textContent=d.questions.answered+'/'+d.questions.total; $('gate').textContent=d.gate.status;
  $('next').textContent=d.next_action; $('todos').innerHTML=d.todos.map(t=>`<div class="todo ${t.status==='completed'?'done':t.status==='in_progress'?'now':''}"><span>${glyph[t.status]||'..'}</span><span>${esc(t.label)}</span></div>`).join('');
+ const run=d.autonomy||{}; const step=run.current_step;
+ $('runbook').innerHTML=step?`<div class="todo now"><span>${step.status==='running'?'>>':step.status==='failed'?'!':'?'}</span><span><b>${esc(step.title)}</b><br><span class="muted">${esc(step.detail)}</span></span></div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button onclick="runAction('approve','${step.id}')">Approve &amp; execute</button><button onclick="runReject('${step.id}')">Reject</button></div>`:'<div class="muted">All steps in this stage are complete.</div>';
  $('stages').innerHTML=d.stages.map(s=>`<div class="stage ${s.current?'current':''}" data-id="${s.id}"><span class="ico ${s.status==='complete'?'done':s.current?'now':s.status==='fail'?'bad':s.status==='skipped'?'skip':'wait'}">${glyph[s.status]||'..'}</span><span>${s.number}. ${esc(s.name)}</span><span class="gate">G${s.number} ${esc(s.gate_status)}</span></div>`).join('');
  document.querySelectorAll('.stage').forEach(el=>el.onclick=()=>{selected=el.dataset.id; detail()});
  $('warnings').textContent=d.warnings?.length?d.warnings.join(' - '):'None.'; detail();}
 async function loadArtifacts(){if(!data)return;const r=await fetch('/api/artifacts?project='+encodeURIComponent(data.project.id)+(selectedStage?'&stage='+encodeURIComponent(selectedStage):''));const d=await r.json();const rows=d.artifacts||[];const box=document.getElementById('artifactList');box.innerHTML=rows.map(a=>`<div class="artifact"><a href="${a.preview_url}" target="_blank">${esc(a.title)}</a><div class="meta">${esc(a.stage)} / ${esc(a.key)} · v${a.version}</div><span class="badge2 ${esc(a.status)}">${esc(a.status)}</span></div>`).join('')||'<div class="muted">No artifacts recorded yet.</div>';if(data) $('stageArtifacts').innerHTML=rows.length?rows.slice(0,5).map(a=>`<div><a href="${a.preview_url}" target="_blank">${esc(a.title)}</a></div>`).join(''):'No artifacts for this stage.';}
 let selectedStage='';
+async function runAction(action,step,reason){const r=await fetch('/api/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,step,reason})});const d=await r.json();if(d.status)render(d.status);else if(d.error)alert(d.error);}
+async function runReject(step){const reason=prompt('Reason for rejecting this step?');if(!reason)return;await runAction('reject',step,reason);}
 function detail(){if(!data)return;const s=data.stages.find(x=>x.id===(selected||data.stage.id));if(!s){document.getElementById('detail').textContent='No stage selected.';return}
  $('detail').innerHTML=`<div class="title" style="font-size:18px">${esc(s.name)}</div><div class="muted">Status: ${esc(s.status)} - Gate: ${esc(s.gate)} ${esc(s.gate_status)}</div><div class="muted" style="margin-top:8px">${s.current?'Current stage':'Not active'}</div>`;}
 function connect(){const es=new EventSource('/api/events'); es.onmessage=e=>render(JSON.parse(e.data)); es.onerror=()=>{es.close();setTimeout(connect,2000)}}
@@ -374,18 +381,58 @@ class Handler(BaseHTTPRequestHandler):
             except ForgeError as exc:
                 self._json({"ok": False, "error": str(exc)}, 400)
             return
+        if self.path == "/api/run":
+            try:
+                project, _ = active_project(self.config, None)
+                action = body.get("action")
+                step = body.get("step")
+                if action == "approve":
+                    if not step:
+                        raise ForgeError("step is required", "step")
+                    result = autonomy_engine.approve(
+                        project, step, body.get("reviewer") or "inspector"
+                    )
+                elif action == "reject":
+                    if not step:
+                        raise ForgeError("step is required", "step")
+                    result = autonomy_engine.reject(
+                        project, step, body.get("reason") or "rejected in inspector"
+                    )
+                elif action == "settings":
+                    result = {
+                        "ok": True,
+                        "settings": autonomy_engine.update_settings(project, body),
+                    }
+                    save_project(project)
+                elif action == "next":
+                    result = autonomy_engine.present(project)
+                else:
+                    raise ForgeError("action must be approve, reject, settings or next", "ui_run")
+                update_registry_row(self.config, project)
+                self._json({"ok": True, "result": result, "status": status_view(project)})
+            except ForgeError as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
         self._send(404, b"not found", "text/plain")
 
 
-def serve(
-    config: Config, ref: str | None = None, port: int = 8766, open_browser: bool = False
-) -> None:
+def make_server(
+    config: Config, ref: str | None = None, port: int = 8766
+) -> tuple[ThreadingHTTPServer, dict[str, Any]]:
     project, _ = active_project(config, ref)
     set_active(config, project)
     Handler.config = config
     Handler.initial = project["id"]
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    url = f"http://127.0.0.1:{port}/"
+    return server, project
+
+
+def serve(
+    config: Config, ref: str | None = None, port: int = 8766, open_browser: bool = False
+) -> None:
+    server, project = make_server(config, ref, port)
+    actual_port = server.server_address[1]
+    url = f"http://127.0.0.1:{actual_port}/"
     if open_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     print(f"Forge Run Inspector: {url}")

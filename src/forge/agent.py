@@ -1,0 +1,150 @@
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from .core import ForgeError, now, redact
+
+
+def executor(project: dict[str, Any] | None = None) -> str:
+    env = os.environ.get("FORGE_EXECUTOR")
+    if env:
+        return env.strip().lower()
+    if project:
+        configured = (project.get("autonomy") or {}).get("settings", {}).get("executor")
+        if configured:
+            return str(configured).strip().lower()
+    return "kilo"
+
+
+def kilo_command() -> str | None:
+    return shutil.which("kilo")
+
+
+def available() -> bool:
+    return executor() in ("kilo", "auto") and kilo_command() is not None
+
+
+def _windows_command(command: list[str]) -> list[str]:
+    if os.name != "nt" or not command:
+        return command
+    executable = shutil.which(command[0]) or command[0]
+    if Path(executable).suffix.lower() in (".cmd", ".bat"):
+        return ["cmd", "/c", executable, *command[1:]]
+    return command
+
+
+def workspace(project: dict[str, Any], step_id: str) -> Path:
+    root = Path(project["root"]) / ".forge" / "autonomy" / step_id
+    (root / "logs").mkdir(parents=True, exist_ok=True)
+    (root / "artifacts").mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def write_prompt(project: dict[str, Any], step_id: str, prompt: str) -> Path:
+    path = workspace(project, step_id) / "prompt.md"
+    path.write_text(prompt, encoding="utf-8")
+    return path
+
+
+def run_prompt(
+    project: dict[str, Any],
+    step_id: str,
+    prompt: str,
+    title: str,
+    timeout: int = 3600,
+) -> dict[str, Any]:
+    path = write_prompt(project, step_id, prompt)
+    mode = executor(project)
+    if mode == "manual" or (mode == "auto" and kilo_command() is None):
+        return {
+            "status": "manual",
+            "ok": False,
+            "prompt": str(path),
+            "message": "Manual executor selected. Run the prompt with an agent, then approve the step again.",
+            "timestamp": now(),
+        }
+    executable = kilo_command()
+    if not executable:
+        raise ForgeError(
+            "Kilo CLI is not available; set FORGE_EXECUTOR=manual or install Kilo",
+            "agent_unavailable",
+        )
+    instruction = (
+        "Read and execute the Forge step prompt at the absolute path below. "
+        "Follow it exactly. Do not modify .forge/project.json, .forge/events.jsonl or the artifact "
+        "registry directly. Write every required output into the step workspace.\n\n"
+        f"{path}"
+    )
+    command = [
+        executable,
+        "run",
+        "--format",
+        "json",
+        "--title",
+        f"Forge: {title}",
+        "--auto",
+        instruction,
+    ]
+    started = now()
+    try:
+        result = subprocess.run(
+            _windows_command(command),
+            cwd=str(project["root"]),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+        code = result.returncode
+        stdout = redact(result.stdout)
+        stderr = redact(result.stderr)
+    except subprocess.TimeoutExpired:
+        code = 124
+        stdout = ""
+        stderr = f"agent timed out after {timeout}s"
+    log = workspace(project, step_id) / "logs" / "agent.log"
+    log.write_text(
+        json.dumps(
+            {
+                "command": " ".join(command[:-1]),
+                "prompt": str(path),
+                "exit_code": code,
+                "stdout": stdout,
+                "stderr": stderr,
+                "started_at": started,
+                "finished_at": now(),
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    return {
+        "status": "complete" if code == 0 else "failed",
+        "ok": code == 0,
+        "exit_code": code,
+        "prompt": str(path),
+        "log": str(log),
+        "stdout_excerpt": stdout[-4000:],
+        "stderr_excerpt": stderr[-4000:],
+        "timestamp": now(),
+    }
+
+
+def read_output(project: dict[str, Any], step_id: str, name: str) -> Any:
+    path = workspace(project, step_id) / name
+    if not path.exists():
+        raise ForgeError(
+            f"agent did not write {name} in the step workspace: {path}",
+            "agent_output",
+        )
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError as exc:
+        raise ForgeError(f"agent output is not valid JSON: {path}: {exc}", "agent_output") from exc
