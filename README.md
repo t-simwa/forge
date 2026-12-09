@@ -244,7 +244,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 26 passing, including the full 16-stage lifecycle and evidence-bound approvals |
+| Unit and integration tests | 31 passing, including the full 16-stage lifecycle, evidence binding and independent verification |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |
@@ -287,4 +287,5 @@ CI, release and repeatable delivery.
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
+
 

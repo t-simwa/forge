@@ -29,6 +29,7 @@ Forge computes the next step for the current stage:
 | `questions` | Agent/user researches recommendations; the user answers. |
 | `implementation` | Agent creates real code and tests; Forge runs validation. |
 | `artifacts` | Agent writes every required artifact; Forge validates, versions and approves. |
+| `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; critical findings block. |
 | `repository` | Git init, private GitHub repo, push, ruleset, secret scanning and Dependabot. |
 | `ci` | Stack-aware workflow, Dockerfile and ignore files; commit and push. |
 | `publish` | Tag, push, release notes and GitHub release. |
@@ -85,6 +86,9 @@ manual output.
 - Gates and step approvals are bound to an evidence packet containing the commit, tree hash, artifact
   hashes, environment, command checks, reviewer and expiry. A changed artifact, stale commit or
   expired/consumed approval is rejected.
+- The build stage runs an independent verifier after artifacts. It receives a read-only copy of the
+  project and the spec, tests and evidence, not the implementer's narrative. Critical findings block
+  the gate. Any modification to the review copy invalidates the verification.
 
 ## GitHub and CI
 

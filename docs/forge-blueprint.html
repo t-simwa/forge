@@ -2607,6 +2607,10 @@ checkpoint.</p>
 <td>Agent writes every required artifact; Forge validates, versions and approves.</td>
 </tr>
 <tr>
+<td><code>verification</code></td>
+<td>A separate verifier reviews the spec, code, tests and evidence in a read-only copy; critical findings block.</td>
+</tr>
+<tr>
 <td><code>repository</code></td>
 <td>Git init, private GitHub repo, push, ruleset, secret scanning and Dependabot.</td>
 </tr>
@@ -2669,6 +2673,12 @@ manual output.</p>
 <li>Documentation stages record an artifact audit as evidence.</li>
 <li>Build, verification, production, release and operate run the stack commands.</li>
 <li>A gate requires approved artifacts and evidence.</li>
+<li>Gates and step approvals are bound to an evidence packet containing the commit, tree hash, artifact
+hashes, environment, command checks, reviewer and expiry. A changed artifact, stale commit or
+expired/consumed approval is rejected.</li>
+<li>The build stage runs an independent verifier after artifacts. It receives a read-only copy of the
+project and the spec, tests and evidence, not the implementer's narrative. Critical findings block
+the gate. Any modification to the review copy invalidates the verification.</li>
 </ul>
 <h2 id="github-and-ci">GitHub and CI</h2>
 <p>The repository step creates a private repository and applies:</p>

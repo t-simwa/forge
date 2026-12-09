@@ -84,6 +84,7 @@ def artifact_snapshot(project: dict[str, Any], stage: str) -> list[dict[str, Any
                     "version": latest["version"],
                     "status": latest["status"],
                     "sha256": latest["sha256"],
+                    "path": latest.get("path"),
                     "file_sha256": file_digest(path) if path.exists() else None,
                     "approved_at": (latest.get("approved") or {}).get("at"),
                     "approved_by": (latest.get("approved") or {}).get("by"),

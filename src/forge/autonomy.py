@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from . import agent, github, stacks, toolchain
+from . import agent, github, stacks, toolchain, verification
 from . import evidence as evidence_store
 from .artifacts import add_artifact, gate_ready, specs_for
 from .artifacts import approve as approve_artifact
@@ -24,6 +24,7 @@ STEP_KINDS = {
     "questions",
     "implementation",
     "artifacts",
+    "verification",
     "repository",
     "ci",
     "publish",
@@ -154,6 +155,17 @@ def _candidates(project: dict[str, Any], stage: Stage) -> list[dict[str, Any]]:
                 "Write every required artifact to its standard, validate it and attach provenance.",
             )
         )
+    if stage.id == "build":
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "verification",
+                "verification",
+                "Run independent verification",
+                "A separate reviewer checks the implementation against the specification, evidence and trust boundary in a read-only copy.",
+            )
+        )
     if stage.id == "plan":
         rows.append(
             _step(
@@ -262,6 +274,9 @@ def _condition_done(project: dict[str, Any], step: dict[str, Any]) -> bool:
     if key == "artifacts":
         row = artifact_audit(project, stage)["stages"][0]
         return bool(row["ok"])
+    if key == "verification":
+        result = state.get("verification") or {}
+        return result.get("verdict") == "pass" and int(result.get("critical", 0)) == 0
     if key == "repository":
         repository = project.get("repository", {})
         return repository.get("status") == "ready" and bool(repository.get("pushed_at"))
@@ -552,9 +567,13 @@ def _repair_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage, 
 
 
 def _run_agent(
-    project: dict[str, Any], step: dict[str, Any], stage: Stage, prompt: str
+    project: dict[str, Any],
+    step: dict[str, Any],
+    stage: Stage,
+    prompt: str,
+    cwd: Path | None = None,
 ) -> dict[str, Any]:
-    result = agent.run_prompt(project, step["id"], prompt, step["title"])
+    result = agent.run_prompt(project, step["id"], prompt, step["title"], cwd=cwd)
     step["result"] = {
         k: v for k, v in result.items() if k not in ("stdout_excerpt", "stderr_excerpt")
     }
@@ -745,6 +764,71 @@ def _execute_artifacts(
     return {"ok": True, "artifacts": entries, "evidence": evidence, "agent": result}
 
 
+def _execute_verification(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage
+) -> dict[str, Any]:
+    state = ensure_stage_state(project, stage.id)
+    tasks = (project.get("delivery") or {}).get("tasks", [])
+    if not tasks or not all(task.get("status") == "complete" for task in tasks):
+        raise ForgeError(
+            "independent verification requires all delivery tasks to be complete",
+            "verification_tasks",
+        )
+    result_path = Path(step["workspace"]) / "verification.json"
+    if not result_path.exists():
+        prepared = verification.prepare(project, step, stage.id)
+        step["review_root"] = str(prepared["root"])
+        step["review_hash"] = prepared["before"]
+        agent_result = _run_agent(project, step, stage, prepared["prompt"], cwd=prepared["root"])
+        if agent_result.get("status") == "manual":
+            return agent_result
+        after = verification.hash_tree(prepared["root"])
+        if after != prepared["before"]:
+            raise ForgeError(
+                "verifier modified the read-only review copy; verification rejected",
+                "verification_readonly",
+            )
+    elif step.get("review_root") and Path(step["review_root"]).exists():
+        after = verification.hash_tree(Path(step["review_root"]))
+        if step.get("review_hash") and after != step["review_hash"]:
+            raise ForgeError(
+                "verifier modified the read-only review copy; verification rejected",
+                "verification_readonly",
+            )
+    result = verification.read_result(project, step)
+    checked = verification.validate_result(result)
+    state["verification"] = {
+        "verdict": checked["verdict"],
+        "critical": checked["critical"],
+        "findings": checked["findings"],
+        "reviewer": result.get("reviewer", "independent-verifier"),
+        "reviewed_at": result.get("reviewed_at", now()),
+        "reviewed_commit": result.get("reviewed_commit"),
+        "review_packet": str(Path(step["workspace"]) / "review-packet.json"),
+        "review_root_hash": step.get("review_hash"),
+        "ok": checked["ok"],
+        "errors": checked["errors"],
+    }
+    if not checked["ok"]:
+        raise ForgeError(
+            "independent verification failed: " + "; ".join(checked["errors"]),
+            "verification_failed",
+        )
+    evidence_entry = record_evidence(
+        project,
+        stage.id,
+        {
+            "command": "forge verify --independent",
+            "cwd": project["root"],
+            "exit_code": 0,
+            "stdout": json.dumps(result, indent=2)[:8000],
+            "stderr": "",
+            "kind": "verification",
+        },
+    )
+    return {"ok": True, "verification": result, "evidence": evidence_entry}
+
+
 def _execute_questions(
     project: dict[str, Any], step: dict[str, Any], stage: Stage
 ) -> dict[str, Any]:
@@ -898,6 +982,7 @@ def _dispatch(project: dict[str, Any], step: dict[str, Any]) -> dict[str, Any]:
         "questions": _execute_questions,
         "implementation": _execute_implementation,
         "artifacts": _execute_artifacts,
+        "verification": _execute_verification,
         "repository": _execute_repository,
         "ci": _execute_ci,
         "publish": _execute_publish,

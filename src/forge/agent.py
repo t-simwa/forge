@@ -57,6 +57,7 @@ def run_prompt(
     prompt: str,
     title: str,
     timeout: int = 3600,
+    cwd: Path | None = None,
 ) -> dict[str, Any]:
     path = write_prompt(project, step_id, prompt)
     mode = executor(project)
@@ -94,7 +95,7 @@ def run_prompt(
     try:
         result = subprocess.run(
             _windows_command(command),
-            cwd=str(project["root"]),
+            cwd=str(cwd or project["root"]),
             capture_output=True,
             text=True,
             encoding="utf-8",

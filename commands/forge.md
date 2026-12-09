@@ -1,4 +1,4 @@
----
+﻿---
 description: Forge — research-first, spec-driven, step-approved autonomous product engineering from idea to production
 ---
 
@@ -96,13 +96,14 @@ Runbook step order:
 2. `questions` — research-backed decisions.
 3. `implementation` — real code and tests (build stage).
 4. `artifacts` — every required artifact.
-5. `repository` — private GitHub repo and protections (plan stage).
-6. `ci` — stack-aware CI and security baseline (build stage).
-7. `publish` — verified release (release stage).
-8. `deploy` — local Docker baseline (operate stage).
-9. `evidence` — validation receipts.
-10. `gate` — evidence-gated decision.
-11. `advance` — checkpoint and next stage.
+5. `verification` — a separate read-only review; critical findings block.
+6. `repository` — private GitHub repo and protections (plan stage).
+7. `ci` — stack-aware CI and security baseline (build stage).
+8. `publish` — verified release (release stage).
+9. `deploy` — local Docker baseline (operate stage).
+10. `evidence` — validation receipts.
+11. `gate` — evidence-gated decision.
+12. `advance` — checkpoint and next stage.
 
 ## Step 4 — Research quality
 
@@ -272,3 +273,4 @@ forge --json upgrade <project>
 - Never claim a visual, browser, test or deployment check without evidence.
 - Never use Kilo `todowrite` for Forge stages. The Forge runbook and inspector are the current todo surface.
 - Never edit state files manually when a CLI command exists.
+

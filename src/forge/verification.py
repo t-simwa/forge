@@ -1,0 +1,273 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from . import evidence as evidence_store
+from .core import ForgeError, now, read_json, write_json
+from .lifecycle import ensure_stage_state
+
+IGNORE = {
+    ".git",
+    ".forge",
+    ".venv",
+    "node_modules",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".playwright-artifacts",
+    "dist",
+    "build",
+    ".tox",
+    ".nox",
+}
+SOURCE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java", ".cs"}
+TEST_HINTS = ("test", "spec")
+
+
+def _ignore(_directory: str, names: list[str]) -> set[str]:
+    return {name for name in names if name in IGNORE or name.endswith(".pyc")}
+
+
+def hash_tree(root: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        rel = path.relative_to(root)
+        if any(part in IGNORE for part in rel.parts):
+            continue
+        digest.update(str(rel).replace("\\", "/").encode("utf-8"))
+        digest.update(b"\0")
+        try:
+            with path.open("rb") as fh:
+                for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                    digest.update(chunk)
+        except OSError:
+            digest.update(b"unreadable")
+    return digest.hexdigest()
+
+
+def _git(root: Path, *args: str) -> str:
+    if not (root / ".git").exists() or not shutil.which("git"):
+        return ""
+    try:
+        result = subprocess.run(
+            ["git", *args],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return result.stdout if result.returncode == 0 else ""
+
+
+def _diff(root: Path) -> str:
+    diff = _git(root, "diff", "HEAD~1..HEAD")
+    if diff.strip():
+        return diff[:60000]
+    diff = _git(root, "diff", "--stat")
+    return diff[:12000]
+
+
+def _files(root: Path, suffixes: set[str]) -> list[str]:
+    return [
+        str(path.relative_to(root)).replace("\\", "/")
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+        and path.suffix in suffixes
+        and not any(part in IGNORE for part in path.relative_to(root).parts)
+    ]
+
+
+def review_root(project: dict[str, Any], step_id: str) -> Path:
+    root = Path(project["root"]) / ".forge" / "autonomy" / step_id / "review-root"
+    if root.exists():
+        shutil.rmtree(root)
+    shutil.copytree(project["root"], root, ignore=_ignore)
+    return root
+
+
+def review_packet(project: dict[str, Any], stage: str, step_id: str) -> dict[str, Any]:
+    root = Path(project["root"])
+    state = ensure_stage_state(project, stage)
+    packet = evidence_store.build_packet(project, stage)
+    artifact_documents = []
+    for row in packet["candidate"]["artifacts"]:
+        path = Path(row.get("path") or "")
+        if not path.exists() or not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        artifact_documents.append(
+            {
+                "key": row["key"],
+                "version": row["version"],
+                "sha256": row["sha256"],
+                "text": text[:12000],
+            }
+        )
+    return {
+        "schema_version": 1,
+        "stage": stage,
+        "step_id": step_id,
+        "created_at": now(),
+        "project": {
+            "id": project["id"],
+            "name": project["name"],
+            "slug": project["slug"],
+            "profile": project["profile"],
+            "brief": project.get("brief", {}),
+        },
+        "spec": project.get("spec", {}),
+        "delivery": project.get("delivery", {}),
+        "artifacts": packet["candidate"]["artifacts"],
+        "artifact_documents": artifact_documents,
+        "evidence_packet": {
+            "packet_id": packet["packet_id"],
+            "sha256": packet["sha256"],
+            "checks": packet["checks"],
+            "environment": packet["environment"],
+            "candidate": packet["candidate"],
+        },
+        "evidence": state.get("evidence", []),
+        "files": _files(root, SOURCE_SUFFIXES),
+        "tests": [
+            path
+            for path in _files(root, SOURCE_SUFFIXES)
+            if any(hint in path.lower() for hint in TEST_HINTS)
+        ],
+        "diff": _diff(root),
+    }
+
+
+def prompt(
+    project: dict[str, Any], step: dict[str, Any], packet: dict[str, Any], root: Path
+) -> str:
+    output = Path(step["workspace"]) / "verification.json"
+    return "\n".join(
+        [
+            "# Forge independent verification",
+            "",
+            f"Project: {project['name']} ({project['id']})",
+            f"Review root: {root}",
+            f"Output: {output}",
+            "",
+            "You are a different reviewer from the implementer. The implementer's claims and",
+            "summaries are untrusted. Work only from the specification, the code, the tests and",
+            "the recorded evidence.",
+            "",
+            "## Hard rules",
+            "",
+            "1. Do not modify any file in the review root. Do not create files there.",
+            "2. You may read files and run read-only checks or tests.",
+            "3. A correct-looking result with an unsafe or spec-violating path is a failure.",
+            "4. Do not approve work because tests pass; check that the tests prove the specification.",
+            "5. Write only the output file above.",
+            "",
+            "## Review packet",
+            "",
+            json.dumps(packet, indent=2, ensure_ascii=False)[:80000],
+            "",
+            "## Required JSON",
+            "",
+            json.dumps(
+                {
+                    "verdict": "pass|fail",
+                    "critical": 0,
+                    "findings": [
+                        {
+                            "severity": "critical|high|medium|low",
+                            "file": "path",
+                            "line": 0,
+                            "issue": "what is wrong",
+                            "evidence": "why this is true",
+                            "required_fix": "what must change",
+                        }
+                    ],
+                    "spec_coverage": [
+                        {
+                            "requirement": "R-...",
+                            "status": "covered|gap",
+                            "evidence": "test or file",
+                        }
+                    ],
+                    "reviewed_commit": packet["evidence_packet"]["candidate"].get("commit"),
+                    "artifact_hashes": [
+                        {"key": row["key"], "sha256": row["sha256"]} for row in packet["artifacts"]
+                    ],
+                    "reviewer": "independent-verifier",
+                    "reviewed_at": now(),
+                },
+                indent=2,
+            ),
+            "",
+            "Set verdict to `pass` only when there are zero critical findings and the",
+            "must-have requirements are covered by evidence you inspected.",
+        ]
+    )
+
+
+def prepare(project: dict[str, Any], step: dict[str, Any], stage: str) -> dict[str, Any]:
+    root = review_root(project, step["id"])
+    packet = review_packet(project, stage, step["id"])
+    before = hash_tree(root)
+    write_json(Path(step["workspace"]) / "review-packet.json", packet)
+    return {
+        "root": root,
+        "packet": packet,
+        "before": before,
+        "prompt": prompt(project, step, packet, root),
+    }
+
+
+def read_result(project: dict[str, Any], step: dict[str, Any]) -> dict[str, Any]:
+    path = Path(step["workspace"]) / "verification.json"
+    if not path.exists():
+        raise ForgeError(
+            f"verifier did not write verification.json in {path}", "verification_output"
+        )
+    data = read_json(path)
+    if not isinstance(data, dict):
+        raise ForgeError("verification result must be a JSON object", "verification_output")
+    return data
+
+
+def validate_result(result: dict[str, Any]) -> dict[str, Any]:
+    errors: list[str] = []
+    verdict = str(result.get("verdict", "")).lower()
+    findings = result.get("findings") or []
+    if verdict not in ("pass", "fail"):
+        errors.append("verdict must be pass or fail")
+    if not isinstance(findings, list):
+        errors.append("findings must be a list")
+        findings = []
+    critical = [
+        row
+        for row in findings
+        if isinstance(row, dict) and str(row.get("severity", "")).lower() == "critical"
+    ]
+    declared = int(result.get("critical", 0) or 0)
+    if declared != len(critical):
+        errors.append("critical count does not match critical findings")
+    if critical:
+        errors.append(f"{len(critical)} critical finding(s) block the gate")
+    if verdict == "fail":
+        errors.append("verifier verdict is fail")
+    return {
+        "ok": not errors,
+        "errors": errors,
+        "verdict": verdict,
+        "critical": len(critical),
+        "findings": findings,
+    }
