@@ -1,0 +1,3059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge Autonomous Delivery Review</title>
+<style>
+:root {
+  --ink:#17202c; --navy:#0f2039; --deep:#0b1524; --gold:#b7862f;
+  --paper:#f7f3ea; --panel:#fffdf8; --line:#cfd8e3; --muted:#5b6878;
+  --red:#9b2c2c; --green:#1f6b45; --blue:#1f4e79;
+}
+* { box-sizing:border-box; }
+html { background:#e8e3d8; }
+body {
+  margin:0; color:var(--ink); background:var(--paper);
+  font:11.2pt/1.62 Georgia, "Times New Roman", serif;
+}
+.cover {
+  min-height: 250mm; padding: 30mm 22mm 20mm;
+  background: radial-gradient(circle at 82% 18%, #3a2a46 0, transparent 30%),
+              linear-gradient(135deg, #09111e 0%, #0f2039 52%, #1d2e4c 100%);
+  color:#fff; page-break-after: always; position: relative;
+}
+.cover:after {
+  content:""; position:absolute; left:0; right:0; bottom:0; height:7px;
+  background:linear-gradient(90deg,var(--gold),#e4c27b,var(--gold));
+}
+.eyebrow { color:#d9bf86; letter-spacing:.18em; text-transform:uppercase; font:10pt/1.4 "Segoe UI",sans-serif; }
+.cover h1 { font-size:38pt; line-height:1.05; margin:14mm 0 6mm; max-width:160mm; letter-spacing:-.02em; }
+.cover .sub { font-size:16pt; line-height:1.4; color:#dce7f4; max-width:150mm; }
+.cover .meta { margin-top:24mm; display:grid; grid-template-columns:1fr 1fr; gap:4mm 12mm; font:10pt/1.5 "Segoe UI",sans-serif; color:#dce7f4; }
+.cover .badge { display:inline-block; margin-top:8mm; padding:3mm 5mm; border:1px solid #8f7440; color:#f1dfb9; font:9pt/1.4 "Segoe UI",sans-serif; letter-spacing:.08em; text-transform:uppercase; }
+.cover .footer { position:absolute; left:22mm; right:22mm; bottom:16mm; font:8.5pt/1.5 "Segoe UI",sans-serif; color:#aebdd0; }
+main { max-width: 1000px; margin:0 auto; padding: 0 18mm 18mm; }
+.toc { page-break-after: always; padding-top: 12mm; }
+.toc h2 { border-bottom:2px solid var(--gold); }
+.toc ol { columns:2; column-gap:12mm; padding-left:7mm; font:10pt/1.7 "Segoe UI",sans-serif; }
+.toc li { break-inside:avoid; margin-bottom:1.2mm; }
+.toc a { color:var(--navy); text-decoration:none; }
+h1 { font-size:26pt; line-height:1.1; color:var(--navy); margin:0 0 8mm; }
+h2 { font-size:18pt; line-height:1.2; color:var(--navy); border-bottom:2px solid var(--gold);
+      padding-bottom:2mm; margin:10mm 0 5mm; page-break-before: always; }
+h2:first-of-type { page-break-before: auto; }
+h3 { font-size:13pt; color:var(--deep); margin:7mm 0 2.5mm; }
+h4 { font-size:11pt; color:var(--blue); margin:5mm 0 2mm; }
+p { margin:0 0 3.2mm; }
+ul, ol { margin:0 0 3.5mm 5mm; padding-left:4mm; }
+li { margin-bottom:1.4mm; }
+a { color:#174a8b; text-decoration:none; border-bottom:1px solid #b9c9dd; }
+strong { color:#0d1b2e; }
+blockquote { margin:4mm 0; padding:3mm 5mm; background:#f0eadc; border-left:4px solid var(--gold); color:#3b3529; }
+code { font-family:Consolas, "Cascadia Mono", monospace; font-size:.88em; background:#ece7db; padding:.3mm 1.2mm; border-radius:2px; }
+pre { background:#0c1726; color:#e9f0f9; padding:4mm; overflow:auto; border-left:4px solid var(--gold);
+      font:8.6pt/1.5 Consolas,"Cascadia Mono",monospace; page-break-inside:avoid; margin:3mm 0 5mm; }
+pre code { background:transparent; padding:0; color:inherit; }
+table { width:100%; border-collapse:collapse; margin:3mm 0 6mm; background:var(--panel);
+         font:8.6pt/1.45 "Segoe UI",sans-serif; page-break-inside:auto; }
+thead { display:table-header-group; }
+tr { page-break-inside:avoid; }
+th { background:var(--navy); color:#fff; text-align:left; padding:2.2mm 2.4mm; font-weight:600; }
+td { border:1px solid var(--line); padding:1.8mm 2.2mm; vertical-align:top; }
+tbody tr:nth-child(even) td { background:#faf7ef; }
+hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
+.small { font-size:9pt; color:var(--muted); }
+@media print {
+  html, body { background:#fff; }
+  main { max-width:none; padding:0 6mm 8mm; }
+  .cover { min-height:267mm; margin:-10mm -6mm 0; padding:32mm 20mm 22mm; }
+  .toc { padding-top:4mm; }
+  h2 { break-before:page; }
+  table, pre, blockquote { break-inside:avoid; }
+  a { color:#174a8b; }
+}
+</style>
+</head>
+<body>
+<section class="cover">
+  <div class="eyebrow">Forge · Autonomy · Delivery · UX</div>
+  <h1>Forge Autonomous Delivery Review</h1>
+  <div class="sub">From a step-approved control plane to a professional software factory</div>
+  <div class="badge">Decision brief · 9 December 2026</div>
+  <div class="meta">
+    <div><b>Prepared for</b><br>Ted Simwa</div>
+    <div><b>Version</b><br>1.0</div>
+    <div><b>Scope</b><br>Architecture, autonomy, verification, security, delivery, operations and Kilo UX</div>
+    <div><b>Evidence</b><br>Local code audit, 22 tests, 40-repository deep dive, 500-repository screen</div>
+  </div>
+  <div class="footer">Private working document. Recommendations are prioritized for a 30/60/90 execution window.</div>
+</section>
+<main>
+<section class="toc">
+  <h2>Contents</h2>
+  <ol><li><a href="#sec-1">Document control</a></li>
+<li><a href="#sec-2">Executive summary</a></li>
+<li><a href="#sec-3">Method and evidence</a></li>
+<li><a href="#sec-4">What Forge does today</a></li>
+<li><a href="#sec-5">Current-state audit</a></li>
+<li><a href="#sec-6">What industry professionals actually do</a></li>
+<li><a href="#sec-7">External project analysis</a></li>
+<li><a href="#sec-8">Target design: Forge Autonomous Delivery System 1.0</a></li>
+<li><a href="#sec-9">Prioritized improvement backlog</a></li>
+<li><a href="#sec-10">Kilo CLI user experience</a></li>
+<li><a href="#sec-11">Security, trust and governance</a></li>
+<li><a href="#sec-12">Quality, evaluation and evidence</a></li>
+<li><a href="#sec-13">Roadmap</a></li>
+<li><a href="#sec-14">Cost and model strategy</a></li>
+<li><a href="#sec-15">Migration and compatibility</a></li>
+<li><a href="#sec-16">Risks and mitigations</a></li>
+<li><a href="#sec-17">Pilot and acceptance plan</a></li>
+<li><a href="#sec-18">Appendix A — Forty-repository shortlist</a></li>
+<li><a href="#sec-19">Appendix B — Standards and sources</a></li>
+<li><a href="#sec-20">Appendix C — Proposed schemas</a></li>
+<li><a href="#sec-21">Appendix D — Target command surface</a></li>
+<li><a href="#sec-22">Appendix E — Glossary</a></li></ol>
+</section>
+<h1>Forge Autonomous Delivery Review</h1>
+<p><strong>From a step-approved control plane to a professional software factory</strong></p>
+<p>Version 1.0 · 9 December 2026</p>
+<p>Prepared for Ted Simwa</p>
+<hr />
+<h2 id="sec-1">Document control</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Subject</td>
+<td>Forge 0.3.0 and its Kilo CLI integration</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Architecture, autonomy, verification, security, delivery, operations and UX</td>
+</tr>
+<tr>
+<td>Evidence</td>
+<td>Local code audit, 22 passing tests, 40-repository deep dive, 500-repository screen, current industry guidance</td>
+</tr>
+<tr>
+<td>Audience</td>
+<td>Founder, senior engineer and implementation partner</td>
+</tr>
+<tr>
+<td>Decision requested</td>
+<td>Approve a 30/60/90 plan and a v1.0 target architecture</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="sec-2">1. Executive summary</h2>
+<p>Forge has crossed an important line. It is no longer a prompt collection or a document generator. It is a working control plane that can:</p>
+<ul>
+<li>hold a project state across sessions;</li>
+<li>present a stage-gated lifecycle;</li>
+<li>ask for cited research before decisions;</li>
+<li>record decisions and artifacts;</li>
+<li>run a step-approved autonomous runbook;</li>
+<li>invoke a coding agent or a manual executor;</li>
+<li>create a private GitHub repository;</li>
+<li>generate CI and Docker baselines;</li>
+<li>run validation and record evidence;</li>
+<li>release, and inspect the project in a web or desktop UI.</li>
+</ul>
+<p>That is a real foundation. It is not yet the product described in the goal: a system that can produce a complete software product to a professional standard, end to end, with the same rigour a senior team applies.</p>
+<p>The central gap is not “more autonomy.” It is <strong>independence and specificity</strong>:</p>
+<ol>
+<li>The agent that writes the code also writes the tests and often judges the result.</li>
+<li>Evidence is recorded, but it is not tightly bound to a commit, an artifact hash and an approval.</li>
+<li>The implementation step is one large prompt, not a task graph executed in isolated worktrees with TDD and review.</li>
+<li>The GitHub path pushes directly and relies on an admin bypass, rather than shipping through reviewed pull requests.</li>
+<li>Security, accessibility, performance, mutation testing, SBOM and provenance are mostly artifact expectations, not tool-backed gates.</li>
+<li>The agent has no structural context plane: no code graph, no live documentation, no impact analysis and no durable handoff.</li>
+<li>The Kilo CLI UX is still “run a command and read a JSON-shaped result,” not an approval workstation.</li>
+</ol>
+<p>The recommended direction is a <strong>five-plane Forge</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Plane</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Control</td>
+<td>Project, stage, runbook, policy, approvals and checkpointing</td>
+</tr>
+<tr>
+<td>Context</td>
+<td>Code graph, docs, decisions, memory and handoff</td>
+</tr>
+<tr>
+<td>Execution</td>
+<td>Task graph, worktrees, agents, tools and sandboxes</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td>Independent tests, review, security, contract, browser and performance evidence</td>
+</tr>
+<tr>
+<td>Delivery</td>
+<td>PRs, CI, provenance, release, deploy and operations</td>
+</tr>
+</tbody>
+</table>
+<p>The 30/60/90 plan in Section 11 turns this into a sequence. The v1.0 exit condition is simple: <strong>Forge can take three different pilot products from idea to a reviewed, evidenced, deployable release without the human having to rescue the process.</strong></p>
+<hr />
+<h2 id="sec-3">2. Method and evidence</h2>
+<h3>2.1 Local audit</h3>
+<p>The review inspected the Forge repository at <code>D:\Projects\forge</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python source</td>
+<td>26 modules, approximately 6,328 lines</td>
+</tr>
+<tr>
+<td>Tests</td>
+<td>22 passing</td>
+</tr>
+<tr>
+<td>Lifecycle</td>
+<td>16 stages, 16 gates, four profiles</td>
+</tr>
+<tr>
+<td>State</td>
+<td>JSON project state, hash-chained event log, checkpoints</td>
+</tr>
+<tr>
+<td>Runbook</td>
+<td>11 step kinds, step approval, three repair attempts</td>
+</tr>
+<tr>
+<td>Delivery</td>
+<td>private GitHub repository creation, stack-aware CI, Docker baseline</td>
+</tr>
+<tr>
+<td>Interfaces</td>
+<td>CLI, web inspector, pywebview desktop</td>
+</tr>
+</tbody>
+</table>
+<p>The audit focused on the actual behaviour of <code>autonomy.py</code>, <code>agent.py</code>, <code>github.py</code>, <code>artifacts.py</code>, <code>delivery.py</code>, <code>toolchain.py</code>, <code>stacks.py</code>, <code>ui.py</code> and <code>cli.py</code>, not only the documentation.</p>
+<h3>2.2 External benchmark</h3>
+<p>The review then examined:</p>
+<ul>
+<li>the local SDD Engine (27 playbooks, 214 gated stages, extension/preset/overlay model);</li>
+<li>Superpowers (MIT), Matt Pocock’s skills (MIT), Anthropic’s Agent Skills, GitHub Spec Kit, OpenSpec;</li>
+<li>n8n (Sustainable Use License), Ponytail (MIT), gstack, Open Code Review, Cloudflare’s security-audit skill, Strix;</li>
+<li>Graphify, Context7, codebase-memory-mcp, Headroom, Playwright, Chrome DevTools MCP and Cypress;</li>
+<li>Dify, CrewAI, DeerFlow, herdr and LiteLLM;</li>
+<li>Sentry, Prometheus, Plane and the FastAPI full-stack template;</li>
+<li>the 500-repository landscape in <code>D:\Projects\trending-github-projects\repo-landscape-2026</code>.</li>
+</ul>
+<p>Forty repositories received a structured read; all 500 were screened by category, description, relevance score and adoption risk. The full shortlist is in Appendix A.</p>
+<h3>2.3 Industry guidance</h3>
+<p>The recommendations are aligned with:</p>
+<ul>
+<li>NIST SSDF and its generative-AI community profile;</li>
+<li>OWASP SAMM guidance for AI-assisted development;</li>
+<li>OWASP’s AI Agent Security Cheat Sheet;</li>
+<li>AWS guidance on secure AI-generated code and agent autonomy;</li>
+<li>Microsoft’s agentic software delivery primitives and agent operational standards;</li>
+<li>Home Office and Australian government guidance on AI-assisted engineering and agentic AI;</li>
+<li>SLSA, CycloneDX, CISA’s 2026 SBOM minimum elements and GitHub artifact attestations;</li>
+<li>OpenTelemetry GenAI semantic conventions for agent traces;</li>
+<li>current agent-evaluation practice from Anthropic, OpenAI, Google and LangChain.</li>
+</ul>
+<p>The key conclusion from that body of work is consistent: <strong>generation and acceptance must be separated, approvals must be bound to the exact artifact and action, and deterministic checks must sit underneath any model-based judgement.</strong></p>
+<hr />
+<h2 id="sec-4">3. What Forge does today</h2>
+<h3>3.1 Current architecture</h3>
+<pre><code class="language-text">+------------------------------ Kilo CLI / Web / Desktop ------------------------------+
+|  /forge command          forge CLI              web inspector        desktop window  |
++------------------------------------+-------------------------------------------------+
+                                     |
+                         +-----------v-----------+
+                         |       Forge state     |
+                         | project.json          |
+                         | events.jsonl          |
+                         | checkpoints           |
+                         | artifact registry     |
+                         | autonomy runbook      |
+                         +-----------+-----------+
+                                     |
+       +-----------------------------+-----------------------------+
+       |                             |                             |
++------v------+              +-------v-------+             +-------v-------+
+| Lifecycle   |              | Research and  |             | Delivery      |
+| 16 stages   |              | questions     |             | plan/tasks    |
+| gates       |              | recommendations|            | evidence      |
++------+------+              +-------+-------+             +-------+-------+
+       |                             |                             |
+       +-----------------------------+-----------------------------+
+                                     |
+                         +-----------v-----------+
+                         |  Autonomy runbook     |
+                         |  research             |
+                         |  questions            |
+                         |  implementation       |
+                         |  artifacts            |
+                         |  repository / CI      |
+                         |  publish / deploy     |
+                         |  evidence / gate      |
+                         |  advance              |
+                         +-----+-----------+-----+
+                               |           |
+                    +----------v--+     +--v-----------+
+                    | Kilo agent  |     | Toolchain    |
+                    | or manual   |     | git, gh,     |
+                    | executor    |     | pytest, npm, |
+                    |             |     | Docker       |
+                    +-------------+     +--------------+
+</code></pre>
+<h3>3.2 The lifecycle</h3>
+<p>Forge defines 16 stages:</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Stage</th>
+<th>Main question</th>
+<th>Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Intake</td>
+<td>What is being built and why?</td>
+<td>G0</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Opportunity</td>
+<td>Is the problem real and valuable?</td>
+<td>G1</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Users</td>
+<td>Who has the job and what constraints exist?</td>
+<td>G2</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Feasibility</td>
+<td>Can we build and operate it lawfully?</td>
+<td>G3</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Business case</td>
+<td>Is the value worth the cost?</td>
+<td>G4</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Constitution</td>
+<td>What standards govern the work?</td>
+<td>G5</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Requirements</td>
+<td>What must be true, testably?</td>
+<td>G6</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Architecture</td>
+<td>What boundaries and decisions shape the system?</td>
+<td>G7</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Security</td>
+<td>What can go wrong and how is it controlled?</td>
+<td>G8</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Data</td>
+<td>What data, contracts and migrations exist?</td>
+<td>G9</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Plan</td>
+<td>How will the work be delivered?</td>
+<td>G10</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Build</td>
+<td>Does the real implementation exist?</td>
+<td>G11</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Verification</td>
+<td>Does it meet the specification?</td>
+<td>G12</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Production</td>
+<td>Can it be operated safely?</td>
+<td>G13</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Release</td>
+<td>Can the exact verified artifact ship?</td>
+<td>G14</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Operate</td>
+<td>Is it measured, supported and improved?</td>
+<td>G15</td>
+</tr>
+</tbody>
+</table>
+<p>The four profiles are prototype, product, regulated and brownfield. Every profile uses the same artifacts and gates; the prototype profile skips some stages.</p>
+<h3>3.3 The step-approved runbook</h3>
+<p>The runbook is the most important recent addition. Each stage is decomposed into:</p>
+<ol>
+<li>Research</li>
+<li>Questions</li>
+<li>Implementation (build only)</li>
+<li>Artifacts</li>
+<li>Repository (plan only)</li>
+<li>CI (build only)</li>
+<li>Publish (release only)</li>
+<li>Deploy (operate only)</li>
+<li>Evidence</li>
+<li>Gate</li>
+<li>Advance</li>
+</ol>
+<p>Each step has a status, an approval record, attempts, a workspace and a result. The current runbook uses an approval-per-step model. A rejected step pauses the project; a failed agent step gets up to three repair attempts.</p>
+<p>The executor is the installed Kilo CLI by default. It writes a prompt into <code>.forge/autonomy/&lt;step-id&gt;/prompt.md</code>, runs the agent in the project root, captures the log and validates expected outputs. Manual mode writes the prompt without launching an agent.</p>
+<h3>3.4 State, artifacts and evidence</h3>
+<p>Forge stores:</p>
+<ul>
+<li><code>project.json</code> — current state;</li>
+<li><code>events.jsonl</code> — a hash-chained event history;</li>
+<li><code>state/checkpoints/</code> — resume points;</li>
+<li><code>artifact-registry.json</code> — immutable artifact versions with SHA-256 hashes;</li>
+<li><code>.forge/artifacts/</code> — source and rendered artifacts;</li>
+<li><code>.forge/evidence/</code> — validation receipts;</li>
+<li><code>.forge/autonomy/</code> — step prompts, logs and agent outputs;</li>
+<li><code>.forge/docs/</code> — the generated dossier.</li>
+</ul>
+<p>An artifact must validate and be approved. A gate requires approved stage artifacts and at least one evidence record. The build gate additionally requires completed delivery tasks, task evidence and real source files.</p>
+<h3>3.5 GitHub, CI and deployment</h3>
+<p>The repository step can:</p>
+<ul>
+<li>initialise git;</li>
+<li>scan for secrets;</li>
+<li>create a private GitHub repository;</li>
+<li>push the baseline;</li>
+<li>apply a default-branch ruleset;</li>
+<li>require a <code>verify</code> status check;</li>
+<li>enable secret scanning, push protection and Dependabot.</li>
+</ul>
+<p>The CI step writes a stack-aware workflow, a Dockerfile, ignore files and a minimal README, then pushes. The release step creates a tag and a GitHub release. The deploy step builds a local Docker image when Docker is available; otherwise it records an explicit skip.</p>
+<h3>3.6 Interfaces</h3>
+<ul>
+<li>CLI: <code>forge run</code>, <code>forge validate</code>, <code>forge github</code>, <code>forge stack</code>, <code>forge artifact</code>, <code>forge serve</code>, <code>forge desktop</code>.</li>
+<li>Web inspector: project switcher, stage rail, research/questions/evidence, artifact tab, approve/reject controls.</li>
+<li>Desktop: pywebview window over the same local inspector.</li>
+</ul>
+<p>The Kilo TUI panel was removed. The current Kilo experience is the <code>/forge</code> command protocol plus the CLI; the web and desktop inspectors are the visual surfaces.</p>
+<h3>3.7 What is genuinely strong</h3>
+<table>
+<thead>
+<tr>
+<th>Strength</th>
+<th>Why it matters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Real state, not chat memory</td>
+<td>Projects resume in a fresh session</td>
+</tr>
+<tr>
+<td>Research-first questions</td>
+<td>Decisions have sources, not vibes</td>
+</tr>
+<tr>
+<td>Artifact contracts</td>
+<td>Documents are typed, validated and versioned</td>
+</tr>
+<tr>
+<td>Hard gates</td>
+<td>A stage cannot pass just because an agent says so</td>
+</tr>
+<tr>
+<td>Step approval</td>
+<td>The human can stop before consequential actions</td>
+</tr>
+<tr>
+<td>Stack detection</td>
+<td>Validation and CI are not one-size-fits-all</td>
+</tr>
+<tr>
+<td>Private repository automation</td>
+<td>Delivery reaches real source control</td>
+</tr>
+<tr>
+<td>Web and desktop inspectors</td>
+<td>State is visible without reading JSON</td>
+</tr>
+<tr>
+<td>Explicit failure handling</td>
+<td>Skipped deployment is recorded, not faked</td>
+</tr>
+<tr>
+<td>Tests and CI</td>
+<td>The control plane itself is engineered</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="sec-5">4. Current-state audit</h2>
+<h3>4.1 The main finding</h3>
+<p>Forge is a strong <strong>process control plane</strong> with a credible <strong>runbook</strong>, but it is not yet a strong <strong>product factory</strong>. The difference is not the number of stages. It is the independence and specificity of the work inside a stage.</p>
+<p>The current implementation can:</p>
+<ul>
+<li>ask for research;</li>
+<li>record answers;</li>
+<li>ask an agent to implement;</li>
+<li>run the stack’s tests;</li>
+<li>write and validate artifacts;</li>
+<li>gate and advance.</li>
+</ul>
+<p>It cannot yet guarantee that:</p>
+<ul>
+<li>the implementation was driven by failing tests written from the specification;</li>
+<li>a second, independent reviewer checked the code against the spec;</li>
+<li>the evidence was produced from the exact commit and artifact being approved;</li>
+<li>the security tests attacked the running application rather than only scanning source;</li>
+<li>the release came from a protected pull request with provenance;</li>
+<li>the user saw a meaningful approval receipt rather than a step title.</li>
+</ul>
+<h3>4.2 Audit findings by severity</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Finding</th>
+<th>Severity</th>
+<th>Why it matters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A-01</td>
+<td>Agent writes code, tests and often the verification narrative</td>
+<td>Critical</td>
+<td>Self-assessment can pass a flawed implementation</td>
+</tr>
+<tr>
+<td>A-02</td>
+<td>Approval is not bound to commit, artifact hashes, environment and command set</td>
+<td>Critical</td>
+<td>Approval can become stale or cover a different artifact</td>
+</tr>
+<tr>
+<td>A-03</td>
+<td>Implementation is one large prompt, not a task graph with TDD and per-task review</td>
+<td>Critical</td>
+<td>Large prompts drift, omit tasks and hide defects</td>
+</tr>
+<tr>
+<td>A-04</td>
+<td>No independent verifier or separate model for review</td>
+<td>Critical</td>
+<td>The same assumptions shape generation and acceptance</td>
+</tr>
+<tr>
+<td>A-05</td>
+<td>GitHub flow uses direct pushes and an admin bypass</td>
+<td>High</td>
+<td>Branch protection does not actually govern Forge’s own changes</td>
+</tr>
+<tr>
+<td>A-06</td>
+<td>Evidence is command output hashes, not a full evidence packet</td>
+<td>High</td>
+<td>A gate cannot prove what commit, artifact or environment passed</td>
+</tr>
+<tr>
+<td>A-07</td>
+<td>No SAST, SCA, license, SBOM, mutation, accessibility or performance gate</td>
+<td>High</td>
+<td>“Verification” is mostly unit tests and lint</td>
+</tr>
+<tr>
+<td>A-08</td>
+<td>No code graph, impact analysis or live documentation context</td>
+<td>High</td>
+<td>Agents re-read files and miss cross-repo effects</td>
+</tr>
+<tr>
+<td>A-09</td>
+<td>No sandbox or fine-grained capability policy for the agent</td>
+<td>High</td>
+<td><code>--auto</code> plus broad tools is excessive agency</td>
+</tr>
+<tr>
+<td>A-10</td>
+<td>No run observability, token/cost accounting or evaluation harness</td>
+<td>High</td>
+<td>Failures are hard to diagnose and regressions are invisible</td>
+</tr>
+<tr>
+<td>A-11</td>
+<td>No explicit UX/service-design stage</td>
+<td>High</td>
+<td>Usability, accessibility and empty/error states are not first-class</td>
+</tr>
+<tr>
+<td>A-12</td>
+<td>Artifacts include SBOM/JUnit/SARIF expectations but tools do not generate them</td>
+<td>High</td>
+<td>Agents can write plausible files that are not real evidence</td>
+</tr>
+<tr>
+<td>A-13</td>
+<td>Deployment builds an image but does not run, health-check, smoke-test or roll back</td>
+<td>High</td>
+<td>“Deploy” is not a deployment</td>
+</tr>
+<tr>
+<td>A-14</td>
+<td>No PR-based delivery, merge queue, signed commits or release attestations</td>
+<td>High</td>
+<td>The release path is weaker than the build path</td>
+</tr>
+<tr>
+<td>A-15</td>
+<td>The workers setting is persisted but implementation is serial</td>
+<td>Medium</td>
+<td>The chosen 2–3 worker model is not realized</td>
+</tr>
+<tr>
+<td>A-16</td>
+<td>Kilo UX offers no step card, diff preview, evidence receipt or approval explanation</td>
+<td>Medium</td>
+<td>Approval fatigue and rubber-stamping are likely</td>
+</tr>
+<tr>
+<td>A-17</td>
+<td>Artifact authoring is prompt-led, not tool-led</td>
+<td>Medium</td>
+<td>OpenAPI, JUnit, SBOM and SARIF should be generated from real systems</td>
+</tr>
+<tr>
+<td>A-18</td>
+<td>No brownfield baseline, migration, compatibility or rollback plan</td>
+<td>Medium</td>
+<td>The engine is strongest on greenfield</td>
+</tr>
+<tr>
+<td>A-19</td>
+<td>No extension/preset/overlay/catalog system</td>
+<td>Medium</td>
+<td>Every process change requires core code</td>
+</tr>
+<tr>
+<td>A-20</td>
+<td>State is rich but not queryable across projects</td>
+<td>Medium</td>
+<td>Portfolio-level delivery intelligence is absent</td>
+</tr>
+</tbody>
+</table>
+<h3>4.3 What this means in practice</h3>
+<p>A typical current run can produce a project that looks complete:</p>
+<ul>
+<li>the research file exists;</li>
+<li>the questions are answered;</li>
+<li>the artifacts are approved;</li>
+<li>the tests pass;</li>
+<li>the repository exists;</li>
+<li>the release is tagged.</li>
+</ul>
+<p>The same run can still fail the professional test because:</p>
+<ul>
+<li>the tests may only assert what the implementation happens to do;</li>
+<li>the architecture may not match the actual code;</li>
+<li>the OpenAPI contract may be invented rather than generated;</li>
+<li>the SBOM may be a hand-written placeholder;</li>
+<li>the approval may have been granted before the last code change;</li>
+<li>the branch may have bypassed the required review;</li>
+<li>the deployment may never have served a request.</li>
+</ul>
+<p>Forge must move from <strong>artifact existence</strong> to <strong>artifact and behaviour truth</strong>.</p>
+<hr />
+<h2 id="sec-6">5. What industry professionals actually do</h2>
+<p>The following is not a generic SDLC list. It is the set of practices that materially change product outcomes and that Forge should encode.</p>
+<h3>5.1 Discovery and validation</h3>
+<p>Professionals do not start with a feature list. They establish:</p>
+<ul>
+<li>the target customer and the job to be done;</li>
+<li>the evidence that the problem is real;</li>
+<li>the alternatives, including doing nothing;</li>
+<li>the riskiest desirability, viability, feasibility and usability assumptions;</li>
+<li>a go, continue or kill decision with an owner.</li>
+</ul>
+<p>Forge has intake, opportunity, users and business-case stages. The missing piece is an explicit <strong>evidence quality gate</strong>: interviews, sample, method, market sizing assumptions and a decision record. The artifact contracts exist, but the engine does not test whether the evidence is sufficient.</p>
+<h3>5.2 Requirements and specification</h3>
+<p>Professionals convert intent into:</p>
+<ul>
+<li>testable acceptance criteria;</li>
+<li>non-goals and edge cases;</li>
+<li>error and recovery behaviour;</li>
+<li>measurable quality attributes;</li>
+<li>traceability from requirement to design, test and release.</li>
+</ul>
+<p>Forge derives EARS-style requirements and properties. The gap is that the derived requirements are mostly generated from answers and can be shallow. The specification must be reviewed against the research and the user journeys, and the acceptance criteria must be executable.</p>
+<h3>5.3 Experience and service design</h3>
+<p>Professionals design:</p>
+<ul>
+<li>the critical journey and information architecture;</li>
+<li>empty, loading, error and recovery states;</li>
+<li>accessibility requirements and keyboard behaviour;</li>
+<li>the service blueprint, including human handoffs and support;</li>
+<li>usability tests with representative users.</li>
+</ul>
+<p>Forge has no explicit UX stage. This is a major omission for any product with a human interface. The sdd-engine product playbook includes a dedicated experience and service design gate; Forge should adopt that model.</p>
+<h3>5.4 Architecture</h3>
+<p>Professionals document:</p>
+<ul>
+<li>context, containers, components and data flow;</li>
+<li>decisions and alternatives;</li>
+<li>failure modes, capacity and cost;</li>
+<li>security, privacy and operability requirements;</li>
+<li>build/buy and dependency choices.</li>
+</ul>
+<p>Forge has an architecture artifact and ADR expectations. The gap is that the architecture is not checked against the code. A code graph and an architecture-invariant check would turn the document into a live constraint.</p>
+<h3>5.5 Security and privacy</h3>
+<p>Professionals use:</p>
+<ul>
+<li>data classification and lawful basis;</li>
+<li>threat modelling with assets, actors and abuse cases;</li>
+<li>ASVS or equivalent requirements;</li>
+<li>secret scanning, SAST, SCA and IaC scanning;</li>
+<li>dependency provenance and SBOM;</li>
+<li>independent validation of security findings.</li>
+</ul>
+<p>Forge has a threat-model artifact. It does not yet run the deterministic controls, and its gate can pass on a model-written document alone. The security-audit and Open Code Review patterns show the right shape: isolated agents, coverage ledgers, candidate validation and independent record verification.</p>
+<h3>5.6 Build</h3>
+<p>Professionals work in small, independently testable increments:</p>
+<ul>
+<li>a failing test first;</li>
+<li>minimal implementation;</li>
+<li>refactor while green;</li>
+<li>review after each task;</li>
+<li>isolated worktrees or branches;</li>
+<li>frequent commits;</li>
+<li>a ledger that survives context loss.</li>
+</ul>
+<p>Superpowers is the clearest public expression of this discipline. Forge currently asks for one implementation and then checks the whole stack. That is faster to build but weaker as a quality system.</p>
+<h3>5.7 Verification</h3>
+<p>Professionals separate:</p>
+<ul>
+<li>deterministic checks: compile, unit, integration, contract, static analysis, dependency, policy;</li>
+<li>behavioural checks: end-to-end, browser, accessibility, performance, load;</li>
+<li>semantic review: does the implementation match the specification?</li>
+<li>provenance: was the artifact built from the reviewed source?</li>
+</ul>
+<p>The agent that generated the change should not be the only authority declaring it correct. This is the single most important change for Forge.</p>
+<h3>5.8 Release and operations</h3>
+<p>Professionals require:</p>
+<ul>
+<li>a release candidate from a protected branch;</li>
+<li>immutable artifact identity and provenance;</li>
+<li>SBOM and attestations;</li>
+<li>deployment, migration and rollback rehearsal;</li>
+<li>health checks and smoke tests;</li>
+<li>SLOs, alerts, runbooks, on-call and incident review.</li>
+</ul>
+<p>Forge has release notes and a manifest artifact, but the release step tags the working tree and the deploy step builds an image. It does not yet prove the exact artifact served traffic.</p>
+<h3>5.9 Human oversight</h3>
+<p>The evidence is clear that approving every action creates fatigue. Anthropic reported that users approved roughly 93% of permission prompts; AWS warns that routing every action through review produces rubber stamps. The right design is risk-tiered approval, with enough context to make the decision meaningful.</p>
+<p>Forge’s current every-step model is a good default for a new autonomy product, but it must show the actual action, the diff, the artifact hashes, the environment, the expected effect and the rollback path. A button labelled “Approve &amp; execute” is not oversight.</p>
+<hr />
+<h2 id="sec-7">6. External project analysis</h2>
+<h3>6.1 Summary table</h3>
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Licence</th>
+<th>Pattern worth adopting</th>
+<th>What not to copy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SDD Engine</td>
+<td>MIT</td>
+<td>Playbooks, stage library, gates, extension/preset/overlay/catalog, explicit exit codes</td>
+<td>Its enormous surface area and mode sprawl</td>
+</tr>
+<tr>
+<td>Superpowers</td>
+<td>MIT</td>
+<td>Brainstorm → worktree → plan → TDD → subagent execution → two-stage review → verification</td>
+<td>Its assumption that subagents are always available</td>
+</tr>
+<tr>
+<td>Matt Pocock skills</td>
+<td>MIT</td>
+<td>Small composable skills, user vs model invocation, grilling, two-axis code review, handoff</td>
+<td>Skill sprawl without a registry</td>
+</tr>
+<tr>
+<td>Anthropic skills</td>
+<td>Open standard / mixed</td>
+<td><code>SKILL.md</code>, progressive disclosure, scripts/references/assets, allowed-tools</td>
+<td>Treating a skill as a substitute for a gate</td>
+</tr>
+<tr>
+<td>GitHub Spec Kit</td>
+<td>MIT</td>
+<td>Spec → clarify → plan → tasks → implement → converge; extensions/workflows/overlays</td>
+<td>Ceremony without independent verification</td>
+</tr>
+<tr>
+<td>OpenSpec</td>
+<td>MIT</td>
+<td>Brownfield delta specs, change folders, proposal/specs/design/tasks</td>
+<td>Loosening gates too far for regulated work</td>
+</tr>
+<tr>
+<td>n8n</td>
+<td>Sustainable Use</td>
+<td>Node catalog, credentials vault, retries, queue, human approval, observability</td>
+<td>Visual-canvas scope; source is not OSI</td>
+</tr>
+<tr>
+<td>Ponytail</td>
+<td>MIT</td>
+<td>Minimal sufficient code, test risky logic, shortcut debt ledger, review/audit</td>
+<td>A single prompt as the whole quality system</td>
+</tr>
+<tr>
+<td>gstack</td>
+<td>MIT</td>
+<td>Partner review, diff review, browser QA, destructive-command guard, PR evidence</td>
+<td>Assuming one agent host</td>
+</tr>
+<tr>
+<td>Open Code Review</td>
+<td>Apache-2.0</td>
+<td>Deterministic pipeline + LLM review, isolated sub-agents, line-level findings</td>
+<td>Vendor-specific provider assumptions</td>
+</tr>
+<tr>
+<td>Cloudflare security-audit</td>
+<td>Check repository</td>
+<td>Recon → hunt → validate → independent record verification → coverage ledger</td>
+<td>Running without an OS sandbox</td>
+</tr>
+<tr>
+<td>Strix</td>
+<td>Check repository</td>
+<td>Dynamic exploitation and proof-of-concept validation</td>
+<td>Uncontrolled pentesting against production</td>
+</tr>
+<tr>
+<td>Graphify</td>
+<td>Check repository</td>
+<td>Deterministic AST graph, explained edges, impact analysis, PR triage</td>
+<td>Treating inferred edges as facts</td>
+</tr>
+<tr>
+<td>Context7</td>
+<td>Check repository</td>
+<td>Version-specific documentation retrieval</td>
+<td>Untrusted docs entering context without provenance</td>
+</tr>
+<tr>
+<td>codebase-memory-mcp</td>
+<td>Check repository</td>
+<td>Local code graph, change-aware test selection, coverage tiers</td>
+<td>Large graph without freshness checks</td>
+</tr>
+<tr>
+<td>Headroom</td>
+<td>Check repository</td>
+<td>Tool-output and log compression, local processing</td>
+<td>Compression that loses fatal lines</td>
+</tr>
+<tr>
+<td>Playwright</td>
+<td>Apache-2.0</td>
+<td>Real browser, accessibility tree, trace viewer, CLI for agents</td>
+<td>Browser tests without a running app</td>
+</tr>
+<tr>
+<td>Chrome DevTools MCP</td>
+<td>Apache-2.0</td>
+<td>Performance traces, network, console, screenshots</td>
+<td>Broad browser control without isolation</td>
+</tr>
+<tr>
+<td>Cypress</td>
+<td>MIT</td>
+<td>Real-browser test runs, failure replay, AI agent tap</td>
+<td>Test suite that only asserts implementation details</td>
+</tr>
+<tr>
+<td>Dify</td>
+<td>Apache-2.0 with additional terms</td>
+<td>Workflow/RAG/agent platform, observability integrations, marketplace</td>
+<td>Full platform scope</td>
+</tr>
+<tr>
+<td>CrewAI</td>
+<td>MIT</td>
+<td>Agents, tasks, crews, flows, structured outputs, checkpointing</td>
+<td>Role-play agents without deterministic gates</td>
+</tr>
+<tr>
+<td>DeerFlow</td>
+<td>MIT</td>
+<td>Long-horizon harness, sandbox, memory, subagents, message gateway</td>
+<td>Heavy runtime for a local CLI tool</td>
+</tr>
+<tr>
+<td>herdr</td>
+<td>Apache-2.0</td>
+<td>Agent-native runtime, panes, socket API, blocking coordination</td>
+<td>Terminal-runtime scope</td>
+</tr>
+<tr>
+<td>LiteLLM</td>
+<td>MIT</td>
+<td>Provider gateway, cost tracking, routing, guardrails</td>
+<td>A hard dependency on one gateway</td>
+</tr>
+<tr>
+<td>Sentry</td>
+<td>Functional Source / BSL</td>
+<td>Error tracking, traces, release health</td>
+<td>Vendor lock-in</td>
+</tr>
+<tr>
+<td>Prometheus</td>
+<td>Apache-2.0</td>
+<td>Metrics, alerting, SLOs</td>
+<td>Running a full monitoring stack locally</td>
+</tr>
+<tr>
+<td>Plane</td>
+<td>AGPL-3.0</td>
+<td>Issue/task UX, views, cycles, triage</td>
+<td>Copyleft code reuse in Forge</td>
+</tr>
+<tr>
+<td>FastAPI template</td>
+<td>MIT</td>
+<td>Full-stack scaffold, Playwright, Docker Compose, generated client</td>
+<td>Treating a template as a product</td>
+</tr>
+</tbody>
+</table>
+<h3>6.2 SDD Engine</h3>
+<p>The local SDD Engine is the closest architectural sibling. Its strongest ideas are:</p>
+<ul>
+<li>a <strong>playbook catalog</strong> of 27 workflows and 214 gated stages;</li>
+<li>a <strong>stage library</strong> that composes workflows rather than hard-coding them;</li>
+<li><strong>extension, preset, overlay, bundle and catalog</strong> layers with precedence rules;</li>
+<li>explicit <strong>exit codes</strong> for paused gates, pending agent steps and shell approval;</li>
+<li>a rule that hooks are prompts and shell steps require per-run approval;</li>
+<li>portable workflow and mode documents;</li>
+<li>a plan-execution loop with daily, weekly and monthly reviews, evidence and metrics.</li>
+</ul>
+<p>Forge should adopt the composition model, not the entire surface. A useful target is:</p>
+<ul>
+<li><code>playbooks/</code> for lifecycle variants;</li>
+<li><code>stages/</code> for reusable stage definitions;</li>
+<li><code>extensions/</code> for optional capabilities;</li>
+<li><code>presets/</code> for regulated, lean and prototype variants;</li>
+<li><code>overlays/</code> for project-specific changes;</li>
+<li>a catalog with validation and signatures.</li>
+</ul>
+<p>The SDD Engine also demonstrates the value of <strong>explicit contract documents</strong> for modes: what a mode may read, write and execute. Forge needs the same for step kinds.</p>
+<h3>6.3 Superpowers</h3>
+<p>Superpowers is the strongest public description of the <strong>implementation discipline</strong> Forge lacks:</p>
+<ol>
+<li>Brainstorm and agree the design before code.</li>
+<li>Create an isolated worktree and verify a clean baseline.</li>
+<li>Write a plan with exact files, interfaces, test code and commands.</li>
+<li>Execute one fresh subagent per task with two-stage review: spec compliance, then code quality.</li>
+<li>Enforce RED-GREEN-REFACTOR.</li>
+<li>Review after each task; critical findings block.</li>
+<li>Verify before any completion claim.</li>
+<li>Finish the branch through an explicit merge/PR/keep/discard decision.</li>
+</ol>
+<p>Forge should not copy the subagent requirement; the local environment forbids subagents unless requested. It should copy the <strong>task loop, worktree isolation, TDD evidence and review gates</strong>. The task prompt can be executed by one Kilo agent per task, sequentially or in a bounded worker pool.</p>
+<h3>6.4 Matt Pocock skills</h3>
+<p>The important distinction is <strong>user-invoked orchestration skills</strong> versus <strong>model-invoked discipline skills</strong>. Forge currently has commands and stages but no clean separation between “the user asked for a process” and “the agent needs a reusable discipline.”</p>
+<p>Useful skills to adapt:</p>
+<ul>
+<li><code>grill-me</code> / <code>grilling</code>: relentless clarification of a plan or design.</li>
+<li><code>code-review</code>: two-axis review of standards and spec, preferably by independent reviewers.</li>
+<li><code>triage</code>: issue state machine with roles.</li>
+<li><code>improve-codebase-architecture</code>: survey deepening opportunities and produce a report.</li>
+<li><code>wizard</code>: generate an interactive runbook for human-only steps such as credentials and infrastructure.</li>
+<li><code>handoff</code>: compact context into a document another agent can resume from.</li>
+</ul>
+<p>These map naturally to Forge commands:</p>
+<ul>
+<li><code>forge grill</code></li>
+<li><code>forge review</code></li>
+<li><code>forge triage</code></li>
+<li><code>forge architecture-review</code></li>
+<li><code>forge wizard</code></li>
+<li><code>forge handoff</code></li>
+</ul>
+<h3>6.5 Anthropic Agent Skills</h3>
+<p>The Agent Skills standard is a lightweight, portable format: a directory with <code>SKILL.md</code>, optional metadata, scripts, references and assets. The critical design idea is <strong>progressive disclosure</strong>: metadata is loaded at startup, instructions only when activated, resources only when needed.</p>
+<p>Forge should:</p>
+<ul>
+<li>ship its step playbooks as standard skills;</li>
+<li>keep each <code>SKILL.md</code> under 500 lines and move detail into references;</li>
+<li>declare <code>allowed-tools</code> per skill;</li>
+<li>add a skill validation command;</li>
+<li>add skill evaluations using the same golden projects as the engine.</li>
+</ul>
+<p>This would let Forge’s process knowledge travel across Kilo, Claude Code, Codex and other skill-aware hosts.</p>
+<h3>6.6 GitHub Spec Kit and OpenSpec</h3>
+<p>Spec Kit contributes the clearest <strong>spec → clarify → plan → tasks → implement → converge</strong> loop, plus extensions, presets, workflows, overlays, bundles and catalogs. OpenSpec contributes <strong>brownfield delta specs</strong>: proposal, specs, design and tasks per change, with added/modified/removed markers.</p>
+<p>Forge already has a canonical spec and Spec Kit/OpenSpec export. The next step is to make the spec a <strong>live input to verification</strong>:</p>
+<ul>
+<li>each requirement maps to at least one test;</li>
+<li>each test maps to evidence;</li>
+<li>each change maps to a delta spec;</li>
+<li>convergence checks that the code and spec agree.</li>
+</ul>
+<h3>6.7 n8n</h3>
+<p>n8n’s lessons are architectural, not visual:</p>
+<ul>
+<li>a node/connector catalog with typed inputs and credentials;</li>
+<li>retries, queues, error workflows and execution history;</li>
+<li>human approval nodes;</li>
+<li>audit trails and observability;</li>
+<li>self-hosting and provider flexibility.</li>
+</ul>
+<p>Forge does not need a canvas. It needs the <strong>node catalog discipline</strong>: every tool invocation should be a typed node with a schema, permissions, timeout, retry policy and evidence output. That is the difference between a prompt and an execution engine.</p>
+<p>Do not copy n8n source: the Sustainable Use License is not an OSI licence and would contaminate a permissive Forge distribution.</p>
+<h3>6.8 Ponytail</h3>
+<p>Ponytail’s contribution is a <strong>minimalism ladder</strong>:</p>
+<ol>
+<li>Does this need to exist?</li>
+<li>Is it already in the codebase?</li>
+<li>Does the standard library do it?</li>
+<li>Is there a native platform feature?</li>
+<li>Is there an installed dependency?</li>
+<li>Can it be one line?</li>
+<li>Only then write the minimum that works.</li>
+</ol>
+<p>It also requires one small test for logic with a branch, loop, parser, money or security, and records deliberate shortcuts in a debt ledger.</p>
+<p>Forge should add this as a <strong>design and review rubric</strong>, not a global instruction. The implementation prompt should ask the agent to justify any new dependency, abstraction or file. The review gate should flag unnecessary code and untested risky logic. Ponytail’s benchmark claims are vendor-published and should be treated as a lead, not independent proof.</p>
+<h3>6.9 gstack, Open Code Review, security-audit and Strix</h3>
+<p>These projects converge on a strong pattern:</p>
+<ul>
+<li>a partner/design review before code;</li>
+<li>a diff review against production risks;</li>
+<li>a real-browser QA pass;</li>
+<li>a destructive-command guard;</li>
+<li>a PR that carries its own evidence;</li>
+<li>a deterministic review pipeline plus isolated LLM reviewers;</li>
+<li>a security audit that separates finding, validation and independent verification;</li>
+<li>dynamic exploitation only in an authorised environment.</li>
+</ul>
+<p>Forge’s implementation and verification steps should be rebuilt around this pattern:</p>
+<ol>
+<li>Implement one task.</li>
+<li>Run its test.</li>
+<li>Ask a <strong>different</strong> reviewer to check spec compliance and code quality.</li>
+<li>Run the relevant deterministic checks.</li>
+<li>Record the evidence.</li>
+<li>Only then mark the task complete.</li>
+</ol>
+<h3>6.10 Context and knowledge tools</h3>
+<p>Graphify, Context7, codebase-memory-mcp and Headroom address the same failure: the agent does not know enough, so it re-reads everything and still misses relationships.</p>
+<p>Forge should add a context plane with:</p>
+<ul>
+<li>a deterministic AST code graph refreshed on commit;</li>
+<li>a documentation index pinned to dependency versions;</li>
+<li>architecture invariants and impact analysis;</li>
+<li>test selection from changed files;</li>
+<li>a compact handoff and decision log;</li>
+<li>optional tool-output compression that preserves fatal lines.</li>
+</ul>
+<p>This is not optional at scale. A product factory without structural context will spend most of its tokens rediscovering the repository.</p>
+<h3>6.11 Browser and UI verification</h3>
+<p>Playwright, Chrome DevTools MCP and Cypress all show that real-browser evidence is now accessible to agents:</p>
+<ul>
+<li>accessibility trees instead of screenshots where possible;</li>
+<li>traces, console and network inspection;</li>
+<li>performance traces;</li>
+<li>real user flows;</li>
+<li>failure replay.</li>
+</ul>
+<p>Forge currently has Playwright installed but does not use it in the runbook. The verification stage should run the app, execute the primary journey, capture a trace, check accessibility and record the evidence.</p>
+<h3>6.12 Workflow and agent runtimes</h3>
+<p>Dify, CrewAI, DeerFlow and herdr show the value of:</p>
+<ul>
+<li>typed nodes and flows;</li>
+<li>sandboxed execution;</li>
+<li>memory and context management;</li>
+<li>human approval;</li>
+<li>resumable checkpoints;</li>
+<li>multi-agent coordination;</li>
+<li>provider-neutral model access.</li>
+</ul>
+<p>Forge already has the lifecycle and checkpointing. It should borrow the <strong>runtime discipline</strong>: typed steps, sandbox, queue, idempotency, retries, observability and human approval at the action level.</p>
+<p>LiteLLM adds the missing cost and routing layer: one gateway, provider fallback, spend tracking, budgets, guardrails and virtual keys.</p>
+<hr />
+<h2 id="sec-8">7. Target design: Forge Autonomous Delivery System 1.0</h2>
+<h3>7.1 Design principles</h3>
+<ol>
+<li><strong>The spec is the source of truth.</strong> Code, tests, contracts and release evidence must trace to it.</li>
+<li><strong>Generation and acceptance are separate.</strong> The author never has the final word.</li>
+<li><strong>Approval is bound.</strong> It names the exact artifact, commit, environment, command set, reviewer and expiry.</li>
+<li><strong>Deterministic before probabilistic.</strong> Compilers, tests, scanners and policy run before model review.</li>
+<li><strong>Every step is typed.</strong> Inputs, outputs, permissions, timeout, retry and evidence schema are explicit.</li>
+<li><strong>Context is structural.</strong> Code graph, docs and decisions are first-class, not re-read ad hoc.</li>
+<li><strong>Execution is isolated.</strong> Worktrees, sandboxes, least-privilege tools and no ambient secrets.</li>
+<li><strong>Everything is resumable.</strong> A ledger, not chat history, is the recovery map.</li>
+<li><strong>The user sees the real action.</strong> Approval screens show parameters, diffs and consequences.</li>
+<li><strong>Process is extensible.</strong> Playbooks, stages and skills can evolve without editing core.</li>
+</ol>
+<h3>7.2 The five planes</h3>
+<pre><code class="language-text">+----------------------------------------------------------------------------------+
+| CONTROL PLANE                                                                    |
+| project · stage · run · step · policy · approval · checkpoint · schedule         |
++-----------------------------+----------------------------------------------------+
+                              |
++-----------------------------v----------------------------------------------------+
+| CONTEXT PLANE                                                                    |
+| code graph · docs index · decisions · memory · handoff · impact analysis         |
++-----------------------------+----------------------------------------------------+
+                              |
++-----------------------------v----------------------------------------------------+
+| EXECUTION PLANE                                                                  |
+| task graph · worktrees · agent runtime · typed tools · sandbox · retries         |
++-----------------------------+----------------------------------------------------+
+                              |
++-----------------------------v----------------------------------------------------+
+| VERIFICATION PLANE                                                               |
+| unit · integration · e2e · contract · security · a11y · performance · review     |
++-----------------------------+----------------------------------------------------+
+                              |
++-----------------------------v----------------------------------------------------+
+| DELIVERY PLANE                                                                   |
+| branch · PR · CI · provenance · SBOM · release · deploy · observe · rollback     |
++----------------------------------------------------------------------------------+
+</code></pre>
+<h3>7.3 Core object model</h3>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Identity</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Project</td>
+<td><code>prj_*</code></td>
+<td>Durable product intent and settings</td>
+</tr>
+<tr>
+<td>Stage</td>
+<td>fixed lifecycle ID</td>
+<td>A phase with purpose, artifacts and gate</td>
+</tr>
+<tr>
+<td>Work item</td>
+<td><code>wrk_*</code></td>
+<td>A requirement, task or change with acceptance criteria</td>
+</tr>
+<tr>
+<td>Run</td>
+<td><code>run_*</code></td>
+<td>One execution of a stage or plan</td>
+</tr>
+<tr>
+<td>Step</td>
+<td><code>stp_*</code></td>
+<td>One typed action requiring approval</td>
+</tr>
+<tr>
+<td>Attempt</td>
+<td><code>att_*</code></td>
+<td>One execution, model, prompt and result</td>
+</tr>
+<tr>
+<td>Artifact</td>
+<td><code>art_*</code></td>
+<td>Immutable content with hash and provenance</td>
+</tr>
+<tr>
+<td>Evidence</td>
+<td><code>ev_*</code></td>
+<td>Command result or test receipt bound to a candidate</td>
+</tr>
+<tr>
+<td>Approval</td>
+<td><code>apr_*</code></td>
+<td>Scoped decision bound to hashes and expiry</td>
+</tr>
+<tr>
+<td>Release</td>
+<td><code>rel_*</code></td>
+<td>Immutable artifact set with provenance and SBOM</td>
+</tr>
+<tr>
+<td>Deployment</td>
+<td><code>dep_*</code></td>
+<td>Environment, release, health and rollback state</td>
+</tr>
+</tbody>
+</table>
+<p>The current project and step IDs are a good start. The missing objects are <strong>Run</strong>, <strong>Attempt</strong>, <strong>Approval</strong> as a first-class record, and <strong>Release/Deployment</strong> with their own evidence.</p>
+<h3>7.4 Runbook state machine</h3>
+<pre><code class="language-text">pending -&gt; awaiting_approval -&gt; approved -&gt; running -&gt; complete
+                                      |         |
+                                      |         +-&gt; failed -&gt; repairing -&gt; running
+                                      |         +-&gt; blocked
+                                      +-&gt; rejected -&gt; paused
+</code></pre>
+<p>Every transition writes an event with actor, timestamp, hash and reason. A failed step can be retried only with a new attempt record. An approval expires if the candidate hash changes.</p>
+<h3>7.5 The evidence packet</h3>
+<p>Every gate should evaluate a packet, not a collection of loose files:</p>
+<pre><code class="language-json">{
+  &quot;packet_id&quot;: &quot;evp_...&quot;,
+  &quot;project&quot;: &quot;prj_...&quot;,
+  &quot;stage&quot;: &quot;build&quot;,
+  &quot;candidate&quot;: {
+    &quot;commit&quot;: &quot;git-sha&quot;,
+    &quot;tree_hash&quot;: &quot;sha256&quot;,
+    &quot;artifacts&quot;: [{&quot;key&quot;: &quot;implementation&quot;, &quot;version&quot;: 3, &quot;sha256&quot;: &quot;...&quot;}]
+  },
+  &quot;environment&quot;: {
+    &quot;os&quot;: &quot;windows&quot;,
+    &quot;python&quot;: &quot;3.12.4&quot;,
+    &quot;node&quot;: &quot;22&quot;,
+    &quot;container&quot;: &quot;node:22-slim&quot;
+  },
+  &quot;checks&quot;: [
+    {&quot;id&quot;: &quot;unit&quot;, &quot;command&quot;: &quot;pytest&quot;, &quot;exit&quot;: 0, &quot;started&quot;: &quot;...&quot;, &quot;duration_ms&quot;: 1234},
+    {&quot;id&quot;: &quot;sast&quot;, &quot;tool&quot;: &quot;semgrep&quot;, &quot;exit&quot;: 0},
+    {&quot;id&quot;: &quot;mutation&quot;, &quot;score&quot;: 0.82, &quot;threshold&quot;: 0.75}
+  ],
+  &quot;review&quot;: {&quot;reviewer&quot;: &quot;verifier&quot;, &quot;verdict&quot;: &quot;pass&quot;, &quot;findings&quot;: []},
+  &quot;approval&quot;: {&quot;by&quot;: &quot;user&quot;, &quot;at&quot;: &quot;...&quot;, &quot;expires&quot;: &quot;...&quot;},
+  &quot;signature&quot;: &quot;...&quot;
+}
+</code></pre>
+<p>The gate passes only if:</p>
+<ul>
+<li>the candidate hash matches the approved hash;</li>
+<li>every required check is fresh and passed;</li>
+<li>the independent review verdict is pass;</li>
+<li>no critical finding is open;</li>
+<li>the approval is unexpired and scoped to this packet.</li>
+</ul>
+<h3>7.6 Task graph execution</h3>
+<p>Replace one implementation prompt with a task graph:</p>
+<ol>
+<li>Parse the delivery plan into tasks with file scopes, interfaces, acceptance criteria and test commands.</li>
+<li>Topologically sort tasks and group independent tasks.</li>
+<li>Create one git worktree per task or batch.</li>
+<li>For each task:
+<ul>
+<li>write the failing test from the spec;</li>
+<li>verify it fails for the expected reason;</li>
+<li>implement the minimum;</li>
+<li>verify green;</li>
+<li>run lint and type checks;</li>
+<li>commit;</li>
+<li>request an independent review.</li>
+</ul>
+</li>
+<li>Merge only after review and checks.</li>
+<li>Run a whole-branch review and integration suite.</li>
+</ol>
+<p>This is the Superpowers loop, made deterministic by Forge. The worker cap should be real: two or three isolated worktrees, with merge conflict detection and a single integration branch.</p>
+<h3>7.7 Independent verification</h3>
+<p>Use at least three layers:</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Who</th>
+<th>Cannot be</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Deterministic</td>
+<td>Compiler, tests, scanners, policy</td>
+<td>Written by the same agent as the code</td>
+</tr>
+<tr>
+<td>Semantic</td>
+<td>A separate verifier agent with read-only tools</td>
+<td>The implementer</td>
+</tr>
+<tr>
+<td>Human</td>
+<td>The accountable owner at the gate</td>
+<td>A rubber stamp</td>
+</tr>
+</tbody>
+</table>
+<p>The verifier receives the spec, the diff, the test results and the evidence packet, not the implementer’s narrative. It returns findings by severity and a verdict. Critical findings block.</p>
+<h3>7.8 Policy and sandbox</h3>
+<p>Replace <code>--auto</code> plus broad tools with a policy engine:</p>
+<ul>
+<li>filesystem allowlist and write roots;</li>
+<li>network deny-by-default, with per-host approvals;</li>
+<li>command allowlist and destructive-command guard;</li>
+<li>secret access only through a broker;</li>
+<li>GitHub permissions scoped to repo, branch and action;</li>
+<li>deployment permissions scoped to environment;</li>
+<li>per-step time, token and cost budgets;</li>
+<li>approval bound to the exact tool call and parameters.</li>
+</ul>
+<p>Use OS-level sandboxing where available. The OWASP guidance is explicit: approval logic must live outside the model and must verify the actor, exact action, parameters, expiry and consumption.</p>
+<h3>7.9 GitHub and release flow</h3>
+<p>Target:</p>
+<ol>
+<li>Create or use a repository.</li>
+<li>Create a feature branch per task.</li>
+<li>Push and open a pull request.</li>
+<li>Require a separate reviewer and the <code>verify</code> check.</li>
+<li>Merge through the queue; never push directly to main.</li>
+<li>Build the release from the merge commit.</li>
+<li>Generate SBOM and provenance attestation.</li>
+<li>Create an immutable release with the evidence packet.</li>
+<li>Deploy the exact artifact and record health.</li>
+<li>Roll back automatically on failed postconditions.</li>
+</ol>
+<p>The current admin bypass is acceptable only as a bootstrap; it should be removed once the PR flow exists.</p>
+<h3>7.10 Context plane</h3>
+<p>Minimum viable context:</p>
+<ul>
+<li><code>graphify</code> AST graph for code relationships;</li>
+<li><code>context7</code> or a pinned docs index for dependency documentation;</li>
+<li>a project decision and handoff log;</li>
+<li>architecture invariants;</li>
+<li>test-impact selection from changed files;</li>
+<li>optional token compression that preserves fatal lines.</li>
+</ul>
+<p>The context plane should expose tools to the agent through a narrow interface: <code>find_symbol</code>, <code>impact</code>, <code>docs</code>, <code>decision</code>, <code>test_plan</code>, <code>invariant</code>. It should not dump the whole repository into the prompt.</p>
+<h3>7.11 UX: the approval workstation</h3>
+<p>The Kilo CLI should present a step as a <strong>decision card</strong>, not a JSON blob:</p>
+<pre><code class="language-text">+--------------------------------------------------------------------------------+
+| FORGE · Acme Books · Build · Step 4 of 7                                       |
+| Implement task 2: invoice approval workflow                                    |
+| Risk: HIGH   Model: kilo/standard   Budget: 18k tokens / 4 min                 |
++--------------------------------------------------------------------------------+
+| WHAT WILL HAPPEN                                                               |
+|  - create src/invoices/approval.py and 3 tests                                 |
+|  - run pytest tests/invoices -q                                                |
+|  - write evidence ev_01H... and update task tsk_...                            |
+|                                                                                |
+| WHAT CHANGED (preview)                                                         |
+|  + 184 lines  - 3 lines   4 files   2 tests added                              |
+|                                                                                |
+| EVIDENCE REQUIRED                                                              |
+|  [x] unit tests    [ ] integration    [ ] security scan                        |
+|                                                                                |
+| APPROVAL SCOPE                                                                 |
+|  commit: 9f2c1a7   artifacts: implementation v3   expires: 30 min              |
++--------------------------------------------------------------------------------+
+| [a] approve   [r] reject   [d] diff   [e] evidence   [l] logs   [q] quit       |
++--------------------------------------------------------------------------------+
+</code></pre>
+<p>The web and desktop inspectors can be the deep surfaces; Kilo should be the fast approval surface.</p>
+<h3>7.12 Observability and evaluation</h3>
+<p>Every run should emit OpenTelemetry-style spans:</p>
+<ul>
+<li>run, step, attempt;</li>
+<li>model, provider, prompt version, token counts, cost;</li>
+<li>tool name, arguments hash, duration, result;</li>
+<li>artifact and evidence IDs;</li>
+<li>approval and policy decisions;</li>
+<li>errors and retries.</li>
+</ul>
+<p>Store locally in SQLite/JSONL and expose metrics:</p>
+<ul>
+<li>step success rate;</li>
+<li>first-pass verification rate;</li>
+<li>rework rate;</li>
+<li>cost per stage;</li>
+<li>time per stage;</li>
+<li>escaped defects;</li>
+<li>approval latency and reversal rate;</li>
+<li>spec coverage;</li>
+<li>mutation score.</li>
+</ul>
+<p>Evaluate Forge itself with a golden set of projects: a small API, a full-stack app, a brownfield change, a security fix and a UI feature. Run them on every prompt, model or engine change.</p>
+<h3>7.13 Extension model</h3>
+<p>Adopt the SDD Engine composition model:</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Core</td>
+<td>Stage, gate, artifact, evidence</td>
+</tr>
+<tr>
+<td>Preset</td>
+<td>Lean, regulated, prototype</td>
+</tr>
+<tr>
+<td>Extension</td>
+<td>Security audit, performance, accessibility</td>
+</tr>
+<tr>
+<td>Workflow</td>
+<td>Product zero-to-one, production feature, bug fix</td>
+</tr>
+<tr>
+<td>Overlay</td>
+<td>Project-specific change without forking</td>
+</tr>
+<tr>
+<td>Bundle</td>
+<td>A curated set for a team or domain</td>
+</tr>
+<tr>
+<td>Catalog</td>
+<td>Discovery, validation and signatures</td>
+</tr>
+</tbody>
+</table>
+<p>Every extension should declare its tools, permissions, artifacts, evidence and gate changes. No extension may silently weaken a gate.</p>
+<hr />
+<h2 id="sec-9">8. Prioritized improvement backlog</h2>
+<p>Effort is estimated in engineer-days for one experienced developer. Risk is delivery risk, not product risk.</p>
+<h3>8.1 P0 — required for a credible v1.0</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Change</th>
+<th>Files</th>
+<th>Effort</th>
+<th>Risk</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F-01</td>
+<td>Bind approvals and gates to an evidence packet with commit, tree, artifact hashes, environment, command set, reviewer and expiry</td>
+<td><code>src/forge/evidence.py</code> (new), <code>delivery.py</code>, <code>artifacts.py</code>, <code>autonomy.py</code></td>
+<td>3</td>
+<td>Medium</td>
+<td>Gate rejects stale commit, changed artifact, expired approval or missing check</td>
+</tr>
+<tr>
+<td>F-02</td>
+<td>Add an independent verifier step after implementation and before the gate</td>
+<td><code>src/forge/verification.py</code> (new), <code>autonomy.py</code>, <code>agent.py</code></td>
+<td>3</td>
+<td>Medium</td>
+<td>Implementer and verifier are different runs; verifier has read-only tools; critical findings block</td>
+</tr>
+<tr>
+<td>F-03</td>
+<td>Replace one implementation prompt with a task graph, TDD loop and worktree isolation</td>
+<td><code>src/forge/tasks.py</code> (new), <code>autonomy.py</code>, <code>agent.py</code>, <code>delivery.py</code></td>
+<td>7</td>
+<td>High</td>
+<td>Each task has a failing test, green test, commit and review; worktrees merge cleanly</td>
+</tr>
+<tr>
+<td>F-04</td>
+<td>Add a policy engine and sandbox for filesystem, network, commands, secrets and GitHub</td>
+<td><code>src/forge/policy.py</code>, <code>src/forge/sandbox.py</code> (new), <code>agent.py</code></td>
+<td>5</td>
+<td>High</td>
+<td>Agent cannot write outside the worktree, reach unapproved hosts or run denied commands</td>
+</tr>
+<tr>
+<td>F-05</td>
+<td>Remove <code>--auto</code> broad approvals; approve the exact tool call and parameters</td>
+<td><code>agent.py</code>, <code>policy.py</code></td>
+<td>2</td>
+<td>Medium</td>
+<td>Each consequential tool call is checked outside the model</td>
+</tr>
+<tr>
+<td>F-06</td>
+<td>Replace direct GitHub pushes with branch + PR + review + required check + merge queue</td>
+<td><code>github.py</code>, <code>autonomy.py</code></td>
+<td>4</td>
+<td>Medium</td>
+<td>Forge cannot merge to main without a PR, review and green verify</td>
+</tr>
+<tr>
+<td>F-07</td>
+<td>Add deterministic security gates: secret scan, SAST, SCA, licence and IaC</td>
+<td><code>toolchain.py</code>, <code>stacks.py</code>, <code>verification.py</code></td>
+<td>4</td>
+<td>Medium</td>
+<td>Findings are recorded as SARIF/JSON; high severity blocks</td>
+</tr>
+<tr>
+<td>F-08</td>
+<td>Generate SBOM, JUnit, coverage and provenance from real tools</td>
+<td><code>toolchain.py</code>, <code>release</code> step</td>
+<td>3</td>
+<td>Medium</td>
+<td>Release contains CycloneDX SBOM, test report and attestation linked to the commit</td>
+</tr>
+<tr>
+<td>F-09</td>
+<td>Add a real browser verification step</td>
+<td><code>verification.py</code>, <code>stacks.py</code>, <code>toolchain.py</code></td>
+<td>3</td>
+<td>Medium</td>
+<td>Primary journey runs against the app; trace, console and accessibility snapshot recorded</td>
+</tr>
+<tr>
+<td>F-10</td>
+<td>Add a Kilo step card and approval API with diff, evidence and scope</td>
+<td><code>cli.py</code>, <code>ui.py</code>, <code>autonomy.py</code></td>
+<td>3</td>
+<td>Low</td>
+<td><code>forge run next</code> shows the decision card; approve/reject works from CLI and web</td>
+</tr>
+<tr>
+<td>F-11</td>
+<td>Add run and attempt objects with observability and cost</td>
+<td><code>src/forge/telemetry.py</code> (new), <code>state.py</code>, <code>agent.py</code></td>
+<td>4</td>
+<td>Medium</td>
+<td>Every model/tool call has duration, tokens, cost, outcome and trace ID</td>
+</tr>
+<tr>
+<td>F-12</td>
+<td>Add evaluation harness and golden projects</td>
+<td><code>tests/golden/</code>, <code>src/forge/eval.py</code> (new)</td>
+<td>5</td>
+<td>Medium</td>
+<td>Five representative projects run on every prompt/model change</td>
+</tr>
+</tbody>
+</table>
+<h3>8.2 P1 — required for a professional product factory</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Change</th>
+<th>Files</th>
+<th>Effort</th>
+<th>Risk</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F-13</td>
+<td>Add explicit UX and service-design stage</td>
+<td><code>lifecycle.py</code>, <code>artifacts.py</code>, <code>questions.py</code></td>
+<td>2</td>
+<td>Low</td>
+<td>UX artifact includes journey, states, accessibility and usability evidence</td>
+</tr>
+<tr>
+<td>F-14</td>
+<td>Add architecture invariant checks against the code graph</td>
+<td><code>src/forge/context.py</code> (new), <code>verification.py</code></td>
+<td>4</td>
+<td>Medium</td>
+<td>Violations of boundaries or dependency rules fail the gate</td>
+</tr>
+<tr>
+<td>F-15</td>
+<td>Add context plane: AST graph, docs index, decisions, handoff</td>
+<td><code>context.py</code>, <code>agent.py</code>, <code>autonomy.py</code></td>
+<td>5</td>
+<td>Medium</td>
+<td>Agent can query symbols, impact and docs without reading the whole repo</td>
+</tr>
+<tr>
+<td>F-16</td>
+<td>Add task-level test-impact selection</td>
+<td><code>context.py</code>, <code>toolchain.py</code></td>
+<td>3</td>
+<td>Low</td>
+<td>Only affected tests run by default; full suite on integration</td>
+</tr>
+<tr>
+<td>F-17</td>
+<td>Add mutation testing for risky logic</td>
+<td><code>toolchain.py</code>, <code>verification.py</code></td>
+<td>3</td>
+<td>Medium</td>
+<td>Mutation score threshold is enforced on critical modules</td>
+</tr>
+<tr>
+<td>F-18</td>
+<td>Add contract testing and API schema validation</td>
+<td><code>verification.py</code></td>
+<td>2</td>
+<td>Low</td>
+<td>OpenAPI/AsyncAPI validated against the running service</td>
+</tr>
+<tr>
+<td>F-19</td>
+<td>Add accessibility gate</td>
+<td><code>verification.py</code>, <code>stacks.py</code></td>
+<td>2</td>
+<td>Low</td>
+<td>axe or equivalent reports no critical issues on primary journeys</td>
+</tr>
+<tr>
+<td>F-20</td>
+<td>Add performance budget and smoke load test</td>
+<td><code>verification.py</code>, <code>stacks.py</code></td>
+<td>3</td>
+<td>Medium</td>
+<td>p95 and error rate thresholds are recorded</td>
+</tr>
+<tr>
+<td>F-21</td>
+<td>Add migration and rollback rehearsal</td>
+<td><code>autonomy.py</code>, <code>github.py</code></td>
+<td>3</td>
+<td>Medium</td>
+<td>Deploy step proves rollback to the previous release</td>
+</tr>
+<tr>
+<td>F-22</td>
+<td>Add remote deployment adapters with explicit approval</td>
+<td><code>src/forge/deploy.py</code> (new)</td>
+<td>5</td>
+<td>High</td>
+<td>Only approved environment and artifact can deploy; health check required</td>
+</tr>
+<tr>
+<td>F-23</td>
+<td>Add extension, preset, overlay and catalog system</td>
+<td><code>src/forge/extensions.py</code> (new)</td>
+<td>5</td>
+<td>Medium</td>
+<td>New capability can be added without core edits; weakening a gate is blocked</td>
+</tr>
+<tr>
+<td>F-24</td>
+<td>Add brownfield baseline and compatibility mode</td>
+<td><code>lifecycle.py</code>, <code>context.py</code>, <code>verification.py</code></td>
+<td>4</td>
+<td>Medium</td>
+<td>Baseline tests, risk map and backward-compatibility evidence exist</td>
+</tr>
+<tr>
+<td>F-25</td>
+<td>Add portfolio dashboard and cross-project metrics</td>
+<td><code>ui.py</code>, <code>telemetry.py</code></td>
+<td>4</td>
+<td>Low</td>
+<td>Compare stage duration, cost and escaped defects across projects</td>
+</tr>
+</tbody>
+</table>
+<h3>8.3 P2 — differentiators</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Change</th>
+<th>Effort</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F-26</td>
+<td>Skill packaging and evaluation for every stage</td>
+<td>4</td>
+<td>Portable process knowledge across agent hosts</td>
+</tr>
+<tr>
+<td>F-27</td>
+<td>Model router with budgets, fallback and task-based selection</td>
+<td>3</td>
+<td>Cost and quality control</td>
+</tr>
+<tr>
+<td>F-28</td>
+<td>Context compression with fatal-line preservation</td>
+<td>2</td>
+<td>Large logs without token waste</td>
+</tr>
+<tr>
+<td>F-29</td>
+<td>Multi-repo and monorepo project graphs</td>
+<td>6</td>
+<td>Real products span repositories</td>
+</tr>
+<tr>
+<td>F-30</td>
+<td>Signed event log and approval records</td>
+<td>2</td>
+<td>Tamper evidence beyond a hash chain</td>
+</tr>
+<tr>
+<td>F-31</td>
+<td>Incident and postmortem workflow</td>
+<td>3</td>
+<td>Operate stage becomes a loop, not a report</td>
+</tr>
+<tr>
+<td>F-32</td>
+<td>Human-only wizard for credentials and infrastructure</td>
+<td>2</td>
+<td>Safe handling of steps agents should not do</td>
+</tr>
+<tr>
+<td>F-33</td>
+<td>Provider-neutral gateway integration (LiteLLM or equivalent)</td>
+<td>2</td>
+<td>Avoid provider lock-in and track spend</td>
+</tr>
+<tr>
+<td>F-34</td>
+<td>Local and remote artifact cache</td>
+<td>2</td>
+<td>Reuse verification and reduce cost</td>
+</tr>
+<tr>
+<td>F-35</td>
+<td>Plugin trust and signature verification</td>
+<td>3</td>
+<td>Safe extension ecosystem</td>
+</tr>
+</tbody>
+</table>
+<h3>8.4 Current defects to fix while implementing</h3>
+<table>
+<thead>
+<tr>
+<th>Defect</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>update_settings</code> error says “every_step, milestones or none” while only <code>every_step</code> is accepted</td>
+<td>Make the message match the allowed modes</td>
+</tr>
+<tr>
+<td><code>workers</code> is stored but implementation is serial</td>
+<td>Either implement the worker pool or label it as reserved</td>
+</tr>
+<tr>
+<td>Repository ruleset requires <code>verify</code> but uses an admin bypass</td>
+<td>Use PRs; keep bypass only for bootstrap</td>
+</tr>
+<tr>
+<td>Publish happens before the release gate</td>
+<td>Move final publication after gate pass, or gate the publish step explicitly</td>
+</tr>
+<tr>
+<td>Deploy builds but does not run or health-check</td>
+<td>Build, start, smoke, record health and stop</td>
+</tr>
+<tr>
+<td>Artifacts can be agent-written SBOM/JUnit/SARIF placeholders</td>
+<td>Generate them from tools; reject hand-written evidence</td>
+</tr>
+<tr>
+<td>Step approvals show a title but not the actual action</td>
+<td>Add diff, command, artifact and environment preview</td>
+</tr>
+<tr>
+<td><code>sync</code> saves during UI status reads</td>
+<td>Separate read-only projection from state mutation</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="sec-10">9. Kilo CLI user experience</h2>
+<h3>9.1 What a novice sees today</h3>
+<pre><code class="language-powershell">forge run &quot;Acme Books&quot; --action next
+</code></pre>
+<p>The result is a JSON-like structure with a step ID, status, a list of steps and commands. The user must understand:</p>
+<ul>
+<li>what <code>stp_...</code> means;</li>
+<li>which command to run;</li>
+<li>why the step matters;</li>
+<li>what will change;</li>
+<li>what evidence is required;</li>
+<li>what “approve” actually authorises.</li>
+</ul>
+<p>That is a developer tool, not yet a product experience.</p>
+<h3>9.2 Target interaction</h3>
+<p>The primary loop should be:</p>
+<pre><code class="language-text">/forge
+  -&gt; project card
+  -&gt; &quot;Next step&quot; card
+  -&gt; inspect diff / evidence / policy
+  -&gt; approve, reject or ask
+  -&gt; live execution
+  -&gt; result and next step
+</code></pre>
+<h3>9.3 Command surface</h3>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/forge</code></td>
+<td>Open the project and current runbook</td>
+</tr>
+<tr>
+<td><code>/forge next</code></td>
+<td>Show the next decision card</td>
+</tr>
+<tr>
+<td><code>/forge approve</code></td>
+<td>Approve the current step with the displayed scope</td>
+</tr>
+<tr>
+<td><code>/forge reject</code></td>
+<td>Reject with a reason</td>
+</tr>
+<tr>
+<td><code>/forge diff</code></td>
+<td>Show the code or artifact diff</td>
+</tr>
+<tr>
+<td><code>/forge evidence</code></td>
+<td>Show the evidence packet</td>
+</tr>
+<tr>
+<td><code>/forge why</code></td>
+<td>Show the spec, research and decision rationale</td>
+</tr>
+<tr>
+<td><code>/forge logs</code></td>
+<td>Show the current attempt log</td>
+</tr>
+<tr>
+<td><code>/forge pause</code> / <code>/forge resume</code></td>
+<td>Control the run</td>
+</tr>
+<tr>
+<td><code>/forge projects</code></td>
+<td>Switch project</td>
+</tr>
+<tr>
+<td><code>/forge settings</code></td>
+<td>Executor, budget, model and approval policy</td>
+</tr>
+</tbody>
+</table>
+<p>Keep <code>forge run --json</code> for automation. The human surface should not be JSON-first.</p>
+<h3>9.4 Optional TUI panel</h3>
+<p>The earlier TUI panel was removed because it was not reliable. Reintroduce it only as an <strong>opt-in</strong> panel after the command surface is solid:</p>
+<ul>
+<li>stage rail with phase grouping;</li>
+<li>current step card;</li>
+<li>approval queue;</li>
+<li>evidence and artifact counts;</li>
+<li>last failure and repair action;</li>
+<li>keyboard actions;</li>
+<li>no derived state inside a Solid <code>&lt;For&gt;</code> item callback; make the section memo the <code>each</code> source.</li>
+</ul>
+<p>The panel must read from the same <code>autonomy.view()</code> projection as the web inspector. It must not maintain a second todo list.</p>
+<h3>9.5 Approval card requirements</h3>
+<p>The card must show:</p>
+<ul>
+<li>the exact action, command and target;</li>
+<li>the files and artifacts that will change;</li>
+<li>the model, budget and timeout;</li>
+<li>the policy decision and risk tier;</li>
+<li>the evidence that will be produced;</li>
+<li>the commit and artifact hashes;</li>
+<li>the approval scope and expiry;</li>
+<li>the rollback or recovery path;</li>
+<li>the consequence of rejection.</li>
+</ul>
+<h3>9.6 Approval fatigue</h3>
+<p>Every-step approval is a good default for a new engine, but it will decay if every step looks the same. Use:</p>
+<ul>
+<li>risk labels: LOW, MEDIUM, HIGH, CRITICAL;</li>
+<li>plain-language consequences;</li>
+<li>a visible diff or artifact preview;</li>
+<li>rejection that preserves state and does not restart the project;</li>
+<li>persistent trust grants only for narrowly scoped, low-risk action patterns;</li>
+<li>no self-approval by an agent.</li>
+</ul>
+<p>Anthropic reported that roughly 93% of permission prompts were approved; AWS warns that reviewing every action produces rubber stamps. Forge should keep the human decision but spend attention where it changes the outcome.</p>
+<h3>9.7 Web and desktop</h3>
+<p>The web inspector should become the <strong>approval workstation</strong>:</p>
+<ul>
+<li>project switcher;</li>
+<li>stage and gate timeline;</li>
+<li>runbook queue;</li>
+<li>diff viewer;</li>
+<li>artifact viewer with rendered Markdown and schema validation;</li>
+<li>evidence packet viewer;</li>
+<li>cost and duration charts;</li>
+<li>failure and repair history;</li>
+<li>policy and approval audit.</li>
+</ul>
+<p>The desktop app should reuse the same HTML and API. No second state model.</p>
+<h3>9.8 Accessibility and responsiveness</h3>
+<ul>
+<li>keyboard-first: <code>j/k</code> navigate, <code>a</code> approve, <code>r</code> reject, <code>d</code> diff, <code>e</code> evidence;</li>
+<li>screen-reader labels on every control;</li>
+<li>no color-only status;</li>
+<li>responsive layout for narrow terminals and desktop windows;</li>
+<li>clear focus states;</li>
+<li>copyable commands and paths.</li>
+</ul>
+<hr />
+<h2 id="sec-11">10. Security, trust and governance</h2>
+<h3>10.1 Assets and trust boundaries</h3>
+<table>
+<thead>
+<tr>
+<th>Asset</th>
+<th>Trust boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User intent and approvals</td>
+<td>Must not be modifiable by the agent</td>
+</tr>
+<tr>
+<td>Source code and artifacts</td>
+<td>Agent write scope limited to the worktree</td>
+</tr>
+<tr>
+<td>Secrets and tokens</td>
+<td>Broker only; never in prompts or state</td>
+</tr>
+<tr>
+<td>GitHub repository</td>
+<td>Scoped token; PR-only after bootstrap</td>
+</tr>
+<tr>
+<td>Deployment environment</td>
+<td>Separate approval and credential</td>
+</tr>
+<tr>
+<td>Evidence and event log</td>
+<td>Append-only; signed or hash-chained</td>
+</tr>
+<tr>
+<td>Research content</td>
+<td>Untrusted input; may contain prompt injection</td>
+</tr>
+</tbody>
+</table>
+<h3>10.2 Threat model</h3>
+<table>
+<thead>
+<tr>
+<th>Threat</th>
+<th>Example</th>
+<th>Control</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prompt injection</td>
+<td>A web page tells the agent to ignore the spec</td>
+<td>Treat retrieved content as untrusted; delimit; policy gate; no instruction following from content</td>
+</tr>
+<tr>
+<td>Excessive agency</td>
+<td>Agent changes CI, permissions or deployment files</td>
+<td>Path allowlist; high-risk path block; separate approval</td>
+</tr>
+<tr>
+<td>Approval spoofing</td>
+<td>Agent says “user approved”</td>
+<td>Approval stored outside the model; exact action and actor binding</td>
+</tr>
+<tr>
+<td>Loopjacking</td>
+<td>User approves one action, another executes</td>
+<td>Freeze pending request; bind parameters; expire approvals</td>
+</tr>
+<tr>
+<td>Secret leakage</td>
+<td>Token in a log or artifact</td>
+<td>Secret scan before write/commit; redaction; no secrets in prompts</td>
+</tr>
+<tr>
+<td>Supply chain</td>
+<td>Typosquatted package or unpinned action</td>
+<td>Dependency allowlist; lockfiles; signature/provenance check; verified Actions</td>
+</tr>
+<tr>
+<td>Scope creep</td>
+<td>Agent edits unrelated modules</td>
+<td>File scope per task; diff review; architecture invariants</td>
+</tr>
+<tr>
+<td>Self-review</td>
+<td>Implementer approves its own work</td>
+<td>Independent verifier and reviewer</td>
+</tr>
+<tr>
+<td>Stale evidence</td>
+<td>Tests passed before the last commit</td>
+<td>Evidence packet bound to candidate hash</td>
+</tr>
+<tr>
+<td>Destructive command</td>
+<td><code>rm -rf</code>, force push, database drop</td>
+<td>Command policy and destructive-command guard</td>
+</tr>
+<tr>
+<td>Data exfiltration</td>
+<td>Agent sends code to an unapproved host</td>
+<td>Network deny-by-default; host allowlist; audit</td>
+</tr>
+<tr>
+<td>Model drift</td>
+<td>Provider changes behaviour</td>
+<td>Pin model, record version, run eval suite</td>
+</tr>
+</tbody>
+</table>
+<h3>10.3 Controls to implement</h3>
+<ol>
+<li><strong>Policy engine.</strong> Declarative rules for paths, commands, hosts, tools, secrets, budgets and approvals.</li>
+<li><strong>Sandbox.</strong> OS-level filesystem and network isolation where available.</li>
+<li><strong>Secret broker.</strong> Short-lived, scoped credentials; no secrets in prompts or state.</li>
+<li><strong>Approval service.</strong> Outside the agent; verifies actor, tool, parameters, expiry and consumption.</li>
+<li><strong>Evidence service.</strong> Immutable, hash-bound receipts.</li>
+<li><strong>Verification service.</strong> Independent reviewer with read-only access.</li>
+<li><strong>Supply-chain gate.</strong> Lockfiles, SBOM, provenance, signed releases.</li>
+<li><strong>Audit log.</strong> Append-only, hash-chained, exportable.</li>
+<li><strong>Evaluation gate.</strong> Model and prompt changes require a regression run.</li>
+<li><strong>Human owner.</strong> Every high-risk gate has a named accountable person.</li>
+</ol>
+<h3>10.4 GitHub and CI hardening</h3>
+<ul>
+<li>Private repository by default.</li>
+<li>Secret scanning and push protection.</li>
+<li>Dependabot alerts and security updates.</li>
+<li>CodeQL or Semgrep for SAST.</li>
+<li>Dependency review and licence checks.</li>
+<li>Verified Actions pinned by SHA.</li>
+<li>Workflow token read-only by default.</li>
+<li>No <code>pull_request_target</code> without a reviewed threat model.</li>
+<li>Branch ruleset with required review, required checks and merge queue.</li>
+<li>Signed commits and artifact attestations.</li>
+<li>No admin bypass in steady state.</li>
+</ul>
+<h3>10.5 Prompt injection and research</h3>
+<p>Research content is untrusted. Forge should:</p>
+<ul>
+<li>store retrieved text with source metadata;</li>
+<li>delimit it as data, not instructions;</li>
+<li>never let a source change policy or approval requirements;</li>
+<li>run a separate extraction pass that ignores instructions in the content;</li>
+<li>flag suspicious content;</li>
+<li>keep the original URL and hash for review.</li>
+</ul>
+<hr />
+<h2 id="sec-12">11. Quality, evaluation and evidence</h2>
+<h3>11.1 The verification pyramid for Forge</h3>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Checks</th>
+<th>Required for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Static</td>
+<td>compile, type check, lint, SAST, secret scan, licence</td>
+<td>Every build</td>
+</tr>
+<tr>
+<td>Unit</td>
+<td>deterministic tests from spec</td>
+<td>Every task</td>
+</tr>
+<tr>
+<td>Contract</td>
+<td>OpenAPI/AsyncAPI, Pact, schema</td>
+<td>Every API change</td>
+</tr>
+<tr>
+<td>Integration</td>
+<td>database, queue, external adapter</td>
+<td>Every integration change</td>
+</tr>
+<tr>
+<td>End-to-end</td>
+<td>primary user journeys</td>
+<td>Every product build</td>
+</tr>
+<tr>
+<td>Browser</td>
+<td>accessibility, console, network, trace</td>
+<td>Every UI change</td>
+</tr>
+<tr>
+<td>Performance</td>
+<td>latency, throughput, error rate</td>
+<td>Every production candidate</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>SCA, DAST, penetration checks</td>
+<td>Every release</td>
+</tr>
+<tr>
+<td>Semantic</td>
+<td>spec compliance, architecture invariants</td>
+<td>Every gate</td>
+</tr>
+<tr>
+<td>Provenance</td>
+<td>SBOM, attestation, signed artifact</td>
+<td>Every release</td>
+</tr>
+</tbody>
+</table>
+<h3>11.2 Metrics</h3>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First-pass verification rate</td>
+<td>&gt; 70% after 90 days</td>
+</tr>
+<tr>
+<td>Escaped defect rate</td>
+<td>&lt; 1 per release by v1.0</td>
+</tr>
+<tr>
+<td>Approval reversal rate</td>
+<td>&lt; 5%</td>
+</tr>
+<tr>
+<td>Mean time to repair a failed step</td>
+<td>&lt; 30 min</td>
+</tr>
+<tr>
+<td>Cost per stage</td>
+<td>Measured and within budget</td>
+</tr>
+<tr>
+<td>Spec-to-test traceability</td>
+<td>100% of must requirements</td>
+</tr>
+<tr>
+<td>Mutation score on critical modules</td>
+<td>&gt; 75%</td>
+</tr>
+<tr>
+<td>Accessibility critical issues</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Release provenance</td>
+<td>100% of releases</td>
+</tr>
+<tr>
+<td>Rollback rehearsal</td>
+<td>100% of production releases</td>
+</tr>
+</tbody>
+</table>
+<h3>11.3 Evaluation harness</h3>
+<p>Create five golden projects:</p>
+<ol>
+<li>A small REST API with authentication and tenancy.</li>
+<li>A full-stack web app with one primary journey.</li>
+<li>A brownfield change in an existing repository.</li>
+<li>A security fix with a known vulnerability class.</li>
+<li>A UI feature with accessibility and responsive checks.</li>
+</ol>
+<p>For each run, record:</p>
+<ul>
+<li>requirement coverage;</li>
+<li>test pass and mutation score;</li>
+<li>review findings;</li>
+<li>time and cost;</li>
+<li>human interventions;</li>
+<li>escaped defects;</li>
+<li>artifact quality.</li>
+</ul>
+<p>Run the suite on every model, prompt or engine change.</p>
+<h3>11.4 Independent tests</h3>
+<p>The verifier should write or select tests from the specification, not only run the implementer’s tests. At minimum:</p>
+<ul>
+<li>acceptance tests derived from the spec;</li>
+<li>adversarial tests for the trust boundary;</li>
+<li>property tests for invariants;</li>
+<li>regression tests for the reported bug;</li>
+<li>a red-green check that the regression test fails without the fix.</li>
+</ul>
+<h3>11.5 Release evidence</h3>
+<p>A release is not “tag pushed.” It is:</p>
+<ul>
+<li>the exact artifact hash;</li>
+<li>the commit and tree;</li>
+<li>the SBOM;</li>
+<li>the test and scan reports;</li>
+<li>the approval packet;</li>
+<li>the provenance attestation;</li>
+<li>the deployment record;</li>
+<li>the health and rollback result.</li>
+</ul>
+<hr />
+<h2 id="sec-13">12. Roadmap</h2>
+<h3>12.1 Days 0–30: truth and control</h3>
+<p><strong>Goal:</strong> make the current runbook trustworthy.</p>
+<ul>
+<li>F-01 evidence packet</li>
+<li>F-02 independent verifier</li>
+<li>F-04/F-05 policy and sandbox</li>
+<li>F-06 PR flow</li>
+<li>F-07 security gates</li>
+<li>F-10 approval card</li>
+<li>F-11 run/attempt telemetry</li>
+<li>Fix the current defects in Section 8.4</li>
+</ul>
+<p><strong>Exit criteria:</strong></p>
+<ul>
+<li>no gate can pass on stale evidence;</li>
+<li>the implementer cannot approve its own work;</li>
+<li>the agent cannot write outside the worktree or reach unapproved hosts;</li>
+<li>GitHub main is PR-only;</li>
+<li>every step has a decision card.</li>
+</ul>
+<h3>12.2 Days 31–60: product-grade build</h3>
+<p><strong>Goal:</strong> make implementation and verification real.</p>
+<ul>
+<li>F-03 task graph, TDD and worktrees</li>
+<li>F-08 SBOM/JUnit/coverage/provenance</li>
+<li>F-09 browser verification</li>
+<li>F-13 UX stage</li>
+<li>F-14 architecture invariants</li>
+<li>F-15 context plane</li>
+<li>F-16 test selection</li>
+<li>F-17 mutation testing</li>
+<li>F-18 contract tests</li>
+<li>F-19 accessibility</li>
+<li>F-20 performance</li>
+</ul>
+<p><strong>Exit criteria:</strong></p>
+<ul>
+<li>a pilot product reaches a reviewed, tested, accessible, performant release;</li>
+<li>each task has a failing-then-passing test;</li>
+<li>the release has a real SBOM and provenance;</li>
+<li>the verifier produces a findings report.</li>
+</ul>
+<h3>12.3 Days 61–90: scale and resilience</h3>
+<p><strong>Goal:</strong> make Forge repeatable across projects.</p>
+<ul>
+<li>F-21 migration/rollback rehearsal</li>
+<li>F-22 remote deployment adapters</li>
+<li>F-23 extensions/presets/overlays</li>
+<li>F-24 brownfield mode</li>
+<li>F-25 portfolio dashboard</li>
+<li>F-12 evaluation harness</li>
+<li>F-26 skill packaging</li>
+<li>F-27 model router and budgets</li>
+<li>F-28 context compression</li>
+</ul>
+<p><strong>Exit criteria:</strong></p>
+<ul>
+<li>three pilot products run end to end;</li>
+<li>a brownfield change passes;</li>
+<li>a failed deployment rolls back;</li>
+<li>a model/prompt change is evaluated against the golden set;</li>
+<li>cost and duration are visible per stage.</li>
+</ul>
+<h3>12.4 v1.0 exit criteria</h3>
+<ul>
+<li>A new project can go from idea to a private, reviewed, evidenced release.</li>
+<li>The human approves decisions, not busywork.</li>
+<li>Every gate has a bound evidence packet.</li>
+<li>Every release has provenance and an SBOM.</li>
+<li>A failed step is diagnosable and repairable from the CLI.</li>
+<li>A second project can reuse the process without editing core.</li>
+<li>The engine passes its own evaluation suite.</li>
+</ul>
+<hr />
+<h2 id="sec-14">13. Cost and model strategy</h2>
+<h3>13.1 Where cost goes</h3>
+<ul>
+<li>Research and recommendation calls.</li>
+<li>Implementation and repair calls.</li>
+<li>Review and verification calls.</li>
+<li>Context re-reading.</li>
+<li>Logs and tool output.</li>
+<li>Retries and failed merges.</li>
+</ul>
+<h3>13.2 Controls</h3>
+<ul>
+<li>Route by task: cheap model for mechanical edits, strong model for architecture and final review.</li>
+<li>Cap tokens and wall time per step.</li>
+<li>Cache research and documentation.</li>
+<li>Compress tool output while preserving fatal lines.</li>
+<li>Use task-level context and test selection.</li>
+<li>Record cost per run and stage.</li>
+<li>Pause before a budget threshold.</li>
+<li>Use a gateway for provider fallback and spend tracking.</li>
+</ul>
+<h3>13.3 Model policy</h3>
+<ul>
+<li>Pin model versions for reproducibility.</li>
+<li>Record provider, model and prompt version on every attempt.</li>
+<li>Re-run the golden suite after any model change.</li>
+<li>Never let a cheaper model approve a critical gate.</li>
+<li>Use a different model for the verifier where practical.</li>
+</ul>
+<hr />
+<h2 id="sec-15">14. Migration and compatibility</h2>
+<h3>14.1 State schema</h3>
+<p>Move from schema 3 to schema 4:</p>
+<ul>
+<li>add <code>runs</code>, <code>attempts</code>, <code>approvals</code>, <code>evidence_packets</code>, <code>releases</code>, <code>deployments</code>;</li>
+<li>keep existing project, stage, artifact and autonomy data;</li>
+<li>migrate old approvals into a legacy approval record;</li>
+<li>add <code>commit</code> and <code>artifact_hashes</code> where available;</li>
+<li>preserve the event log and checkpoints;</li>
+<li>provide a dry-run migration and a backup.</li>
+</ul>
+<h3>14.2 Existing projects</h3>
+<ul>
+<li>Migrate on load.</li>
+<li>Mark old gates as “legacy pass” but require a re-audit before release.</li>
+<li>Do not fabricate commit or artifact hashes.</li>
+<li>Re-run verification for any project that will ship after the upgrade.</li>
+</ul>
+<h3>14.3 GitHub</h3>
+<ul>
+<li>Do not retroactively rewrite repository history.</li>
+<li>Add a PR workflow for new work.</li>
+<li>Keep the existing ruleset during migration.</li>
+<li>Remove the admin bypass after the PR flow is proven.</li>
+<li>Add signed commits and release attestations on the next release.</li>
+</ul>
+<h3>14.4 Backward compatibility</h3>
+<ul>
+<li>Keep <code>forge run</code>, <code>forge artifact</code>, <code>forge spec</code> and <code>forge docs</code> working.</li>
+<li>Keep <code>--json</code> output stable where possible; add fields, do not remove them.</li>
+<li>Version the event schema and evidence packet.</li>
+<li>Publish a migration guide with every breaking change.</li>
+</ul>
+<hr />
+<h2 id="sec-16">15. Risks and mitigations</h2>
+<table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Likelihood</th>
+<th>Impact</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Agent-generated tests are weak</td>
+<td>High</td>
+<td>High</td>
+<td>Independent tests, mutation score, spec-derived acceptance</td>
+</tr>
+<tr>
+<td>Approval fatigue</td>
+<td>High</td>
+<td>High</td>
+<td>Risk tiers, better cards, persistent low-risk grants</td>
+</tr>
+<tr>
+<td>Prompt injection from research</td>
+<td>Medium</td>
+<td>High</td>
+<td>Treat content as data, policy gate, source provenance</td>
+</tr>
+<tr>
+<td>Scope creep</td>
+<td>High</td>
+<td>Medium</td>
+<td>File scopes, path policy, diff review</td>
+</tr>
+<tr>
+<td>GitHub permissions too broad</td>
+<td>Medium</td>
+<td>High</td>
+<td>Scoped tokens, PR-only, separate environment credentials</td>
+</tr>
+<tr>
+<td>Supply chain compromise</td>
+<td>Medium</td>
+<td>High</td>
+<td>Lockfiles, allowlists, SBOM, provenance, verified Actions</td>
+</tr>
+<tr>
+<td>Model drift</td>
+<td>High</td>
+<td>Medium</td>
+<td>Pinned versions, golden evaluation, regression suite</td>
+</tr>
+<tr>
+<td>Cost overrun</td>
+<td>Medium</td>
+<td>Medium</td>
+<td>Budgets, routing, caching, compression</td>
+</tr>
+<tr>
+<td>State corruption</td>
+<td>Low</td>
+<td>High</td>
+<td>Hash chain, checkpoints, backups, migration dry-run</td>
+</tr>
+<tr>
+<td>Desktop/web drift</td>
+<td>Medium</td>
+<td>Low</td>
+<td>One API and one projection</td>
+</tr>
+<tr>
+<td>Extension weakens gate</td>
+<td>Medium</td>
+<td>High</td>
+<td>Declarative permissions, signed components, gate-change review</td>
+</tr>
+<tr>
+<td>Local-only limits</td>
+<td>High</td>
+<td>Medium</td>
+<td>Clear capability report; remote adapters later</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="sec-17">16. Pilot and acceptance plan</h2>
+<h3>16.1 Pilot set</h3>
+<ol>
+<li><strong>Greenfield API</strong> — authentication, tenancy, CRUD, OpenAPI, Postgres.</li>
+<li><strong>Full-stack product</strong> — one primary user journey, UI, accessibility, browser test.</li>
+<li><strong>Brownfield change</strong> — existing repository, baseline tests, compatibility and migration.</li>
+<li><strong>Security fix</strong> — known vulnerability, regression test, independent verification.</li>
+<li><strong>Operations drill</strong> — deploy, health check, rollback, incident note.</li>
+</ol>
+<h3>16.2 Acceptance tests</h3>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Pass condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P-01</td>
+<td>A new project reaches a reviewed PR with a green verify check</td>
+</tr>
+<tr>
+<td>P-02</td>
+<td>A gate rejects a changed artifact or stale commit</td>
+</tr>
+<tr>
+<td>P-03</td>
+<td>The verifier finds and blocks a seeded defect</td>
+</tr>
+<tr>
+<td>P-04</td>
+<td>Mutation testing catches a weakened test</td>
+</tr>
+<tr>
+<td>P-05</td>
+<td>Browser verification catches a broken primary journey</td>
+</tr>
+<tr>
+<td>P-06</td>
+<td>A failed deployment rolls back to the previous release</td>
+</tr>
+<tr>
+<td>P-07</td>
+<td>The agent cannot write outside the worktree or reach an unapproved host</td>
+</tr>
+<tr>
+<td>P-08</td>
+<td>A brownfield change preserves existing tests and behaviour</td>
+</tr>
+<tr>
+<td>P-09</td>
+<td>The release has an SBOM and provenance attestation</td>
+</tr>
+<tr>
+<td>P-10</td>
+<td>A second project reuses the process without core edits</td>
+</tr>
+</tbody>
+</table>
+<h3>16.3 Human acceptance</h3>
+<p>A senior engineer should be able to read the approval card and answer:</p>
+<ul>
+<li>What exactly will change?</li>
+<li>Why is it needed?</li>
+<li>What proves it works?</li>
+<li>What happens if it fails?</li>
+<li>What am I authorising?</li>
+</ul>
+<p>If any answer is missing, the UX is not ready.</p>
+<hr />
+<h2 id="sec-18">Appendix A — Forty-repository shortlist</h2>
+<p>The following repositories were screened from the 500-repository landscape and read for relevance to Forge. “Adopt” is a pattern recommendation, not a code-reuse decision.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Repository</th>
+<th>Category</th>
+<th>Pattern</th>
+<th>Adopt for Forge</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>obra/superpowers</td>
+<td>Agent &amp; Coding</td>
+<td>Brainstorm, worktree, plan, TDD, subagent review</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>2</td>
+<td>github/spec-kit</td>
+<td>Agent &amp; Coding</td>
+<td>Spec → clarify → plan → tasks → implement → converge</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Fission-AI/OpenSpec</td>
+<td>Agent &amp; Coding</td>
+<td>Brownfield delta specs and change folders</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Graphify-Labs/graphify</td>
+<td>Agent &amp; Coding</td>
+<td>Deterministic AST graph and impact analysis</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>5</td>
+<td>microsoft/markitdown</td>
+<td>Knowledge &amp; Docs</td>
+<td>Document conversion with provenance</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>6</td>
+<td>microsoft/playwright</td>
+<td>Testing &amp; Quality</td>
+<td>Real browser, trace, accessibility</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>7</td>
+<td>ChromeDevTools/chrome-devtools-mcp</td>
+<td>Agent &amp; Coding</td>
+<td>Browser performance and network inspection</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>8</td>
+<td>upstash/context7</td>
+<td>Agent &amp; Coding</td>
+<td>Version-specific docs for agents</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>9</td>
+<td>DeusData/codebase-memory-mcp</td>
+<td>Agent &amp; Coding</td>
+<td>Local code graph and test selection</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>10</td>
+<td>tt-a1i/archify</td>
+<td>Agent &amp; Coding</td>
+<td>Validated diagrams and architecture evidence</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>11</td>
+<td>garrytan/gstack</td>
+<td>Agent &amp; Coding</td>
+<td>Review, QA, destructive guard, PR evidence</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>12</td>
+<td>alibaba/open-code-review</td>
+<td>Agent &amp; Coding</td>
+<td>Deterministic plus LLM review, isolated bundles</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>13</td>
+<td>cloudflare/security-audit-skill</td>
+<td>Agent &amp; Coding</td>
+<td>Recon, hunt, validate, independent record verification</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>14</td>
+<td>usestrix/strix</td>
+<td>Security</td>
+<td>Dynamic exploit validation</td>
+<td>Conditional</td>
+</tr>
+<tr>
+<td>15</td>
+<td>headroomlabs-ai/headroom</td>
+<td>Agent &amp; Coding</td>
+<td>Tool-output compression</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>16</td>
+<td>herdrdev/herdr</td>
+<td>Agent &amp; Coding</td>
+<td>Agent-native terminal runtime</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>17</td>
+<td>langgenius/dify</td>
+<td>Agent &amp; Coding</td>
+<td>Workflow, RAG, observability, marketplace</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>18</td>
+<td>crewAIInc/crewAI</td>
+<td>Agent &amp; Coding</td>
+<td>Agents, tasks, flows, structured outputs</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>19</td>
+<td>n8n-io/n8n</td>
+<td>Agent &amp; Coding</td>
+<td>Node catalog, credentials, queue, approvals</td>
+<td>Reference only</td>
+</tr>
+<tr>
+<td>20</td>
+<td>DietrichGebert/ponytail</td>
+<td>Agent &amp; Coding</td>
+<td>Minimalism ladder and shortcut debt</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>21</td>
+<td>mattpocock/skills</td>
+<td>Agent &amp; Coding</td>
+<td>Small skills, grilling, two-axis review, handoff</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>22</td>
+<td>anthropics/skills</td>
+<td>Agent &amp; Coding</td>
+<td>Agent Skills standard and progressive disclosure</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>23</td>
+<td>anthropics/claude-code</td>
+<td>Agent &amp; Coding</td>
+<td>Terminal agent and permission experience</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>24</td>
+<td>openai/codex</td>
+<td>Agent &amp; Coding</td>
+<td>Terminal agent and local execution</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>25</td>
+<td>cline/cline</td>
+<td>Agent &amp; Coding</td>
+<td>Plan/Act, checkpoints, provider flexibility</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>26</td>
+<td>bytedance/deer-flow</td>
+<td>Agent &amp; Coding</td>
+<td>Long-horizon harness, sandbox, memory</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>27</td>
+<td>modelcontextprotocol/servers</td>
+<td>Agent &amp; Coding</td>
+<td>Standard tool interfaces</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>28</td>
+<td>prometheus/prometheus</td>
+<td>Data &amp; Databases</td>
+<td>Metrics and alerting</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>29</td>
+<td>grafana/grafana</td>
+<td>Data &amp; Databases</td>
+<td>Observability visualization</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>30</td>
+<td>getsentry/sentry</td>
+<td>DevOps</td>
+<td>Error tracking and release health</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>31</td>
+<td>BerriAI/litellm</td>
+<td>AI &amp; ML</td>
+<td>Gateway, routing, cost tracking, guardrails</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>32</td>
+<td>makeplane/plane</td>
+<td>Knowledge &amp; Docs</td>
+<td>Issue, cycle and triage UX</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>33</td>
+<td>fastapi/full-stack-fastapi-template</td>
+<td>Web &amp; Frontend</td>
+<td>Full-stack scaffold and Playwright</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>34</td>
+<td>supabase/supabase</td>
+<td>Data &amp; Databases</td>
+<td>Postgres platform and auth</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>35</td>
+<td>prisma/orm</td>
+<td>Data &amp; Databases</td>
+<td>Schema, migrations and generated client</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>36</td>
+<td>jestjs/jest</td>
+<td>Testing &amp; Quality</td>
+<td>Unit testing</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>37</td>
+<td>cypress-io/cypress</td>
+<td>Testing &amp; Quality</td>
+<td>Real-browser test runs</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>38</td>
+<td>affaan-m/ECC</td>
+<td>Agent &amp; Coding</td>
+<td>Skills, instincts, memory, security</td>
+<td>Reference</td>
+</tr>
+<tr>
+<td>39</td>
+<td>ifixai-ai/iFixAi</td>
+<td>Agent &amp; Coding</td>
+<td>Independent agent auditing</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>40</td>
+<td>nexu-io/open-design</td>
+<td>Agent &amp; Coding</td>
+<td>Design workspace and MCP integration</td>
+<td>Reference</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="sec-19">Appendix B — Standards and sources</h2>
+<h3>Standards and guidance</h3>
+<ul>
+<li>NIST SP 800-218, Secure Software Development Framework.</li>
+<li>NIST SP 800-218A, SSDF Community Profile for Generative AI and Dual-Use Foundation Models.</li>
+<li>OWASP SAMM, AI-Assisted Development guidance.</li>
+<li>OWASP AI Agent Security Cheat Sheet.</li>
+<li>OWASP ASVS.</li>
+<li>SLSA specification 1.2.</li>
+<li>CycloneDX 1.7 / ECMA-424.</li>
+<li>CISA/NSA/FBI 2026 Minimum Elements for an SBOM.</li>
+<li>OpenTelemetry GenAI semantic conventions.</li>
+<li>Agent Skills specification, <code>agentskills.io</code>.</li>
+<li>GitHub artifact attestations documentation.</li>
+<li>AWS Well-Architected Agentic AI Lens, human-in-the-loop and least privilege.</li>
+<li>AWS Builder Center, secure AI-generated code and AI-DLC.</li>
+<li>Microsoft agentic software delivery primitives and agent operational standards.</li>
+<li>Home Office engineering guidance for AI coding assistants.</li>
+<li>Australian Cyber Security Centre guidance for software development and agentic AI.</li>
+</ul>
+<h3>Project and research sources</h3>
+<ul>
+<li>SDD Engine local repository: <code>C:\Users\Ted Simwa\.config\kilo\skills\sdd-engine</code>.</li>
+<li>obra/superpowers: https://github.com/obra/superpowers</li>
+<li>mattpocock/skills: https://github.com/mattpocock/skills</li>
+<li>anthropics/skills: https://github.com/anthropics/skills</li>
+<li>n8n: https://github.com/n8n-io/n8n</li>
+<li>ponytail: https://github.com/DietrichGebert/ponytail</li>
+<li>GitHub Spec Kit: https://github.com/github/spec-kit</li>
+<li>OpenSpec: https://github.com/Fission-AI/OpenSpec</li>
+<li>Graphify: https://github.com/Graphify-Labs/graphify</li>
+<li>gstack: https://github.com/garrytan/gstack</li>
+<li>Open Code Review: https://github.com/alibaba/open-code-review</li>
+<li>Cloudflare security-audit: https://github.com/cloudflare/security-audit-skill</li>
+<li>Strix: https://github.com/usestrix/strix</li>
+<li>Playwright: https://github.com/microsoft/playwright</li>
+<li>Chrome DevTools MCP: https://github.com/ChromeDevTools/chrome-devtools-mcp</li>
+<li>Context7: https://github.com/upstash/context7</li>
+<li>codebase-memory-mcp: https://github.com/DeusData/codebase-memory-mcp</li>
+<li>Headroom: https://github.com/headroomlabs-ai/headroom</li>
+<li>Dify: https://github.com/langgenius/dify</li>
+<li>CrewAI: https://github.com/crewAIInc/crewAI</li>
+<li>DeerFlow: https://github.com/bytedance/deer-flow</li>
+<li>herdr: https://github.com/herdrdev/herdr</li>
+<li>LiteLLM: https://github.com/BerriAI/litellm</li>
+<li>Plane: https://github.com/makeplane/plane</li>
+<li>FastAPI template: https://github.com/fastapi/full-stack-fastapi-template</li>
+<li>Repo landscape: <code>D:\Projects\trending-github-projects\repo-landscape-2026\repo-landscape-2026.html</code></li>
+</ul>
+<h3>Agent evaluation and observability</h3>
+<ul>
+<li>Anthropic, “Demystifying evals for AI agents,” 2026.</li>
+<li>OpenAI, “Why we no longer evaluate SWE-bench Verified,” 2026.</li>
+<li>Google Cloud, “Observability for AI agent developers,” 2026.</li>
+<li>LangChain, “How we build evals for Deep Agents,” 2026.</li>
+<li>OpenTelemetry GenAI spans and events.</li>
+</ul>
+<hr />
+<h2 id="sec-20">Appendix C — Proposed schemas</h2>
+<h3>C.1 Approval record</h3>
+<pre><code class="language-json">{
+  &quot;approval_id&quot;: &quot;apr_...&quot;,
+  &quot;project_id&quot;: &quot;prj_...&quot;,
+  &quot;run_id&quot;: &quot;run_...&quot;,
+  &quot;step_id&quot;: &quot;stp_...&quot;,
+  &quot;attempt_id&quot;: &quot;att_...&quot;,
+  &quot;action&quot;: &quot;execute&quot;,
+  &quot;candidate&quot;: {
+    &quot;commit&quot;: &quot;sha&quot;,
+    &quot;artifacts&quot;: [{&quot;key&quot;: &quot;implementation&quot;, &quot;version&quot;: 3, &quot;sha256&quot;: &quot;...&quot;}]
+  },
+  &quot;scope&quot;: {
+    &quot;tools&quot;: [&quot;read_file&quot;, &quot;write_file&quot;, &quot;run_tests&quot;],
+    &quot;paths&quot;: [&quot;src/**&quot;, &quot;tests/**&quot;],
+    &quot;hosts&quot;: []
+  },
+  &quot;requested_by&quot;: &quot;agent&quot;,
+  &quot;approved_by&quot;: &quot;user&quot;,
+  &quot;approved_at&quot;: &quot;2026-12-09T12:00:00Z&quot;,
+  &quot;expires_at&quot;: &quot;2026-12-09T12:30:00Z&quot;,
+  &quot;reason&quot;: &quot;approve task 2 implementation&quot;
+}
+</code></pre>
+<h3>C.2 Evidence packet</h3>
+<pre><code class="language-json">{
+  &quot;packet_id&quot;: &quot;evp_...&quot;,
+  &quot;project_id&quot;: &quot;prj_...&quot;,
+  &quot;stage&quot;: &quot;build&quot;,
+  &quot;candidate&quot;: {&quot;commit&quot;: &quot;sha&quot;, &quot;tree_hash&quot;: &quot;sha256&quot;},
+  &quot;checks&quot;: [
+    {&quot;id&quot;: &quot;unit&quot;, &quot;command&quot;: &quot;pytest&quot;, &quot;exit&quot;: 0},
+    {&quot;id&quot;: &quot;sast&quot;, &quot;tool&quot;: &quot;semgrep&quot;, &quot;exit&quot;: 0},
+    {&quot;id&quot;: &quot;mutation&quot;, &quot;score&quot;: 0.82, &quot;threshold&quot;: 0.75}
+  ],
+  &quot;review&quot;: {&quot;verdict&quot;: &quot;pass&quot;, &quot;critical&quot;: 0, &quot;important&quot;: 1},
+  &quot;approved_by&quot;: &quot;user&quot;,
+  &quot;approved_at&quot;: &quot;2026-12-09T12:00:00Z&quot;
+}
+</code></pre>
+<h3>C.3 Run event</h3>
+<pre><code class="language-json">{
+  &quot;seq&quot;: 42,
+  &quot;run_id&quot;: &quot;run_...&quot;,
+  &quot;step_id&quot;: &quot;stp_...&quot;,
+  &quot;attempt_id&quot;: &quot;att_...&quot;,
+  &quot;type&quot;: &quot;tool.call&quot;,
+  &quot;tool&quot;: &quot;run_tests&quot;,
+  &quot;args_hash&quot;: &quot;sha256&quot;,
+  &quot;result&quot;: &quot;pass&quot;,
+  &quot;duration_ms&quot;: 1234,
+  &quot;tokens&quot;: 1900,
+  &quot;cost_usd&quot;: 0.03,
+  &quot;timestamp&quot;: &quot;2026-12-09T12:00:00Z&quot;,
+  &quot;prev_hash&quot;: &quot;sha256&quot;,
+  &quot;hash&quot;: &quot;sha256&quot;
+}
+</code></pre>
+<hr />
+<h2 id="sec-21">Appendix D — Target command surface</h2>
+<pre><code class="language-text">forge idea &lt;name&gt; [--text|--doc|--repo]
+forge projects
+forge resume &lt;project&gt;
+forge run &lt;project&gt; --action next|approve|reject|status|settings
+forge diff &lt;project&gt; [--step]
+forge evidence &lt;project&gt; --packet &lt;id&gt;
+forge verify &lt;project&gt; --independent
+forge review &lt;project&gt; --base &lt;sha&gt; --head &lt;sha&gt;
+forge security &lt;project&gt; --sast --sca --sbom
+forge test &lt;project&gt; --impact --full
+forge github &lt;project&gt; --action setup|pr|status|security
+forge deploy &lt;project&gt; --environment staging|production
+forge rollback &lt;project&gt; --deployment &lt;id&gt;
+forge eval &lt;suite&gt;
+forge telemetry &lt;project&gt; --cost --traces
+forge extension list|install|validate|sign
+forge desktop --project &lt;project&gt;
+forge serve --project &lt;project&gt;
+</code></pre>
+<hr />
+<h2 id="sec-22">Appendix E — Glossary</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Evidence packet</td>
+<td>A hash-bound record of the exact candidate, checks, review and approval</td>
+</tr>
+<tr>
+<td>Gate</td>
+<td>A stage decision that requires artifacts and evidence</td>
+</tr>
+<tr>
+<td>Run</td>
+<td>One execution of a stage or workflow</td>
+</tr>
+<tr>
+<td>Step</td>
+<td>A typed action that requires approval</td>
+</tr>
+<tr>
+<td>Attempt</td>
+<td>One execution of a step, with model, prompt and result</td>
+</tr>
+<tr>
+<td>Worktree</td>
+<td>An isolated git checkout for one task or worker</td>
+</tr>
+<tr>
+<td>TDD</td>
+<td>Write a failing test, make it pass, refactor</td>
+</tr>
+<tr>
+<td>Mutation score</td>
+<td>The share of seeded faults caught by tests</td>
+</tr>
+<tr>
+<td>SBOM</td>
+<td>Software bill of materials</td>
+</tr>
+<tr>
+<td>Provenance</td>
+<td>A signed record of where and how an artifact was built</td>
+</tr>
+<tr>
+<td>Approval fatigue</td>
+<td>The decay in review quality when too many approvals are requested</td>
+</tr>
+<tr>
+<td>Loopjacking</td>
+<td>Approving one action while a different action executes</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><strong>End of report.</strong></p>
+
+</main>
+</body>
+</html>

@@ -7,11 +7,12 @@ Host: Windows, Python 3.12.4
 
 | Item | Result |
 |---|---|
-| `forge --version` | `forge 0.1.0` |
+| `forge --version` | `forge 0.3.0` |
 | Package install | editable install from `D:\Projects\forge` |
 | CLI entry point | `forge` |
 | `/forge` command | `C:\Users\Ted Simwa\.config\kilo\command\forge.md` |
 | Legacy command copy | `C:\Users\Ted Simwa\.kilo\command\forge.md` |
+| Desktop extra | `pywebview>=5.0` installed; `forge desktop --check` available |
 
 ## Adapters and tools
 
@@ -22,16 +23,23 @@ Host: Windows, Python 3.12.4
 | Archify | 3.3.5 | Installed; `kilo-archify` available |
 | Playwright | installed | Python package available |
 | Microsoft Edge | installed | PDF rendering available |
+| GitHub CLI | 2.89.0 | Authenticated as `t-simwa` |
+| Git | installed | Repository automation available |
+| Docker | not installed | Local deployment records an explicit skip |
 | Repository matrix | 517 rows | 500 top repos + 17 supplements |
 
 ## Commands verified
 
 ```text
 forge --json doctor          ok: true
+forge --json desktop --check available: true
+forge --json github --action status  auth: true
 forge --json repo --summary  count: 517
 forge --json repo --refresh  snapshot written
 forge --json docs             md, html and pdf generated
 forge --json verify           hash chain valid
+forge --json run --action next  research step presented
+forge --json stack --action detect  stack detected
 ```
 
 ## Quality gates
@@ -39,26 +47,28 @@ forge --json verify           hash chain valid
 | Gate | Result |
 |---|---|
 | `python -m ruff check src tests` | pass |
-| `python -m ruff format --check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 15 passed |
+| `python -m pytest` | 26 passed |
 | Full 16-stage lifecycle | pass |
+| Step-approved intake gate and advance | pass |
 | Package build | wheel and sdist |
-| CI main | Ubuntu and Windows, Python 3.11â€“3.13, success |
+| CI main | Ubuntu and Windows, Python 3.11–3.13 |
 | Private repository | confirmed |
 
 ## Documentation
 
-| File | Pages |
+| File | Status |
 |---|---|
-| `docs/forge-blueprint.pdf` | 41 |
-| `docs/forge-user-guide.pdf` | 6 |
-| `docs/forge-blueprint.html` | complete |
-| `docs/forge-user-guide.html` | complete |
+| `docs/forge-blueprint.pdf` | regenerated |
+| `docs/forge-user-guide.pdf` | regenerated |
+| `docs/forge-blueprint.html` | regenerated |
+| `docs/forge-user-guide.html` | regenerated |
+| `docs/16-autonomous-execution.md` | added |
 
 ## Notes
 
 - macOS CI is scheduled weekly because hosted macOS runners were queue-starved on push.
 - CodeQL requires GitHub Advanced Security on private repositories and is not enabled; secret scanning, Dependabot and private vulnerability reporting are enabled.
 - Graphify, Archify and Playwright are external capabilities. `forge doctor` reports their availability but Forge does not vendor them.
+- Docker is absent on this host; the deploy step records a skip instead of claiming deployment.
 

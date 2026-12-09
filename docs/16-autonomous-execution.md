@@ -1,0 +1,141 @@
+# Autonomous execution
+
+Forge 0.3.0 adds a step-approved autonomous runbook. The engine decides the next real engineering
+step, presents it, executes only after approval, records evidence and resumes from the exact
+checkpoint.
+
+## Operating mode
+
+| Decision | Default |
+|---|---|
+| Approval | Every step |
+| Executor | Installed Kilo CLI (`FORGE_EXECUTOR=kilo`) |
+| Repair | Up to three attempts |
+| Workers | Three-worker cap; approval steps run in order |
+| Stack | Auto-detect with Python/Node defaults |
+| GitHub | Private repository, protections enabled |
+| Spend | Free and local first; pause before paid spend |
+| Deployment | Local Docker first |
+| Artifacts | Auto-author, validate and approve through the approved step |
+| Interface | Web inspector and pywebview desktop window |
+
+## Runbook
+
+Forge computes the next step for the current stage:
+
+| Step | What happens |
+|---|---|
+| `research` | Agent writes `research.json` from cited Parallel evidence. |
+| `questions` | Agent/user researches recommendations; the user answers. |
+| `implementation` | Agent creates real code and tests; Forge runs validation. |
+| `artifacts` | Agent writes every required artifact; Forge validates, versions and approves. |
+| `repository` | Git init, private GitHub repo, push, ruleset, secret scanning and Dependabot. |
+| `ci` | Stack-aware workflow, Dockerfile and ignore files; commit and push. |
+| `publish` | Tag, push, release notes and GitHub release. |
+| `deploy` | Local Docker build when Docker is available; otherwise explicit skip evidence. |
+| `evidence` | Stack validation, or artifact audit for documentation stages. |
+| `gate` | Gate passes only with approved artifacts and evidence. |
+| `advance` | Stage complete; checkpoint and move to the next stage. |
+
+A step is never approved implicitly. Rejection pauses the project with a reason.
+
+## Commands
+
+```powershell
+forge run <project> --action next
+forge run <project> --action approve --step <step-id>
+forge run <project> --action reject --step <step-id> --reason "<reason>"
+forge run <project> --action status
+forge run <project> --action settings --executor manual --repair-attempts 3
+```
+
+```powershell
+forge stack <project> --action detect
+forge stack <project> --action baseline
+forge github <project> --action status
+forge github <project> --action setup --dry-run
+forge github <project> --action sync
+forge validate <project> --stage build --record
+forge desktop --project <project>
+```
+
+## Executor protocol
+
+The default executor launches:
+
+```text
+kilo run --format json --title "Forge: <step>" --auto "<step prompt path>"
+```
+
+The prompt is written to `.forge/autonomy/<step-id>/prompt.md`. The agent must write outputs into
+the same workspace and must not mutate `.forge/project.json`, the event log or the artifact
+registry. Forge validates the outputs and owns all state transitions.
+
+Manual mode writes the prompt without launching an agent. Approving the step again consumes the
+manual output.
+
+## Artifacts and evidence
+
+- Artifacts are immutable versions with SHA-256 provenance.
+- Required Markdown sections and typed formats are validated.
+- Approval is recorded against the approved step and reviewer.
+- Documentation stages record an artifact audit as evidence.
+- Build, verification, production, release and operate run the stack commands.
+- A gate requires approved artifacts and evidence.
+- Gates and step approvals are bound to an evidence packet containing the commit, tree hash, artifact
+  hashes, environment, command checks, reviewer and expiry. A changed artifact, stale commit or
+  expired/consumed approval is rejected.
+
+## GitHub and CI
+
+The repository step creates a private repository and applies:
+
+- default-branch deletion and force-push protection;
+- pull-request approval and resolved review threads;
+- required `verify` status check on the latest base;
+- a repository-admin bypass so the owner can still repair the repository;
+- secret scanning and push protection;
+- Dependabot vulnerability alerts and automated security fixes.
+
+The generated CI job is named `verify`, so the ruleset context is stable. Stack workflows cover
+Python, Node, Go, Rust, Java, .NET and a generic fallback.
+
+## Failure and repair
+
+1. Forge records the failure and increments the step attempt.
+2. Agent steps receive a repair prompt with the exact failure.
+3. Forge re-runs the step and validation.
+4. After three failures, the step is `failed` and the project stays on that step.
+
+Rejecting a step pauses the project. `run --action approve` on a failed or rejected step retries it.
+
+## Security
+
+- Secret scan before commit and push.
+- No committed real credentials.
+- Private repositories only unless a separate approval changes visibility.
+- Spend, secret creation, public publishing and cloud deployment require explicit approval.
+- The desktop window loads only the local inspector.
+- The inspector binds to `127.0.0.1`.
+
+## Verification
+
+```powershell
+python -m pytest -q
+python -m ruff check src tests
+python -m mypy src
+forge doctor
+forge desktop --check
+```
+
+Expected: 22 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+and Docker is reported when installed.
+
+## Rollback
+
+- Rejecting a step leaves the last checkpoint intact.
+- `forge pause` and `forge resume` keep the event log.
+- `forge verify` checks the hash chain and manifest.
+- Git commits are checkpointed before repository and CI steps.
+- A failed release does not move the stage gate.
+- Delete a generated repository only with explicit user approval.

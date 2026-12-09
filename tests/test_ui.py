@@ -20,6 +20,7 @@ def test_status_view_is_derived_and_revisioned(forge: Forge, project: tuple[dict
     assert view["progress"]["total"] == 16
     assert view["todos"]
     assert view["next_action"]
+    assert view["autonomy"]["current_step"]["kind"] == "research"
 
 
 def test_server_status_and_projects(forge: Forge, project: tuple[dict, Path]) -> None:
@@ -59,6 +60,16 @@ def test_server_status_and_projects(forge: Forge, project: tuple[dict, Path]) ->
         preview = artifacts["artifacts"][0]["preview_url"]
         with urllib.request.urlopen(f"http://127.0.0.1:{port}{preview}", timeout=5) as response:
             assert response.status == 200
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/run",
+            data=json.dumps({"action": "next"}).encode(),
+            headers={"content-type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=5) as response:
+            run = json.loads(response.read())
+        assert run["ok"] is True
+        assert run["result"]["step"]["kind"] == "research"
     finally:
         server.shutdown()
         server.server_close()

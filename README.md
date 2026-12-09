@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <img src="assets/forge-banner.svg" alt="Forge — research-first product engineering" width="100%">
 </p>
 
@@ -46,6 +46,10 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Delivery waves** | Reviewable task contracts with validation commands and stop conditions. |
 | **Project dossier** | Markdown, HTML and PDF generated from state, sources, decisions and evidence. |
 | **Repository intelligence** | 500 buildable repositories plus relevant outside-top-500 supplements. |
+| **Step-approved autonomy** | A resumable runbook for research, questions, implementation, artifacts, repository, CI, release, deploy, evidence, gate and advance. Every step requires approval. |
+| **Private GitHub delivery** | Creates private repositories, pushes code, applies branch rulesets, required checks, secret scanning, push protection and Dependabot. |
+| **Stack-aware delivery** | Detects Python, Node, Go, Rust, Java, .NET or generic projects and generates the matching CI, Docker and validation baseline. |
+| **Web and desktop** | A live web inspector and a native desktop window over the same project state. |
 | **Document intake** | MarkItDown for PDF, Office, HTML, CSV and EPUB inputs. |
 
 ## Architecture
@@ -78,7 +82,7 @@ git clone https://github.com/t-simwa/forge.git
 cd forge
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev,intake,pdf]"
+python -m pip install -e ".[dev,intake,pdf,desktop]"
 forge doctor
 ```
 
@@ -105,6 +109,33 @@ forge docs "Acme Books" --format md,html,pdf
 
 Use `--json` for machine-readable output. The full agent workflow is in
 [`commands/forge.md`](commands/forge.md).
+
+## Step-approved autonomy
+
+Forge can run the full product lifecycle itself, one approved step at a time:
+
+```powershell
+forge run "Acme Books" --action next
+forge run "Acme Books" --action approve --step <step-id>
+```
+
+The runbook covers research, questions, implementation, artifacts, private GitHub repository setup,
+CI and security, release, local Docker deployment, evidence, gates and stage advance. Every step is
+shown before it runs. A rejection pauses the project with a reason.
+
+```powershell
+forge run "Acme Books" --action status
+forge run "Acme Books" --action reject --step <step-id> --reason "not acceptable"
+forge run "Acme Books" --action settings --executor manual
+forge validate "Acme Books" --stage build --record
+forge stack "Acme Books" --action baseline
+forge github "Acme Books" --action status
+forge desktop --project "Acme Books"
+```
+
+The executor is the installed Kilo CLI by default. Set `FORGE_EXECUTOR=manual` to prepare prompts
+without launching an agent. Free and local tools are preferred; Forge pauses before spend, secrets,
+public publishing and cloud deployment.
 
 ## Lifecycle
 
@@ -143,6 +174,11 @@ Use `--json` for machine-readable output. The full agent workflow is in
 | `forge idea` | Create a project from text, document or repository |
 | `forge projects` | List or rebuild the registry |
 | `forge next` | Show research request, question batches and navigator |
+| `forge run` | Present, approve, reject or inspect the autonomous runbook |
+| `forge stack` | Detect the stack or write the CI/Docker baseline |
+| `forge github` | Check, create, sync or publish the private repository |
+| `forge validate` | Run the stack-aware validation commands |
+| `forge desktop` | Open the native desktop inspector |
 | `forge research` | Record stage research |
 | `forge recommend` | Record evidence-backed recommendations |
 | `forge answer` | Record an answer |
@@ -173,11 +209,13 @@ Use `--json` for machine-readable output. The full agent workflow is in
 
 ```powershell
 forge serve --project "Acme Books"
+forge desktop --project "Acme Books"
 ```
 
 Open `http://127.0.0.1:8766/`. The dashboard is derived from the Forge event log and always shows
-the current stage, gate, research progress, questions and next action. The Kilo todo list is not used
-for Forge stages.
+the current stage, gate, research progress, question batches, approval step and next action. Approve
+or reject the current step directly from the inspector. The Kilo todo list is not used for Forge
+stages.
 
 ## State layout
 
@@ -206,12 +244,13 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 14 passing, including the full 16-stage lifecycle |
+| Unit and integration tests | 26 passing, including the full 16-stage lifecycle and evidence-bound approvals |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |
 | CI | Ubuntu and Windows, Python 3.11–3.13 |
 | Security | Secret scanning, Dependabot, private vulnerability reporting |
+| Desktop | pywebview 5.x with WebView2 on Windows |
 
 ## Documentation
 
@@ -220,6 +259,8 @@ Resume works in a fresh process with no chat history.
 | [User guide](docs/forge-user-guide.html) · [PDF](docs/forge-user-guide.pdf) | Install, commands, workflows and troubleshooting |
 | [Blueprint](docs/forge-blueprint.html) · [PDF](docs/forge-blueprint.pdf) | Requirements and architecture |
 | [Artifact system](docs/15-artifact-system.md) | Required artifacts, validation and UI |
+| [Autonomous execution](docs/16-autonomous-execution.md) | Runbook, approvals, executor, GitHub, CI, deploy and rollback |
+| [Autonomy and architecture review](docs/forge-autonomy-review-2026-12-09-v1.1.pdf) | Independent audit, 70-repository benchmark, target design, backlog and 30/60/90 plan |
 | [Implementation status](docs/13-implementation-status.md) | Requirement-to-module trace |
 | [Installation verification](docs/14-installation-verification.md) | Tool versions and verified checks |
 | [Research protocol](docs/06-research-and-question-protocol.md) | Parallel research and question contract |
@@ -238,10 +279,12 @@ Resume works in a fresh process with no chat history.
 
 ## Status
 
-Private alpha, version `0.2.0`. Forge is single-user, local-first software. It does not host projects,
-run a server or replace the coding agent. The active Kilo model authors research, specs, code and
-documentation; Forge owns state, evidence, gates and repeatable delivery.
+Private alpha, version `0.3.0`. Forge is single-user, local-first software. It now orchestrates a
+step-approved autonomous runbook, while the active Kilo model or manual executor performs research,
+artifact authoring, implementation and repair. Forge owns state, evidence, gates, repository setup,
+CI, release and repeatable delivery.
 
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
+

@@ -9,7 +9,7 @@ import secrets
 import shutil
 import tempfile
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,22 @@ def now() -> str:
 
 def utc_stamp() -> str:
     return datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+
+
+def expires_at(minutes: int = 0, days: int = 0) -> str:
+    return (datetime.now(UTC) + timedelta(minutes=minutes, days=days)).isoformat(timespec="seconds")
+
+
+def is_expired(value: str | None) -> bool:
+    if not value:
+        return False
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed <= datetime.now(UTC)
 
 
 def new_id(prefix: str) -> str:

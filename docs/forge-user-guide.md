@@ -4,12 +4,14 @@
 
 Forge drives a software product through sixteen stages, from intake to operations. At each stage it:
 
-1. Asks for research before questions.
-2. Turns research into project-specific recommendations.
-3. Records the user's answers.
-4. Requires evidence before a gate can pass.
-5. Checkpoints every step.
-6. Produces documentation from the recorded state.
+1. Presents one real engineering step at a time.
+2. Asks for research before questions.
+3. Turns research into project-specific recommendations.
+4. Records the user's answers.
+5. Creates the code, artifacts, private repository, CI and release.
+6. Requires evidence before a gate can pass.
+7. Checkpoints every step.
+8. Produces documentation from the recorded state.
 
 ## 2. Install and verify
 
@@ -17,11 +19,12 @@ Forge drives a software product through sixteen stages, from intake to operation
 cd D:\Projects\forge
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev,intake,pdf]"
+python -m pip install -e ".[dev,intake,pdf,desktop]"
 forge doctor
 ```
 
-`forge doctor` reports Python, MarkItDown, Archify, Playwright and Edge availability.
+`forge doctor` reports Python, MarkItDown, Archify, Playwright, Edge, GitHub authentication, desktop
+support and the stack toolchain.
 
 ## 3. Create a project
 
@@ -57,6 +60,44 @@ The response contains:
 - `batch_research_required`;
 - `navigator`;
 - `next`.
+
+## 4b. Autonomous runbook
+
+```powershell
+forge --json run "Biashara" --action next
+forge --json run "Biashara" --action approve --step <step-id>
+forge --json run "Biashara" --action reject --step <step-id> --reason "Needs rework"
+```
+
+The runbook presents research, questions, implementation, artifacts, repository, CI, publish,
+deploy, evidence, gate and advance in order. No step executes without approval.
+
+Executor settings:
+
+```powershell
+forge run "Biashara" --action settings --executor kilo
+forge run "Biashara" --action settings --executor manual
+```
+
+`kilo` runs the installed Kilo CLI after approval. `manual` writes the prompt into the step workspace
+without launching an agent. You can also force manual mode for one shell:
+
+```powershell
+$env:FORGE_EXECUTOR = "manual"
+```
+
+Stack, GitHub and validation helpers:
+
+```powershell
+forge stack "Biashara" --action detect
+forge stack "Biashara" --action baseline
+forge github "Biashara" --action status
+forge github "Biashara" --action setup --dry-run
+forge validate "Biashara" --stage build --record
+```
+
+The repository step creates a private repository and applies branch protection, a required `verify`
+check, secret scanning, push protection and Dependabot. The release step requires explicit approval.
 
 ## 5. Research a stage
 
@@ -253,9 +294,9 @@ Artifacts are stored as immutable versions under `.forge/artifacts/<stage>/<key>
 
 The **Artifacts** tab in the Run Inspector opens every artifact in the browser, including HTML, PDF, SVG, PNG, JSON, CSV and Markdown.
 
-## 14. Live Run Inspector
+## 14. Web and desktop inspectors
 
-Start the local inspector once per session:
+Start the local web inspector once per session:
 
 ```powershell
 forge serve --project "Biashara"
@@ -263,18 +304,24 @@ forge serve --project "Biashara"
 
 Open `http://127.0.0.1:8766/`.
 
-The browser dashboard is a projection of the Forge event log. It updates from the local event
-stream and shows:
+Open the native desktop window:
+
+```powershell
+forge desktop --project "Biashara"
+```
+
+Both are projections of the Forge event log. They update from the local event stream and show:
 
 - phase, current stage, gate and next action;
 - lifecycle progress and all 16 stages;
 - research, question and evidence progress;
 - current stage sub-steps;
+- the approval runbook with approve and reject controls;
 - pause and resume controls;
 - project switcher in the web dashboard.
 
-Do not maintain a separate Kilo todo list for Forge. The Run Inspector is the always-current todo
-surface. If a previous Forge run left a Kilo todo list behind, clear it once.
+Do not maintain a separate Kilo todo list for Forge. The runbook and inspector are the
+always-current todo surface. If a previous Forge run left a Kilo todo list behind, clear it once.
 
 ## 15. Pause, resume and verify
 

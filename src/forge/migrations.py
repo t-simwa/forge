@@ -7,8 +7,26 @@ from typing import Any
 from .core import now, write_json
 from .lifecycle import STAGES, ensure_stage_state
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 CONTRACT_VERSION = 1
+
+
+def _autonomy_defaults() -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "settings": {
+            "approval": "every_step",
+            "executor": "kilo",
+            "repair_attempts": 3,
+            "workers": 3,
+            "deploy": "local_docker",
+            "github": "private",
+            "spend": "free_first",
+            "artifact_authoring": "auto_validate",
+        },
+        "steps": [],
+        "history": [],
+    }
 
 
 def migrate_project(project: dict[str, Any]) -> tuple[dict[str, Any], bool]:
@@ -17,6 +35,7 @@ def migrate_project(project: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     if current >= SCHEMA_VERSION:
         project.setdefault("artifact_contract_version", CONTRACT_VERSION)
         project.setdefault("artifact_registry", ".forge/artifact-registry.json")
+        project.setdefault("autonomy", _autonomy_defaults())
         return project, False
     root = Path(project["root"])
     backup = root / ".forge" / f"project.v{current}.backup.json"
@@ -25,6 +44,7 @@ def migrate_project(project: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     project["schema_version"] = SCHEMA_VERSION
     project["artifact_contract_version"] = CONTRACT_VERSION
     project["artifact_registry"] = ".forge/artifact-registry.json"
+    project.setdefault("autonomy", _autonomy_defaults())
     project.setdefault("migrations", []).append(
         {"from": current, "to": SCHEMA_VERSION, "at": now(), "backup": str(backup)}
     )

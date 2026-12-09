@@ -6,7 +6,16 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from .core import ForgeError, file_digest, new_id, now, read_json, write_json
+from .core import (
+    ForgeError,
+    expires_at,
+    file_digest,
+    is_expired,
+    new_id,
+    now,
+    read_json,
+    write_json,
+)
 from .lifecycle import STAGES, ensure_stage_state
 
 CONTRACT_VERSION = 1
@@ -252,7 +261,7 @@ def validate_content(path: Path, spec: dict[str, Any], draft: bool = False) -> d
     errors: list[str] = []
     warnings: list[str] = []
     kind = spec["kind"]
-    text = path.read_text(encoding="utf-8", errors="replace")
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
     minimum = 200 if kind == "markdown" else 60
     if len(text.strip()) < minimum:
         errors.append("artifact is too short to be substantive")
@@ -471,6 +480,16 @@ def add_artifact(
     return entry
 
 
+def _approval_valid(entry: dict[str, Any]) -> bool:
+    approved = entry.get("approved") or {}
+    if not approved:
+        return False
+    approved_hash = approved.get("sha256")
+    if approved_hash and approved_hash != entry.get("sha256"):
+        return False
+    return not is_expired(approved.get("expires_at"))
+
+
 def approve(project: dict[str, Any], artifact_id: str, reviewer: str = "user") -> dict[str, Any]:
     data = load_registry(project)
     entry = next((a for a in data["artifacts"] if a["id"] == artifact_id), None)
@@ -478,7 +497,12 @@ def approve(project: dict[str, Any], artifact_id: str, reviewer: str = "user") -
         raise ForgeError(f"unknown artifact: {artifact_id}", "artifact")
     if entry["status"] != "validated":
         raise ForgeError("artifact must validate before approval", "artifact_validation")
-    entry["approved"] = {"at": now(), "by": reviewer}
+    entry["approved"] = {
+        "at": now(),
+        "by": reviewer,
+        "sha256": entry["sha256"],
+        "expires_at": expires_at(days=30),
+    }
     entry["status"] = "approved"
     save_registry(project, data)
     return entry
@@ -502,7 +526,7 @@ def audit(project: dict[str, Any], stage: str | None = None) -> dict[str, Any]:
         for spec in required:
             entries = [a for a in registry if a["stage"] == sid and a["key"] == spec["key"]]
             latest = max(entries, key=lambda a: a["version"]) if entries else None
-            ok = bool(latest and latest["status"] == "approved")
+            ok = bool(latest and latest["status"] == "approved" and _approval_valid(latest))
             if not ok:
                 missing_total += 1
             rows.append(

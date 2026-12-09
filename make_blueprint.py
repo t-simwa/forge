@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 
 import re, csv, html
 
@@ -18,7 +18,7 @@ files=[DOC/f"{i:02d}-{name}.md" for i,name in [
 
 (8,"state-resume-and-checkpointing"),(9,"documentation-and-evidence"),(10,"markitdown-intake"),
 
-(11,"validation-and-pilots"),(12,"roadmap-and-risks"),(15,"artifact-system")]]
+(11,"validation-and-pilots"),(12,"roadmap-and-risks"),(15,"artifact-system"),(16,"autonomous-execution")]]
 
 md=MarkdownIt("commonmark",{"html":False,"linkify":True,"typographer":True}).enable("table").enable("strikethrough")
 
@@ -132,7 +132,7 @@ toc_html="".join(f'<a href="#{sid}">{html.escape(title)}</a>' for sid,title in t
 
 out=[cover,f'<h1>Contents</h1><div class="toc">{toc_html}</div>',
 
-'<div class="box"><p><b>Status.</b> Implemented in Forge 0.1.0. The blueprint remains the design reference; the runtime, CLI, tests and private repository are in place.</p></div>']
+'<div class="box"><p><b>Status.</b> Implemented in Forge 0.3.0. The blueprint remains the design reference; the runtime, CLI, tests and private repository are in place.</p></div>']
 
 out+=parts
 
@@ -188,11 +188,12 @@ out.append(f'''<h1>Appendix A — Repository decision summary</h1><p>The complet
 
 </ul>
 
-<p class="small">Generated from the Forge Markdown blueprint on 8 December 2026. Forge 0.1.0 implementation is in this repository.</p>
+<p class="small">Generated from the Forge Markdown blueprint on 8 December 2026. Forge 0.3.0 implementation is in this repository.</p>
 
-<footer>Forge · Requirements and Architecture Blueprint · Implemented 0.1.0 · 8 December 2026</footer></div></body></html>''')
+<footer>Forge · Requirements and Architecture Blueprint · Implemented 0.3.0 · 8 December 2026</footer></div></body></html>''')
 
 Path(DOC/"forge-blueprint.html").write_text("".join(out),encoding="utf-8")
 
 print("html",(DOC/"forge-blueprint.html").stat().st_size,"toc",len(toc))
+
 

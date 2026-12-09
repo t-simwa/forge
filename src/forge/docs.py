@@ -45,6 +45,37 @@ def build_markdown(project: dict[str, Any]) -> str:
     lines += ["", "## Properties", ""]
     for prop in spec.get("properties", []):
         lines += [f"- **{prop['id']}** — {prop['statement']} ({prop['verification']})"]
+    lines += ["", "## Autonomous runbook", ""]
+    runbook = project.get("autonomy", {})
+    if runbook.get("steps"):
+        lines += ["| Stage | Step | Status | Approved by |", "|---|---|---|---|"]
+        for step in runbook.get("steps", []):
+            lines.append(
+                f"| {step.get('stage')} | {step.get('title')} | {step.get('status')} | {step.get('approved_by') or '—'} |"
+            )
+    else:
+        lines.append("No runbook steps recorded.")
+    lines += ["", "## Delivery surface", ""]
+    repository = project.get("repository") or {}
+    if repository.get("url"):
+        lines.append(
+            f"- Repository: {repository['url']} ({repository.get('visibility', 'private')})"
+        )
+        ruleset = repository.get("ruleset") or {}
+        if ruleset:
+            lines.append(
+                f"- Default-branch ruleset: {'applied' if ruleset.get('ok') else 'warning'}"
+            )
+    else:
+        lines.append("- Repository: not created yet")
+    release = project.get("release") or {}
+    lines.append(f"- Release: {release.get('tag') or release.get('version') or 'not published'}")
+    operations = project.get("operations") or {}
+    if operations:
+        lines.append(
+            f"- Deployment: {operations.get('deploy_target', 'local')} — "
+            f"{'deployed' if operations.get('deployed') else operations.get('reason', 'not deployed')}"
+        )
     lines += ["", "## Decisions", ""]
     for decision in project.get("decisions", []):
         lines.append(

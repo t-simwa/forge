@@ -1,6 +1,25 @@
-# Changelog
+﻿# Changelog
 
 All notable changes to this project are documented here. The format follows Keep a Changelog and the project uses Semantic Versioning.
+
+## [0.3.0] - 2026-12-08
+
+### Added
+
+- Step-approved autonomous runbook with research, questions, implementation, artifacts, repository, CI, publish, deploy, evidence, gate and advance.
+- Kilo agent executor with manual fallback, step workspace prompts and three-attempt repair loop.
+- Stack detection and stack-aware CI, Dockerfile, validation and generated repository baseline.
+- Private GitHub repository automation with default-branch ruleset, required `verify` check, secret scanning, push protection and Dependabot.
+- Web and desktop inspectors with approve/reject controls; desktop uses pywebview.
+- Schema 3 migration with persisted autonomy settings and runbook history.
+- 7 new autonomy, stack, desktop and GitHub tests.\n- Hash-bound evidence packets for gates and step approvals, with candidate/artifact binding, single-use approvals and expiry.
+
+## [0.2.0] - 2026-12-08
+
+### Changed
+
+- Removed the paused Kilo TUI integration; the web inspector is the supported live surface.
+- Hardened artifact gates and migrated existing projects to schema 2.
 
 ## [0.1.0] - 2026-12-08
 
@@ -29,3 +48,4 @@ All notable changes to this project are documented here. The format follows Keep
 - CLI and `/forge` command protocol.
 - Unit and integration test suite.
 - Repository standards: licence, contributing, security, code of conduct, CI, issue and PR templates.
+

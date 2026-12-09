@@ -21,6 +21,7 @@ class Forge:
             "FORGE_PROJECTS_ROOT": str(projects),
             "PYTHONPATH": str(ROOT / "src"),
             "PYTHONIOENCODING": "utf-8",
+            "FORGE_EXECUTOR": "manual",
         }
 
     def run(self, *args: str, ok: bool = True, stdin: str | None = None) -> dict:
