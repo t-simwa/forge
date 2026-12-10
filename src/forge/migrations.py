@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from . import policy
 from .core import now, write_json
 from .lifecycle import STAGES, ensure_stage_state
 
@@ -36,6 +37,7 @@ def migrate_project(project: dict[str, Any]) -> tuple[dict[str, Any], bool]:
         project.setdefault("artifact_contract_version", CONTRACT_VERSION)
         project.setdefault("artifact_registry", ".forge/artifact-registry.json")
         project.setdefault("autonomy", _autonomy_defaults())
+        project.setdefault("policy", policy.defaults())
         return project, False
     root = Path(project["root"])
     backup = root / ".forge" / f"project.v{current}.backup.json"
@@ -45,6 +47,7 @@ def migrate_project(project: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     project["artifact_contract_version"] = CONTRACT_VERSION
     project["artifact_registry"] = ".forge/artifact-registry.json"
     project.setdefault("autonomy", _autonomy_defaults())
+    project.setdefault("policy", policy.defaults())
     project.setdefault("migrations", []).append(
         {"from": current, "to": SCHEMA_VERSION, "at": now(), "backup": str(backup)}
     )

@@ -91,6 +91,34 @@ registry. Forge validates the outputs and owns all state transitions.
 Manual mode writes the prompt without launching an agent. Approving the step again consumes the
 manual output.
 
+## Policy and sandbox
+
+Every agent step has a policy profile:
+
+| Profile | Kinds | Effect |
+|---|---|---|
+| `read-only` | research, artifacts, verification, review | Read source and run read-only checks; no real project writes. |
+| `implement` | implementation, task red/green, repair | Write only the task worktree or step sandbox. |
+
+- Research and artifact prompts run in `.forge/sandbox/<step-id>`, a copy that excludes `.git`,
+  `.env*`, caches and build output.
+- Task red/green/repair phases run in their isolated git worktree.
+- The agent environment is scrubbed of ambient credentials unless the project policy explicitly
+  allows a variable pattern.
+- Forge records a `policy_violations` entry when a path, command, host or GitHub action is denied.
+- Forge commands are checked against a destructive-command denylist and an allowlist.
+- Network policy denies all hosts except loopback and the configured allowlist.
+- GitHub writes are scoped to the repository and allowed action; read actions are always allowed.
+- The agent prompt points at the sandbox root, and the real project hash is checked after every
+  run. A change outside the sandbox fails the step with `sandbox_escape`.
+
+Inspect the effective policy:
+
+```powershell
+forge policy <project> --step <step-id>
+forge policy <project> --kind research
+```
+
 ## Artifacts and evidence
 
 - Artifacts are immutable versions with SHA-256 provenance.

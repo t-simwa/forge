@@ -179,6 +179,7 @@ def _run_phase_agent(
         prompt,
         f"{task['title']} / {phase}",
         cwd=cwd,
+        kind=f"task-{phase}",
     )
     if result.get("status") == "manual":
         return {
@@ -292,7 +293,7 @@ def _run_red(
         raise ForgeError("red.json requires test_path and command", "task_tdd")
     if not (worktree / test_path).exists():
         raise ForgeError(f"red test does not exist: {test_path}", "task_tdd")
-    run = toolchain.run(command, worktree, timeout=1800)
+    run = toolchain.run(command, worktree, timeout=1800, project=project)
     if run["exit_code"] == 0:
         raise ForgeError("the red test passed before implementation", "task_tdd_red")
     entry = record_evidence(
@@ -342,7 +343,7 @@ def _run_green(
     command = str(data.get("command") or task["tdd"].get("command") or "")
     if not command:
         raise ForgeError("green.json requires a command", "task_tdd")
-    run = toolchain.run(command, worktree, timeout=1800)
+    run = toolchain.run(command, worktree, timeout=1800, project=project)
     if run["exit_code"] != 0:
         raise ForgeError(f"the green test failed: {run['stderr'][:1000]}", "task_tdd_green")
     entry = record_evidence(
@@ -582,6 +583,7 @@ def repair(project: dict[str, Any], step: dict[str, Any], error: str) -> None:
         repair_prompt(project, step, error),
         f"Repair {task['title']}",
         cwd=worktree,
+        kind="task-repair",
     )
     if result.get("status") != "manual" and not result.get("ok"):
         raise ForgeError("task repair agent failed", "task_repair")

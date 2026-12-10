@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from . import policy
 from .core import ForgeError, now, redact
 from .delivery import record_evidence
 from .lifecycle import ensure_stage_state
@@ -29,11 +30,19 @@ def run(
     timeout: int = 900,
     env: dict[str, str] | None = None,
     check: bool = False,
+    project: dict[str, Any] | None = None,
+    profile: str = policy.IMPLEMENT,
 ) -> dict[str, Any]:
     if isinstance(command, str):
         command = shlex.split(command, posix=(os.name != "nt"))
     if not command:
         raise ForgeError("empty command", "command")
+    if project is not None:
+        policy.enforce(
+            project,
+            policy.check_command(project, command, profile),
+            code="command_denied",
+        )
     started = time.monotonic()
     merged = {**os.environ, **(env or {})}
     try:
@@ -86,7 +95,7 @@ def validate(
         if not item.get("available"):
             rows.append({**item, "ok": False, "skipped": True})
             continue
-        result = run(item["command"], root, timeout=1800)
+        result = run(item["command"], root, timeout=1800, project=project)
         result["label"] = item["label"]
         rows.append(result)
     selected = [row for row in rows if not row.get("skipped")]

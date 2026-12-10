@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from . import policy, sandbox, verification
 from .core import ForgeError, now, redact
 
 
@@ -51,6 +52,10 @@ def write_prompt(project: dict[str, Any], step_id: str, prompt: str) -> Path:
     return path
 
 
+def sandbox_root(project: dict[str, Any], step_id: str) -> Path:
+    return sandbox.prepare(project, step_id)
+
+
 def run_prompt(
     project: dict[str, Any],
     step_id: str,
@@ -58,14 +63,27 @@ def run_prompt(
     title: str,
     timeout: int = 3600,
     cwd: Path | None = None,
+    kind: str = "implementation",
 ) -> dict[str, Any]:
     path = write_prompt(project, step_id, prompt)
+    profile = policy.profile_for(kind)
+    run_root = Path(cwd).resolve() if cwd else sandbox.prepare(project, step_id)
+    policy.enforce(
+        project,
+        policy.check_workspace(project, run_root, profile),
+        code="workspace_denied",
+    )
+    real_root = Path(project["root"]).resolve()
+    real_before = verification.hash_tree(real_root) if run_root != real_root else None
+    agent_env = sandbox.env(project, profile, run_root)
     mode = executor(project)
     if mode == "manual" or (mode == "auto" and kilo_command() is None):
         return {
             "status": "manual",
             "ok": False,
             "prompt": str(path),
+            "policy": profile,
+            "sandbox": str(run_root),
             "message": "Manual executor selected. Run the prompt with an agent, then approve the step again.",
             "timestamp": now(),
         }
@@ -95,12 +113,13 @@ def run_prompt(
     try:
         result = subprocess.run(
             _windows_command(command),
-            cwd=str(cwd or project["root"]),
+            cwd=str(run_root),
             capture_output=True,
             text=True,
             encoding="utf-8",
             errors="replace",
             timeout=timeout,
+            env=agent_env,
             check=False,
         )
         code = result.returncode
@@ -121,17 +140,23 @@ def run_prompt(
                 "stderr": stderr,
                 "started_at": started,
                 "finished_at": now(),
+                "policy": profile,
+                "sandbox": str(run_root),
             },
             indent=2,
         ),
         encoding="utf-8",
     )
+    if real_before is not None:
+        sandbox.assert_unchanged(project, real_before)
     return {
         "status": "complete" if code == 0 else "failed",
         "ok": code == 0,
         "exit_code": code,
         "prompt": str(path),
         "log": str(log),
+        "policy": profile,
+        "sandbox": str(run_root),
         "stdout_excerpt": stdout[-4000:],
         "stderr_excerpt": stderr[-4000:],
         "timestamp": now(),

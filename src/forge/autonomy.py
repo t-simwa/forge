@@ -389,7 +389,7 @@ def _public_steps(auto: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _artifact_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> str:
-    root = Path(project["root"])
+    root = agent.sandbox_root(project, step["id"])
     workspace = agent.workspace(project, step["id"])
     specs = specs_for(stage.id, project["profile"])
     lines = [
@@ -459,6 +459,7 @@ def _research_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage
             f"Project: {project['name']} ({project['id']})",
             f"Stage: {stage.id}",
             f"Objective: {stage.purpose}",
+            f"Sandbox: {agent.sandbox_root(project, step['id'])}",
             f"Workspace: {workspace}",
             "",
             "## Rules",
@@ -550,7 +551,7 @@ def _repair_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage, 
         [
             f"# Forge repair step: {stage.name}/{step['title']}",
             "",
-            f"Project root: {project['root']}",
+            f"Project root: {agent.sandbox_root(project, step['id'])}",
             f"Workspace: {workspace}",
             "",
             "The previous attempt failed. Diagnose the root cause and repair the real work.",
@@ -574,7 +575,9 @@ def _run_agent(
     prompt: str,
     cwd: Path | None = None,
 ) -> dict[str, Any]:
-    result = agent.run_prompt(project, step["id"], prompt, step["title"], cwd=cwd)
+    result = agent.run_prompt(
+        project, step["id"], prompt, step["title"], cwd=cwd, kind=step["kind"]
+    )
     step["result"] = {
         k: v for k, v in result.items() if k not in ("stdout_excerpt", "stderr_excerpt")
     }
@@ -884,7 +887,7 @@ def _execute_deploy(project: dict[str, Any], step: dict[str, Any], stage: Stage)
     if not dockerfile.exists():
         stacks.ensure_baseline(project)
     tag = f"{project['slug']}:{project.get('release', {}).get('version', '0.1.0')}"
-    build = toolchain.run(["docker", "build", "-t", tag, "."], root, timeout=1800)
+    build = toolchain.run(["docker", "build", "-t", tag, "."], root, timeout=1800, project=project)
     if not build["ok"]:
         raise ForgeError(f"docker build failed: {build['stderr'][:1000]}", "docker_build")
     project["operations"] = {
@@ -968,7 +971,7 @@ def _repair(project: dict[str, Any], step: dict[str, Any], error: str) -> None:
         task_engine.repair(project, step, error)
         return
     prompt = _repair_prompt(project, step, stage, error)
-    result = agent.run_prompt(project, step["id"], prompt, f"Repair {step['title']}")
+    result = agent.run_prompt(project, step["id"], prompt, f"Repair {step['title']}", kind="repair")
     step["result"] = {
         k: v for k, v in result.items() if k not in ("stdout_excerpt", "stderr_excerpt")
     }

@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import __version__, autonomy, desktop, github, stacks, toolchain
+from . import __version__, autonomy, desktop, github, policy, stacks, toolchain
 from . import evidence as evidence_store
 from .adapters import convert_document, health
 from .artifacts import (
@@ -812,6 +812,18 @@ def cmd_run(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     )
 
 
+def cmd_policy(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    kind = args.kind
+    if args.step:
+        auto = autonomy.sync(project)
+        step = next((row for row in auto["steps"] if row["id"] == args.step), None)
+        if not step:
+            raise ForgeError(f"unknown step: {args.step}", "step")
+        kind = step["kind"]
+    return {"ok": True, "project": project["id"], **policy.describe(project, kind)}
+
+
 def cmd_github(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
     if args.action == "status":
@@ -1223,6 +1235,26 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--version")
     x.add_argument("--notes")
     x.set_defaults(func=cmd_github)
+
+    x = sub.add_parser("policy")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--step")
+    x.add_argument(
+        "--kind",
+        default="research",
+        choices=[
+            "research",
+            "artifacts",
+            "implementation",
+            "verification",
+            "repository",
+            "ci",
+            "publish",
+            "deploy",
+        ],
+    )
+    x.set_defaults(func=cmd_policy)
 
     x = sub.add_parser("stack")
     x.add_argument("project", nargs="?")

@@ -4,6 +4,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from . import policy
 from .config import Config
 from .core import (
     FileLock,
@@ -97,6 +98,7 @@ def create_project(
             "steps": [],
             "history": [],
         },
+        "policy": policy.defaults(),
     }
     root.mkdir(parents=True, exist_ok=True)
     for directory in (

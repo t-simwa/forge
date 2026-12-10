@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from . import policy
 from .core import SECRET_PATTERNS, ForgeError, now, redact
 from .stacks import ensure_baseline
 
@@ -265,7 +266,15 @@ def prepare_repository(
     dry_run: bool = False,
     private: bool = True,
     push: bool = True,
+    kind: str = "repository",
 ) -> dict[str, Any]:
+    policy.enforce(
+        project,
+        policy.check_github(project, "create", kind),
+        code="github_denied",
+    )
+    for host in ("github.com", "api.github.com"):
+        policy.enforce(project, policy.check_host(project, host), code="network_denied")
     if dry_run:
         baseline = ensure_baseline(project)
         return {
@@ -352,7 +361,12 @@ def prepare_repository(
     }
 
 
-def sync(project: dict[str, Any], message: str) -> dict[str, Any]:
+def sync(
+    project: dict[str, Any], message: str, kind: str = "ci"
+) -> dict[str, Any]:
+    policy.enforce(project, policy.check_github(project, "push", kind), code="github_denied")
+    for host in ("github.com", "api.github.com"):
+        policy.enforce(project, policy.check_host(project, host), code="network_denied")
     root = Path(project["root"])
     if not project.get("repository", {}).get("url"):
         raise ForgeError("repository is not configured", "github_repo")
@@ -369,7 +383,12 @@ def sync(project: dict[str, Any], message: str) -> dict[str, Any]:
     return {"ok": push["ok"], "push": push, "status": status}
 
 
-def publish(project: dict[str, Any], version: str, notes: str) -> dict[str, Any]:
+def publish(
+    project: dict[str, Any], version: str, notes: str, kind: str = "publish"
+) -> dict[str, Any]:
+    policy.enforce(project, policy.check_github(project, "release", kind), code="github_denied")
+    for host in ("github.com", "api.github.com"):
+        policy.enforce(project, policy.check_host(project, host), code="network_denied")
     root = Path(project["root"])
     sync(project, f"chore: release {version}")
     tag = f"v{version.lstrip('v')}"
