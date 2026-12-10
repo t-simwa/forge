@@ -1,4 +1,4 @@
-﻿# 14. Installation verification
+# 14. Installation verification
 
 Verified: 2026-12-08  
 Host: Windows, Python 3.12.4
@@ -7,7 +7,7 @@ Host: Windows, Python 3.12.4
 
 | Item | Result |
 |---|---|
-| `forge --version` | `forge 0.3.0` |
+| `forge --version` | `forge 0.3.1` |
 | Package install | editable install from `D:\Projects\forge` |
 | CLI entry point | `forge` |
 | `/forge` command | `C:\Users\Ted Simwa\.config\kilo\command\forge.md` |
@@ -52,7 +52,7 @@ forge --json stack --action detect  stack detected
 | Full 16-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Package build | wheel and sdist |
-| CI main | Ubuntu and Windows, Python 3.11–3.13 |
+| Local pre-push | Ruff, format, mypy, pytest, package build and full-history secret scan |
 | Private repository | confirmed |
 
 ## Documentation
@@ -67,10 +67,14 @@ forge --json stack --action detect  stack detected
 
 ## Notes
 
-- macOS CI is scheduled weekly because hosted macOS runners were queue-starved on push.
-- CodeQL requires GitHub Advanced Security on private repositories and is not enabled; secret scanning, Dependabot and private vulnerability reporting are enabled.
+- GitHub Actions workflows were removed and Actions was disabled after the included minutes were exhausted.
+- Verification now runs locally through `scripts/verify.py` and the pre-push hook.
+- Dependabot alerts remain available; scheduled update runs were disabled.
+- CodeQL requires GitHub Advanced Security on private repositories and is not enabled.
 - Graphify, Archify and Playwright are external capabilities. `forge doctor` reports their availability but Forge does not vendor them.
 - Docker is absent on this host; the deploy step records a skip instead of claiming deployment.
+
+
 
 
 

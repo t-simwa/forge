@@ -1,6 +1,6 @@
-﻿# 13. Implementation status
+# 13. Implementation status
 
-Version: 0.3.0  
+Version: 0.3.1  
 Date: 2026-12-08
 
 ## Implemented surfaces
@@ -48,6 +48,7 @@ Date: 2026-12-08
 | Independent verifier | Implemented | `src/forge/verification.py`; read-only review copy, separate run, critical findings block |
 | Task-graph TDD | Implemented | `src/forge/tasks.py`; red, green, review, commit and merge in isolated worktrees |
 | Test suite | Implemented | 32 tests including full lifecycle, task graph, autonomous runbook and evidence binding |
+| Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
 ## Requirement trace
@@ -78,6 +79,7 @@ Date: 2026-12-08
 | Event-chain verification | pass |
 | HTML/PDF dossier | pass |
 | Package build | wheel and sdist built |
+| Local pre-push verification | Ruff, format, mypy, pytest, build and history secret scan |
 | `forge doctor` | GitHub and desktop available; Docker absent on this host |
 | `forge desktop --check` | pywebview available |
 
@@ -89,6 +91,8 @@ Date: 2026-12-08
 - Archify, Graphify and Playwright are optional external capabilities; `forge doctor` reports availability.
 - The capability matrix is a snapshot and refreshes only by explicit command.
 - The engine is single-user and local-first; it is not a hosted multi-tenant service.
+
+
 
 
 

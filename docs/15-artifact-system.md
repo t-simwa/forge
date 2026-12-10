@@ -1,4 +1,4 @@
-﻿# 15. Artifact system
+# 15. Artifact system
 
 ## 15.1 Rule
 

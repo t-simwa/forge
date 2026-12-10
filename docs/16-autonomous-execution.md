@@ -1,6 +1,6 @@
-﻿# Autonomous execution
+# Autonomous execution
 
-Forge 0.3.0 adds a step-approved autonomous runbook. The engine decides the next real engineering
+Forge 0.3.1 adds a step-approved autonomous runbook. The engine decides the next real engineering
 step, presents it, executes only after approval, records evidence and resumes from the exact
 checkpoint.
 
@@ -159,4 +159,5 @@ and Docker is reported when installed.
 - Git commits are checkpointed before repository and CI steps.
 - A failed release does not move the stage gate.
 - Delete a generated repository only with explicit user approval.
+
 

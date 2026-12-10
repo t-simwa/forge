@@ -1,6 +1,14 @@
-﻿# Changelog
+# Changelog
 
 All notable changes to this project are documented here. The format follows Keep a Changelog and the project uses Semantic Versioning.
+
+## [0.3.1] - 2026-12-10
+
+### Changed
+
+- Removed GitHub Actions workflows and Dependabot update automation; Actions is disabled at the repository level.
+- Added local full verification and full-history secret scanning with commit-msg and pre-push hooks.
+- Verification no longer depends on hosted Actions minutes.
 
 ## [0.3.0] - 2026-12-08
 
@@ -12,7 +20,9 @@ All notable changes to this project are documented here. The format follows Keep
 - Private GitHub repository automation with default-branch ruleset, required `verify` check, secret scanning, push protection and Dependabot.
 - Web and desktop inspectors with approve/reject controls; desktop uses pywebview.
 - Schema 3 migration with persisted autonomy settings and runbook history.
-- 7 new autonomy, stack, desktop and GitHub tests.\n- Hash-bound evidence packets for gates and step approvals, with candidate/artifact binding, single-use approvals and expiry.\n- Independent verifier step with a read-only project copy, separate agent run, critical-finding block and verification evidence.
+- 7 new autonomy, stack, desktop and GitHub tests.
+- Hash-bound evidence packets for gates and step approvals, with candidate/artifact binding, single-use approvals and expiry.
+- Independent verifier step with a read-only project copy, separate agent run, critical-finding block and verification evidence.
 - Task-graph execution with isolated git worktrees, red/green TDD, per-task independent review, commit and merge.
 
 ## [0.2.0] - 2026-12-08
@@ -49,6 +59,7 @@ All notable changes to this project are documented here. The format follows Keep
 - CLI and `/forge` command protocol.
 - Unit and integration test suite.
 - Repository standards: licence, contributing, security, code of conduct, CI, issue and PR templates.
+
 
 
 

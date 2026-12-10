@@ -1,10 +1,9 @@
-﻿<p align="center">
+<p align="center">
   <img src="assets/forge-banner.svg" alt="Forge — research-first product engineering" width="100%">
 </p>
 
 <p align="center">
 
-[![CI](https://github.com/t-simwa/forge/actions/workflows/ci.yml/badge.svg)](https://github.com/t-simwa/forge/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-0F2039.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-0F2039.svg)](pyproject.toml)
 [![Status](https://img.shields.io/badge/status-private%20alpha-B7862F.svg)](#status)
@@ -249,8 +248,8 @@ Resume works in a fresh process with no chat history.
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |
-| CI | Ubuntu and Windows, Python 3.11–3.13 |
-| Security | Secret scanning, Dependabot, private vulnerability reporting |
+| Verification | Local pre-push: Ruff, format, mypy, pytest, package build and full-history secret scan |
+| Security | Local full-history secret scan, Dependabot alerts, private vulnerability reporting |
 | Desktop | pywebview 5.x with WebView2 on Windows |
 
 ## Documentation
@@ -264,6 +263,7 @@ Resume works in a fresh process with no chat history.
 | [Autonomy and architecture review](docs/forge-autonomy-review-2026-12-09-v1.1.pdf) | Independent audit, 70-repository benchmark, target design, backlog and 30/60/90 plan |
 | [Implementation status](docs/13-implementation-status.md) | Requirement-to-module trace |
 | [Installation verification](docs/14-installation-verification.md) | Tool versions and verified checks |
+| [Local verification](docs/17-local-verification.md) | Pre-push checks and secret scan without GitHub Actions |
 | [Research protocol](docs/06-research-and-question-protocol.md) | Parallel research and question contract |
 | [Repository integration](docs/07-repository-integration.md) | Capability matrix and integration decisions |
 | [Repository matrix](docs/repo-integration/forge-repo-capability-matrix.csv) | All 500 repository decisions |
@@ -272,15 +272,16 @@ Resume works in a fresh process with no chat history.
 
 - Apache-2.0 licence, NOTICE and security policy
 - Conventional Commits and focused pull requests
-- Issue forms, PR template and Dependabot
-- CodeQL unavailable on private repositories without Advanced Security; secret scanning is enabled
+- Issue forms, PR template and Dependabot alerts
+- GitHub Actions disabled; verification runs locally before push
+- Secret scanning runs locally over full git history
 - No secrets, credentials or project exports committed
 - Architecture decisions recorded as ADRs
 - Release history in [CHANGELOG.md](CHANGELOG.md)
 
 ## Status
 
-Private alpha, version `0.3.0`. Forge is single-user, local-first software. It now orchestrates a
+Private alpha, version `0.3.1`. Forge is single-user, local-first software. It now orchestrates a
 step-approved autonomous runbook, while the active Kilo model or manual executor performs research,
 artifact authoring, implementation and repair. Forge owns state, evidence, gates, repository setup,
 CI, release and repeatable delivery.
@@ -288,6 +289,8 @@ CI, release and repeatable delivery.
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+
 
 
 

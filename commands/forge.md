@@ -1,4 +1,4 @@
-﻿---
+---
 description: Forge — research-first, spec-driven, step-approved autonomous product engineering from idea to production
 ---
 
