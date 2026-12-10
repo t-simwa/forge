@@ -30,9 +30,9 @@ Forge computes the next step for the current stage:
 | `implementation` | Task graph executes each task in an isolated worktree through red, green, review, commit and merge. |
 | `artifacts` | Agent writes every required artifact; Forge validates, versions and approves. |
 | `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; critical findings block. |
-| `repository` | Git init, private GitHub repo, push, ruleset, secret scanning and Dependabot. |
-| `ci` | Stack-aware workflow, Dockerfile and ignore files; commit and push. |
-| `publish` | Tag, push, release notes and GitHub release. |
+| `repository` | Git init, private GitHub repo bootstrap, PR-only ruleset, secret scanning and Dependabot. |
+| `ci` | Stack-aware workflow, Dockerfile and ignore files; commit on a review branch, open a pull request and wait for approval plus green `verify`. |
+| `publish` | Open and merge a reviewed release pull request, fast-forward `main`, tag the merged commit, push the tag and create the GitHub release. |
 | `deploy` | Local Docker build when Docker is available; otherwise explicit skip evidence. |
 | `evidence` | Stack validation, or artifact audit for documentation stages. |
 | `gate` | Gate passes only with approved artifacts and evidence. |
@@ -146,11 +146,17 @@ forge policy <project> --kind research
 The repository step creates a private repository and applies:
 
 - default-branch deletion and force-push protection;
-- pull-request approval and resolved review threads;
+- required pull request with one approval, resolved review threads and approval of the latest push;
 - required `verify` status check on the latest base;
-- a repository-admin bypass so the owner can still repair the repository;
+- merge queue with squash merges and all-green required checks;
+- no admin bypass in steady state;
 - secret scanning and push protection;
 - Dependabot vulnerability alerts and automated security fixes.
+
+Forge never pushes later changes directly to `main`. It commits to a `forge/*` branch, pushes that
+branch, opens a pull request and requests review from `FORGE_PR_REVIEWER` when configured. The merge
+guard refuses to queue the pull request unless it is approved, targets `main`, has no conflicts and
+reports a green `verify` check. Merge uses `gh pr merge --auto --squash` and never `--admin`.
 
 The generated CI job is named `verify`, so the ruleset context is stable. Stack workflows cover
 Python, Node, Go, Rust, Java, .NET and a generic fallback.

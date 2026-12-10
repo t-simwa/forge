@@ -831,11 +831,16 @@ def _execute_ci(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> 
         created = github.prepare_repository(project, private=True)
         if not created.get("ok"):
             raise ForgeError("GitHub repository setup failed before CI", "github_push")
-    sync = github.sync(project, "ci: forge stack-aware verification baseline")
-    project["repository"]["ci"] = {"ok": bool(sync.get("ok")), "baseline": baseline, "at": now()}
+    sync = github.sync(project, "ci: forge stack-aware verification baseline", wait=True)
+    project["repository"]["ci"] = {
+        "ok": bool(sync.get("ok")),
+        "baseline": baseline,
+        "pull_request": sync.get("pull_request"),
+        "at": now(),
+    }
     if not sync.get("ok"):
-        raise ForgeError("CI baseline push failed", "github_push")
-    return {"ok": True, "baseline": baseline, "push": sync}
+        raise ForgeError("CI pull request is not approved and green", "github_pr_gate")
+    return {"ok": True, "baseline": baseline, "pull_request": sync}
 
 
 def _execute_publish(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:

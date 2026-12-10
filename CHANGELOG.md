@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows Keep
 - Task execution now follows dependency layers instead of delivery-plan order.
 - Kilo permission manifests now use worktree-relative file rules and explicitly allow the step workspace through `external_directory`.
 - Command URLs are now checked against the project host allowlist before execution.
+- GitHub delivery now uses a review branch and pull request instead of direct pushes to `main`; merges require an approving review, a green `verify` check and the merge queue, with no admin bypass.
 
 ### Added
 

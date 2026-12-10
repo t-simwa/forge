@@ -39,7 +39,7 @@ Date: 2026-12-08
 | Step-approved autonomy runbook | Implemented | `src/forge/autonomy.py`, `forge run` |
 | Agent executor and repair loop | Implemented | `src/forge/agent.py`, three repair attempts |
 | Stack detection and CI/Docker baseline | Implemented | `src/forge/stacks.py`, `forge stack` |
-| GitHub repository automation | Implemented | `src/forge/github.py`, private repo, ruleset, secret scanning, Dependabot |
+| GitHub repository automation | Implemented | `src/forge/github.py`, private repo, PR-only review flow, required `verify`, merge queue, no bypass, secret scanning, Dependabot |
 | Local Docker deployment policy | Implemented | `forge run` deploy step; explicit skip when Docker is absent |
 | Validation and evidence bridge | Implemented | `src/forge/toolchain.py`, `forge validate` |
 | Web approve/reject API | Implemented | `/api/run`, inspector runbook controls |
@@ -47,7 +47,7 @@ Date: 2026-12-08
 | Hash-bound evidence packets | Implemented | `src/forge/evidence.py`; gates and step approvals bound to candidate, artifacts and expiry |
 | Independent verifier | Implemented | `src/forge/verification.py`; read-only review copy, separate run, critical findings block |
 | Task-graph TDD | Implemented | `src/forge/tasks.py`; red, green, review, commit and merge in isolated worktrees |
-| Test suite | Implemented | 32 tests including full lifecycle, task graph, autonomous runbook and evidence binding |
+| Test suite | Implemented | 50 tests including full lifecycle, task graph, autonomous runbook, evidence binding and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 

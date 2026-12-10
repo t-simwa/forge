@@ -47,7 +47,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Repository intelligence** | 500 buildable repositories plus relevant outside-top-500 supplements. |
 | **Step-approved autonomy** | A resumable runbook for research, questions, implementation, artifacts, repository, CI, release, deploy, evidence, gate and advance. Every step requires approval. |
 | **Task-graph TDD** | Each delivery task runs in an isolated git worktree through red, green, independent review, commit and merge. |
-| **Private GitHub delivery** | Creates private repositories, pushes code, applies branch rulesets, required checks, secret scanning, push protection and Dependabot. |
+| **Private GitHub delivery** | Creates private repositories, ships changes through reviewed pull requests, enforces a green `verify` check and merge queue, and enables secret scanning, push protection and Dependabot. |
 | **Stack-aware delivery** | Detects Python, Node, Go, Rust, Java, .NET or generic projects and generates the matching CI, Docker and validation baseline. |
 | **Web and desktop** | A live web inspector and a native desktop window over the same project state. |
 | **Document intake** | MarkItDown for PDF, Office, HTML, CSV and EPUB inputs. |
