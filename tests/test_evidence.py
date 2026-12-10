@@ -121,6 +121,34 @@ def test_step_approval_creates_consumed_packet(forge: Forge, project: tuple[dict
     assert Path(step_state["approval"]["packet_path"]).exists()
 
 
+def test_packet_rejects_changed_check_command_and_extra_checks(
+    forge: Forge, project: tuple[dict, Path]
+) -> None:
+    _, root = project
+    _add_intake_artifact(forge, root)
+    _evidence(forge, root)
+    data = _project(root)
+    packet = evidence.build_packet(data, "intake")
+    assert evidence.verify_packet(data, packet)["ok"] is True
+    state = data["stages"]["intake"]
+    state["evidence"][0]["command"] = "forge artifact audit --stage release"
+    binding = evidence.verify_packet(data, packet)
+    assert binding["ok"] is False
+    assert any("check command changed" in row for row in binding["errors"])
+
+    state["evidence"].append(
+        {
+            "id": "chk_added",
+            "command": "forge artifact audit --stage intake",
+            "exit_code": 0,
+            "kind": "artifact-audit",
+        }
+    )
+    binding = evidence.verify_packet(data, packet)
+    assert binding["ok"] is False
+    assert any("check added after packet" in row for row in binding["errors"])
+
+
 def test_packet_rejects_stale_commit(project: tuple[dict, Path]) -> None:
     _, root = project
     for command in (

@@ -90,3 +90,49 @@ def test_task_graph_runs_red_green_review_and_merges(
     assert task["merge_commit"]
     assert (root / "calc.py").exists()
     assert (root / "tests" / "test_calc.py").exists()
+
+
+def test_task_graph_executes_dependencies_before_dependents(
+    forge: Forge, project: tuple[dict, Path], monkeypatch
+) -> None:
+    _, root = project
+    data = _data(root)
+    data["delivery"] = {
+        "tasks": [
+            {
+                "id": "tsk_child",
+                "wave": 2,
+                "title": "Use the dependency",
+                "status": "planned",
+                "depends_on": ["tsk_parent"],
+            },
+            {
+                "id": "tsk_parent",
+                "wave": 1,
+                "title": "Create the dependency",
+                "status": "planned",
+            },
+        ]
+    }
+    workspace = root / ".forge" / "autonomy" / "stp_impl"
+    workspace.mkdir(parents=True, exist_ok=True)
+    step = {
+        "id": "stp_impl",
+        "stage": "build",
+        "key": "implementation",
+        "kind": "implementation",
+        "title": "Implement the delivery plan",
+        "workspace": str(workspace),
+    }
+    order: list[str] = []
+
+    def fake(project_arg: dict, step_arg: dict, task: dict) -> None:
+        order.append(task["id"])
+        task["status"] = "complete"
+        task["commits"] = [f"commit-{task['id']}"]
+        task["review"] = {"verdict": "pass", "critical": 0}
+
+    monkeypatch.setattr(tasks, "run_task", fake)
+    result = tasks.execute(data, step, "build")
+    assert result["ok"] is True
+    assert order == ["tsk_parent", "tsk_child"]

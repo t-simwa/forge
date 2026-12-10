@@ -249,12 +249,23 @@ def verify_packet(
             errors.append(f"{key} changed since evidence packet")
     checks = packet.get("checks") or []
     live_checks = {row["id"]: row for row in checks_for(project, packet["stage"])}
+    recorded_ids = {str(row.get("id")) for row in checks if row.get("id")}
     for row in checks:
-        live = live_checks.get(row.get("id"))
+        check_id = row.get("id")
+        live = live_checks.get(check_id)
         if not live:
-            errors.append(f"evidence check missing: {row.get('id')}")
-        elif int(live.get("exit_code", 1)) != 0 and live.get("kind") != "tdd-red":
-            errors.append(f"evidence check failed: {row.get('id')}")
+            errors.append(f"evidence check missing: {check_id}")
+            continue
+        if row.get("command") != live.get("command"):
+            errors.append(f"evidence check command changed: {check_id}")
+        if row.get("kind") != live.get("kind"):
+            errors.append(f"evidence check kind changed: {check_id}")
+        if int(row.get("exit_code", 1)) != int(live.get("exit_code", 1)):
+            errors.append(f"evidence check result changed: {check_id}")
+        if int(live.get("exit_code", 1)) != 0 and live.get("kind") != "tdd-red":
+            errors.append(f"evidence check failed: {check_id}")
+    for check_id in sorted(set(live_checks) - recorded_ids):
+        errors.append(f"evidence check added after packet: {check_id}")
     if any(
         int(row.get("exit_code", 1)) != 0 and row.get("kind") != "tdd-red"
         for row in live_checks.values()

@@ -512,17 +512,18 @@ def execute(project: dict[str, Any], step: dict[str, Any], stage: str) -> dict[s
     if not tasks:
         raise ForgeError("the delivery plan has no tasks", "task_graph")
     data["execution"] = {"status": "running", "task_id": None, "phase": None}
-    for task in tasks:
-        if task.get("status") == "complete":
-            continue
-        data["execution"]["task_id"] = task["id"]
-        task["status"] = "in_progress"
-        manual = run_task(project, step, task)
-        if manual:
-            data["execution"]["phase"] = manual["phase"]
-            data["execution"]["status"] = "awaiting_execution"
-            return manual
-        data["execution"]["phase"] = None
+    for layer in layers(tasks):
+        for task in layer:
+            if task.get("status") == "complete":
+                continue
+            data["execution"]["task_id"] = task["id"]
+            task["status"] = "in_progress"
+            manual = run_task(project, step, task)
+            if manual:
+                data["execution"]["phase"] = manual["phase"]
+                data["execution"]["status"] = "awaiting_execution"
+                return manual
+            data["execution"]["phase"] = None
     data["execution"]["status"] = "complete"
     state = ensure_stage_state(project, stage)
     state["task_graph"] = {

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows Keep
 
 ## [Unreleased]
 
+### Fixed
+
+- Evidence packets now bind each check's command, kind and exit code, and reject checks added after packet creation.
+- Task execution now follows dependency layers instead of delivery-plan order.
+- Kilo permission manifests now use worktree-relative file rules and explicitly allow the step workspace through `external_directory`.
+- Command URLs are now checked against the project host allowlist before execution.
+
 ### Added
 
 - Capability policy for filesystem, network, commands, secrets and GitHub actions, enforced before Forge commands and GitHub writes.

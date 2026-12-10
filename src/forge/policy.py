@@ -63,6 +63,8 @@ SENSITIVE_PARTS = {
 }
 SENSITIVE_SUFFIXES = {".pem", ".key", ".pfx", ".p12"}
 
+URL_RE = re.compile(r"(?i)\bhttps?://[^\s'\"<>`]+")
+
 COMMAND_DENY = [
     r"\brm\s+-[a-z]*[rf]",
     r"\bdel\s+/[fsq]",
@@ -349,6 +351,16 @@ def check_command(
                 f"command is denied by project policy: {text[:300]}",
                 profile,
             )
+    for url in URL_RE.findall(text):
+        host = check_host(project, url, profile)
+        if not host["allowed"]:
+            return _decision(
+                "network",
+                host["value"],
+                False,
+                f"command URL host is not allowlisted: {host['value']}",
+                profile,
+            )
     if profile == READ_ONLY:
         if not any(lower.startswith(prefix) for prefix in READ_ONLY_PREFIXES):
             return _decision(
@@ -509,24 +521,32 @@ def _path_patterns(path: Path) -> set[str]:
     }
 
 
+def _relative_patterns(anchor: Path, target: Path) -> set[str]:
+    relative = os.path.relpath(target.resolve(), anchor.resolve()).replace("\\", "/")
+    if relative in ("", "."):
+        return {"**"}
+    return {
+        relative,
+        f"{relative}/*",
+        f"{relative}/**",
+    }
+
+
 def approval_rules(
     project: dict[str, Any], kind: str, run_root: Path, workspace: Path
 ) -> dict[str, Any]:
     """Build a Kilo permission manifest for one step.
 
     The manifest is injected through KILO_PERMISSION and evaluated by Kilo before
-    a tool runs. It is deliberately narrow: no wildcard write access, no network
-    tools outside research, and only the command prefixes the policy allows.
+    a tool runs. Kilo sends file paths relative to the session worktree, so file
+    rules must be relative to run_root; external_directory rules stay absolute.
     """
     profile = profile_for(kind)
-    read_roots = _path_patterns(run_root) | _path_patterns(workspace)
-    write_roots = _path_patterns(workspace)
-    if profile == IMPLEMENT:
-        write_roots |= _path_patterns(run_root)
+    workspace_patterns = _relative_patterns(run_root, workspace)
 
-    read: dict[str, str] = {"*": "deny"}
-    for pattern in read_roots:
-        read[pattern] = "allow"
+    read: dict[str, str] = {"*": "allow"}
+    read[".git/*"] = "deny"
+    read["*/.git/*"] = "deny"
     read["*.env"] = "deny"
     read["*.env.*"] = "deny"
     read["*.pem"] = "deny"
@@ -534,14 +554,16 @@ def approval_rules(
     read["*.env.example"] = "allow"
 
     edit: dict[str, str] = {"*": "deny"}
-    for pattern in write_roots:
+    if profile == IMPLEMENT:
+        edit["*"] = "allow"
+    for pattern in workspace_patterns:
         edit[pattern] = "allow"
     edit["*.env"] = "deny"
     edit["*.env.*"] = "deny"
     edit["*.pem"] = "deny"
     edit["*.key"] = "deny"
+    edit[".git/*"] = "deny"
     edit["*/.git/*"] = "deny"
-    edit["*\\.git\\*"] = "deny"
 
     bash: dict[str, str] = {"*": "deny"}
     allowed = COMMAND_ALLOW_PREFIXES if profile == IMPLEMENT else READ_ONLY_PREFIXES
@@ -550,6 +572,10 @@ def approval_rules(
         bash[f"{prefix} *"] = "allow"
     for pattern in (ensure(project).get("commands") or {}).get("allow") or []:
         bash[str(pattern)] = "allow"
+
+    external: dict[str, str] = {"*": "deny"}
+    for pattern in _path_patterns(workspace):
+        external[pattern] = "allow"
 
     network = "allow" if profile == READ_ONLY and kind == "research" else "deny"
     rules: dict[str, Any] = {
@@ -567,7 +593,7 @@ def approval_rules(
         "websearch": {"*": network},
         "parallel_*": {"*": network},
         "mcp": {"*": network},
-        "external_directory": {"*": "deny"},
+        "external_directory": external,
         "task": {"*": "deny"},
         "question": {"*": "deny"},
         "suggest": {"*": "deny"},
