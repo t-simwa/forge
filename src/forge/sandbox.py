@@ -68,9 +68,7 @@ def env(
     return clean
 
 
-def assert_unchanged(
-    project: dict[str, Any], before: str, action: str = "agent"
-) -> dict[str, Any]:
+def assert_unchanged(project: dict[str, Any], before: str, action: str = "agent") -> dict[str, Any]:
     after = verification.hash_tree(Path(project["root"]))
     if after == before:
         return {"ok": True, "hash": after}

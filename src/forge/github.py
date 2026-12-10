@@ -361,9 +361,7 @@ def prepare_repository(
     }
 
 
-def sync(
-    project: dict[str, Any], message: str, kind: str = "ci"
-) -> dict[str, Any]:
+def sync(project: dict[str, Any], message: str, kind: str = "ci") -> dict[str, Any]:
     policy.enforce(project, policy.check_github(project, "push", kind), code="github_denied")
     for host in ("github.com", "api.github.com"):
         policy.enforce(project, policy.check_host(project, host), code="network_denied")

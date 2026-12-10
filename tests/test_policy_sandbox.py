@@ -100,7 +100,9 @@ def test_sandbox_copies_without_secrets_and_detects_real_writes(tmp_path: Path) 
     assert project["policy_violations"][-1]["code"] == "sandbox_escape"
 
 
-def test_agent_uses_sandbox_for_non_worktree_steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_agent_uses_sandbox_for_non_worktree_steps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     root = tmp_path / "project"
     (root / ".forge").mkdir(parents=True)
     (root / "app.py").write_text("print('ok')\n", encoding="utf-8")

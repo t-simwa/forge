@@ -343,7 +343,11 @@ def check_command(
     for pattern in configured:
         if str(pattern).lower() in lower:
             return _decision(
-                "command", text, False, f"command is denied by project policy: {text[:300]}", profile
+                "command",
+                text,
+                False,
+                f"command is denied by project policy: {text[:300]}",
+                profile,
             )
     if profile == READ_ONLY:
         if not any(lower.startswith(prefix) for prefix in READ_ONLY_PREFIXES):
@@ -368,9 +372,7 @@ def _host(value: str) -> str:
     return (parsed.hostname or "").lower().rstrip(".")
 
 
-def check_host(
-    project: dict[str, Any], host: str, profile: str = IMPLEMENT
-) -> dict[str, Any]:
+def check_host(project: dict[str, Any], host: str, profile: str = IMPLEMENT) -> dict[str, Any]:
     name = _host(host)
     if not name:
         return _decision("network", host, False, "network host is empty", profile)
@@ -422,9 +424,7 @@ def check_github(
     return _decision("github", action, True, "GitHub write action is allowed", profile)
 
 
-def scrub_env(
-    project: dict[str, Any], env: dict[str, str] | None = None
-) -> dict[str, str]:
+def scrub_env(project: dict[str, Any], env: dict[str, str] | None = None) -> dict[str, str]:
     source = dict(os.environ if env is None else env)
     config = ensure(project).get("secrets") or {}
     allow = [str(row) for row in config.get("env_allow") or []]
