@@ -1,4 +1,4 @@
-# Autonomous execution
+﻿# Autonomous execution
 
 Forge 0.3.0 adds a step-approved autonomous runbook. The engine decides the next real engineering
 step, presents it, executes only after approval, records evidence and resumes from the exact
@@ -27,7 +27,7 @@ Forge computes the next step for the current stage:
 |---|---|
 | `research` | Agent writes `research.json` from cited Parallel evidence. |
 | `questions` | Agent/user researches recommendations; the user answers. |
-| `implementation` | Agent creates real code and tests; Forge runs validation. |
+| `implementation` | Task graph executes each task in an isolated worktree through red, green, review, commit and merge. |
 | `artifacts` | Agent writes every required artifact; Forge validates, versions and approves. |
 | `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; critical findings block. |
 | `repository` | Git init, private GitHub repo, push, ruleset, secret scanning and Dependabot. |
@@ -39,6 +39,22 @@ Forge computes the next step for the current stage:
 | `advance` | Stage complete; checkpoint and move to the next stage. |
 
 A step is never approved implicitly. Rejection pauses the project with a reason.
+
+## Task graph and TDD
+
+The build implementation is not one large prompt. Forge loads the approved delivery tasks and
+executes them as a dependency graph:
+
+1. Create a branch and worktree for the task.
+2. The RED phase writes a failing test and proves it fails for the expected reason.
+3. The GREEN phase implements the minimum behavior and proves the test passes.
+4. A separate reviewer checks the task against the specification and diff.
+5. Forge commits the reviewed task and merges the worktree branch into the base.
+6. The next task starts from the updated base.
+
+A failed test, a missing review or a merge conflict blocks the task. Worktrees are isolated, so a
+failed task does not corrupt the base branch. The task's red, green, review and merge commits are
+recorded as evidence.
 
 ## Commands
 
@@ -132,7 +148,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 22 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 32 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback
@@ -143,3 +159,4 @@ and Docker is reported when installed.
 - Git commits are checkpointed before repository and CI steps.
 - A failed release does not move the stage gate.
 - Delete a generated repository only with explicit user approval.
+

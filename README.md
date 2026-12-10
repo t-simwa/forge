@@ -47,6 +47,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Project dossier** | Markdown, HTML and PDF generated from state, sources, decisions and evidence. |
 | **Repository intelligence** | 500 buildable repositories plus relevant outside-top-500 supplements. |
 | **Step-approved autonomy** | A resumable runbook for research, questions, implementation, artifacts, repository, CI, release, deploy, evidence, gate and advance. Every step requires approval. |
+| **Task-graph TDD** | Each delivery task runs in an isolated git worktree through red, green, independent review, commit and merge. |
 | **Private GitHub delivery** | Creates private repositories, pushes code, applies branch rulesets, required checks, secret scanning, push protection and Dependabot. |
 | **Stack-aware delivery** | Detects Python, Node, Go, Rust, Java, .NET or generic projects and generates the matching CI, Docker and validation baseline. |
 | **Web and desktop** | A live web inspector and a native desktop window over the same project state. |
@@ -244,7 +245,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 31 passing, including the full 16-stage lifecycle, evidence binding and independent verification |
+| Unit and integration tests | 32 passing, including the full 16-stage lifecycle, task-graph TDD, evidence binding and independent verification |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |
@@ -287,5 +288,6 @@ CI, release and repeatable delivery.
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
+
 
 

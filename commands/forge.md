@@ -94,7 +94,7 @@ Runbook step order:
 
 1. `research` — cited research.
 2. `questions` — research-backed decisions.
-3. `implementation` — real code and tests (build stage).
+3. `implementation` — task-graph TDD in isolated worktrees: red, green, review, commit and merge.
 4. `artifacts` — every required artifact.
 5. `verification` — a separate read-only review; critical findings block.
 6. `repository` — private GitHub repo and protections (plan stage).

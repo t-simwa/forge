@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows Keep
 - Web and desktop inspectors with approve/reject controls; desktop uses pywebview.
 - Schema 3 migration with persisted autonomy settings and runbook history.
 - 7 new autonomy, stack, desktop and GitHub tests.\n- Hash-bound evidence packets for gates and step approvals, with candidate/artifact binding, single-use approvals and expiry.\n- Independent verifier step with a read-only project copy, separate agent run, critical-finding block and verification evidence.
+- Task-graph execution with isolated git worktrees, red/green TDD, per-task independent review, commit and merge.
 
 ## [0.2.0] - 2026-12-08
 
@@ -48,5 +49,6 @@ All notable changes to this project are documented here. The format follows Keep
 - CLI and `/forge` command protocol.
 - Unit and integration test suite.
 - Repository standards: licence, contributing, security, code of conduct, CI, issue and PR templates.
+
 
 

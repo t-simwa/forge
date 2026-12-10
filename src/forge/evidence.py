@@ -253,9 +253,12 @@ def verify_packet(
         live = live_checks.get(row.get("id"))
         if not live:
             errors.append(f"evidence check missing: {row.get('id')}")
-        elif int(live.get("exit_code", 1)) != 0:
+        elif int(live.get("exit_code", 1)) != 0 and live.get("kind") != "tdd-red":
             errors.append(f"evidence check failed: {row.get('id')}")
-    if any(int(row.get("exit_code", 1)) != 0 for row in live_checks.values()):
+    if any(
+        int(row.get("exit_code", 1)) != 0 and row.get("kind") != "tdd-red"
+        for row in live_checks.values()
+    ):
         errors.append("a current evidence check failed")
     return {"ok": not errors, "errors": errors, "packet_id": packet.get("packet_id")}
 

@@ -44,7 +44,10 @@ Date: 2026-12-08
 | Validation and evidence bridge | Implemented | `src/forge/toolchain.py`, `forge validate` |
 | Web approve/reject API | Implemented | `/api/run`, inspector runbook controls |
 | Export/import | Implemented | `forge export`, `forge import` |
-| Hash-bound evidence packets | Implemented | `src/forge/evidence.py`; gates and step approvals bound to candidate, artifacts and expiry |\n| Independent verifier | Implemented | `src/forge/verification.py`; read-only review copy, separate run, critical findings block |\n| Test suite | Implemented | 26 tests including full lifecycle, autonomous runbook and evidence binding |
+| Hash-bound evidence packets | Implemented | `src/forge/evidence.py`; gates and step approvals bound to candidate, artifacts and expiry |
+| Independent verifier | Implemented | `src/forge/verification.py`; read-only review copy, separate run, critical findings block |
+| Task-graph TDD | Implemented | `src/forge/tasks.py`; red, green, review, commit and merge in isolated worktrees |
+| Test suite | Implemented | 32 tests including full lifecycle, task graph, autonomous runbook and evidence binding |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
 ## Requirement trace
@@ -69,7 +72,7 @@ Date: 2026-12-08
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 31 passed |
+| `python -m pytest` | 32 passed |
 | Full 16-stage synthetic lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |
@@ -86,5 +89,6 @@ Date: 2026-12-08
 - Archify, Graphify and Playwright are optional external capabilities; `forge doctor` reports availability.
 - The capability matrix is a snapshot and refreshes only by explicit command.
 - The engine is single-user and local-first; it is not a hosted multi-tenant service.
+
 
 

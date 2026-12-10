@@ -7,6 +7,7 @@ from typing import Any
 
 from . import agent, github, stacks, toolchain, verification
 from . import evidence as evidence_store
+from . import tasks as task_engine
 from .artifacts import add_artifact, gate_ready, specs_for
 from .artifacts import approve as approve_artifact
 from .artifacts import audit as artifact_audit
@@ -697,49 +698,12 @@ def _execute_research(
 def _execute_implementation(
     project: dict[str, Any], step: dict[str, Any], stage: Stage
 ) -> dict[str, Any]:
-    output_path = Path(project["root"]) / ".forge" / "autonomy" / step["id"] / "implementation.json"
-    if output_path.exists():
-        result = {"status": "existing", "ok": True}
-    else:
-        prompt = _implementation_prompt(project, step, stage)
-        result = _run_agent(project, step, stage, prompt)
+    result = task_engine.execute(project, step, stage.id)
     if result.get("status") == "manual":
         return result
-    report = toolchain.validate(project, stage.id)
-    entries = toolchain.record_validation(project, stage.id, report)
-    if not report["ok"]:
-        raise ForgeError(
-            f"implementation validation failed: {', '.join(report.get('failed', [])) or 'no tests ran'}",
-            "validation",
-        )
-    output: dict[str, Any] = {}
-    if output_path.exists():
-        try:
-            output = json.loads(output_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            output = {}
-    sources = [
-        p
-        for p in Path(project["root"]).rglob("*")
-        if p.is_file()
-        and ".forge" not in p.parts
-        and ".git" not in p.parts
-        and p.suffix in {".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java", ".cs"}
-    ]
-    if not sources:
-        raise ForgeError("no implementation source files were created", "implementation_empty")
-    data = project.get("delivery") or plan_delivery(project)
-    evidence = entries[-1] if entries else None
-    if evidence:
-        _mark_tasks_complete(project, evidence)
-    return {
-        "ok": True,
-        "files": [str(p.relative_to(project["root"])) for p in sources[:80]],
-        "validation": report,
-        "tasks": [t["id"] for t in data.get("tasks", [])],
-        "agent": result,
-        "implementation": output,
-    }
+    if not result.get("ok"):
+        raise ForgeError("task graph did not complete", "task_graph")
+    return result
 
 
 def _execute_artifacts(
@@ -1000,6 +964,9 @@ def _repair(project: dict[str, Any], step: dict[str, Any], error: str) -> None:
     attempts = int(auto["settings"].get("repair_attempts", 3))
     if step["kind"] not in AGENT_KINDS or attempts <= 0:
         return
+    if step["kind"] == "implementation":
+        task_engine.repair(project, step, error)
+        return
     prompt = _repair_prompt(project, step, stage, error)
     result = agent.run_prompt(project, step["id"], prompt, f"Repair {step['title']}")
     step["result"] = {
@@ -1063,24 +1030,9 @@ def approve(
             and step["attempts"] < int(auto["settings"].get("repair_attempts", 3))
         ):
             try:
-                if step["kind"] == "implementation":
-                    report = toolchain.validate(project, step["stage"])
-                    toolchain.record_validation(project, step["stage"], report)
-                    if report["ok"]:
-                        _mark_tasks_complete(
-                            project,
-                            ensure_stage_state(project, step["stage"])["evidence"][-1],
-                        )
-                        result = {"ok": True, "validation": report}
-                        errors = []
-                    else:
-                        _repair(project, step, str(exc))
-                        result = _dispatch(project, step)
-                        errors = []
-                else:
-                    _repair(project, step, str(exc))
-                    result = _dispatch(project, step)
-                    errors = []
+                _repair(project, step, str(exc))
+                result = _dispatch(project, step)
+                errors = []
             except ForgeError as repair_error:
                 errors.append(str(repair_error))
         if errors:
