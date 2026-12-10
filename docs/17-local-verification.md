@@ -36,10 +36,10 @@ known placeholders, and fails on Forge's secret patterns.
 python scripts/install_hooks.py
 ```
 
-This installs:
+This configures `core.hooksPath=.githooks` and uses the tracked hooks:
 
-- `.git/hooks/commit-msg` — validates Conventional Commits and required sections;
-- `.git/hooks/pre-push` — runs the full local verification and blocks the push on failure.
+- `.githooks/commit-msg` — validates Conventional Commits and required sections;
+- `.githooks/pre-push` — runs the full local verification and blocks the push on failure.
 
 ## Manual use
 
