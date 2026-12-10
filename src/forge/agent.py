@@ -76,6 +76,18 @@ def run_prompt(
     real_root = Path(project["root"]).resolve()
     real_before = verification.hash_tree(real_root) if run_root != real_root else None
     agent_env = sandbox.env(project, profile, run_root)
+    step_workspace = Path(path).parent
+    rules = policy.approval_rules(project, kind, run_root, step_workspace)
+    approval = {
+        "kind": kind,
+        "profile": profile,
+        "rules": rules,
+        "hash": policy.approval_hash(rules),
+        "at": now(),
+    }
+    approval_path = step_workspace / "approval.json"
+    approval_path.write_text(json.dumps(approval, indent=2), encoding="utf-8")
+    agent_env["KILO_PERMISSION"] = json.dumps(rules)
     mode = executor(project)
     if mode == "manual" or (mode == "auto" and kilo_command() is None):
         return {
@@ -84,6 +96,8 @@ def run_prompt(
             "prompt": str(path),
             "policy": profile,
             "sandbox": str(run_root),
+            "approval": approval["hash"],
+            "approvals": str(approval_path),
             "message": "Manual executor selected. Run the prompt with an agent, then approve the step again.",
             "timestamp": now(),
         }
@@ -106,7 +120,6 @@ def run_prompt(
         "json",
         "--title",
         f"Forge: {title}",
-        "--auto",
         instruction,
     ]
     started = now()
@@ -142,6 +155,8 @@ def run_prompt(
                 "finished_at": now(),
                 "policy": profile,
                 "sandbox": str(run_root),
+                "approval": approval["hash"],
+                "approval_rules": rules,
             },
             indent=2,
         ),
@@ -157,6 +172,8 @@ def run_prompt(
         "log": str(log),
         "policy": profile,
         "sandbox": str(run_root),
+        "approval": approval["hash"],
+        "approvals": str(approval_path),
         "stdout_excerpt": stdout[-4000:],
         "stderr_excerpt": stderr[-4000:],
         "timestamp": now(),

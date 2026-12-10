@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows Keep
 - Capability policy for filesystem, network, commands, secrets and GitHub actions, enforced before Forge commands and GitHub writes.
 - Sandboxed agent workspaces with secret-scrubbed environments and post-run detection of writes to the real project.
 - `forge policy` inspection command and policy/sandbox bypass tests.
+- Per-step `KILO_PERMISSION` manifests with exact write roots, command prefixes and tool permissions.
+- Removed `--auto` from agent execution; unapproved tool calls are rejected by the headless runner.
 
 ## [0.3.1] - 2026-12-10
 

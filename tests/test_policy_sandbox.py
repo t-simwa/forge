@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -138,3 +140,61 @@ def test_policy_command_explains_profile(forge: Forge, project: tuple[dict, Path
     assert result["ok"] is True
     assert result["profile"] == policy.READ_ONLY
     assert result["violations"] == 0
+
+
+def test_approval_rules_are_step_scoped(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    run_root = tmp_path / "sandbox"
+    workspace = tmp_path / "workspace"
+    run_root.mkdir()
+    workspace.mkdir()
+
+    review = policy.approval_rules(project, "task-review", run_root, workspace)
+    assert review["*"]["*"] == "deny"
+    assert review["edit"]["*"] == "deny"
+    assert any(str(workspace) in pattern for pattern in review["edit"])
+    assert review["bash"]["*"] == "deny"
+    assert review["webfetch"]["*"] == "deny"
+
+    green = policy.approval_rules(project, "task-green", run_root, workspace)
+    assert green["edit"]["*"] == "deny"
+    assert any(str(run_root) in pattern for pattern in green["edit"])
+    assert any(str(workspace) in pattern for pattern in green["edit"])
+    assert green["bash"]["pytest *"] == "allow"
+
+    research = policy.approval_rules(project, "research", run_root, workspace)
+    assert research["webfetch"]["*"] == "allow"
+    assert research["parallel_*"]["*"] == "allow"
+    assert research["edit"]["*"] == "deny"
+
+    assert policy.approval_hash(green) == policy.approval_hash(green)
+
+
+def test_agent_removes_auto_and_sets_exact_permissions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "project"
+    (root / ".forge").mkdir(parents=True)
+    project = _project(root)
+    captured: dict = {}
+
+    def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        captured["command"] = command
+        captured["env"] = kwargs.get("env")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setenv("FORGE_EXECUTOR", "kilo")
+    monkeypatch.setattr(agent, "kilo_command", lambda: "kilo")
+    monkeypatch.setattr(agent.subprocess, "run", fake_run)
+
+    result = agent.run_prompt(project, "step", "prompt", "Research", kind="research")
+    command = " ".join(captured["command"])
+    env = captured["env"]
+    assert isinstance(env, dict)
+    assert "--auto" not in command
+    rules = json.loads(env["KILO_PERMISSION"])
+    assert rules["*"]["*"] == "deny"
+    assert rules["webfetch"]["*"] == "allow"
+    assert rules["edit"]["*"] == "deny"
+    assert result["approval"] == policy.approval_hash(rules)
+    assert Path(result["approvals"]).exists()

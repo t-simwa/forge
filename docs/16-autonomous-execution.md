@@ -81,8 +81,13 @@ forge desktop --project <project>
 The default executor launches:
 
 ```text
-kilo run --format json --title "Forge: <step>" --auto "<step prompt path>"
+kilo run --format json --title "Forge: <step>" "<step prompt path>"
 ```
+
+`--auto` is not used. Forge injects a per-step `KILO_PERMISSION` manifest with exact read,
+write, command and network tool rules. Kilo evaluates the tool call before execution; any call
+outside the manifest remains unapproved and is rejected by the headless runner. The manifest hash
+and full rules are written to `.forge/autonomy/<step-id>/approval.json` and the agent log.
 
 The prompt is written to `.forge/autonomy/<step-id>/prompt.md`. The agent must write outputs into
 the same workspace and must not mutate `.forge/project.json`, the event log or the artifact
@@ -107,6 +112,8 @@ Every agent step has a policy profile:
   allows a variable pattern.
 - Forge records a `policy_violations` entry when a path, command, host or GitHub action is denied.
 - Forge commands are checked against a destructive-command denylist and an allowlist.
+- Each agent step gets a `KILO_PERMISSION` manifest with exact write roots, command prefixes and
+  tool permissions; `--auto` is not used.
 - Network policy denies all hosts except loopback and the configured allowlist.
 - GitHub writes are scoped to the repository and allowed action; read actions are always allowed.
 - The agent prompt points at the sandbox root, and the real project hash is checked after every

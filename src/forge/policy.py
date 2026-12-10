@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from .core import ForgeError, now
+from .core import ForgeError, digest, now
 
 READ_ONLY = "read-only"
 IMPLEMENT = "implement"
@@ -494,3 +494,90 @@ def describe(project: dict[str, Any], kind: str = "research") -> dict[str, Any]:
         "github": config.get("github"),
         "violations": len(project.get("policy_violations") or []),
     }
+
+
+def _path_patterns(path: Path) -> set[str]:
+    value = str(path.resolve())
+    slashed = value.replace("\\", "/")
+    return {
+        value,
+        slashed,
+        f"{value}/*",
+        f"{value}/**",
+        f"{slashed}/*",
+        f"{slashed}/**",
+    }
+
+
+def approval_rules(
+    project: dict[str, Any], kind: str, run_root: Path, workspace: Path
+) -> dict[str, Any]:
+    """Build a Kilo permission manifest for one step.
+
+    The manifest is injected through KILO_PERMISSION and evaluated by Kilo before
+    a tool runs. It is deliberately narrow: no wildcard write access, no network
+    tools outside research, and only the command prefixes the policy allows.
+    """
+    profile = profile_for(kind)
+    read_roots = _path_patterns(run_root) | _path_patterns(workspace)
+    write_roots = _path_patterns(workspace)
+    if profile == IMPLEMENT:
+        write_roots |= _path_patterns(run_root)
+
+    read: dict[str, str] = {"*": "deny"}
+    for pattern in read_roots:
+        read[pattern] = "allow"
+    read["*.env"] = "deny"
+    read["*.env.*"] = "deny"
+    read["*.pem"] = "deny"
+    read["*.key"] = "deny"
+    read["*.env.example"] = "allow"
+
+    edit: dict[str, str] = {"*": "deny"}
+    for pattern in write_roots:
+        edit[pattern] = "allow"
+    edit["*.env"] = "deny"
+    edit["*.env.*"] = "deny"
+    edit["*.pem"] = "deny"
+    edit["*.key"] = "deny"
+    edit["*/.git/*"] = "deny"
+    edit["*\\.git\\*"] = "deny"
+
+    bash: dict[str, str] = {"*": "deny"}
+    allowed = COMMAND_ALLOW_PREFIXES if profile == IMPLEMENT else READ_ONLY_PREFIXES
+    for prefix in allowed:
+        bash[prefix] = "allow"
+        bash[f"{prefix} *"] = "allow"
+    for pattern in (ensure(project).get("commands") or {}).get("allow") or []:
+        bash[str(pattern)] = "allow"
+
+    network = "allow" if profile == READ_ONLY and kind == "research" else "deny"
+    rules: dict[str, Any] = {
+        "*": {"*": "deny"},
+        "read": read,
+        "grep": {"*": "allow"},
+        "glob": {"*": "allow"},
+        "list": {"*": "allow"},
+        "edit": edit,
+        "write": edit,
+        "patch": edit,
+        "multiedit": edit,
+        "bash": bash,
+        "webfetch": {"*": network},
+        "websearch": {"*": network},
+        "parallel_*": {"*": network},
+        "mcp": {"*": network},
+        "external_directory": {"*": "deny"},
+        "task": {"*": "deny"},
+        "question": {"*": "deny"},
+        "suggest": {"*": "deny"},
+        "repo_clone": {"*": "deny"},
+        "repo_overview": {"*": "deny"},
+        "agent_manager": {"*": "deny"},
+        "doom_loop": {"*": "deny"},
+    }
+    return rules
+
+
+def approval_hash(rules: dict[str, Any]) -> str:
+    return digest(rules)
