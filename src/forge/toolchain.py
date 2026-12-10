@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import shutil
@@ -9,7 +10,8 @@ from pathlib import Path
 from typing import Any
 
 from . import policy
-from .core import ForgeError, now, redact
+from . import security as security_engine
+from .core import ForgeError, file_digest, now, redact
 from .delivery import record_evidence
 from .lifecycle import ensure_stage_state
 from .stacks import commands as stack_commands
@@ -139,6 +141,83 @@ def record_validation(
         "at": now(),
     }
     return entries
+
+
+def security_scan(
+    project: dict[str, Any],
+    stage: str,
+    controls: tuple[str, ...] | None = None,
+    write: bool = True,
+) -> dict[str, Any]:
+    return security_engine.scan(project, stage, controls=controls, write=write)
+
+
+def record_security(
+    project: dict[str, Any], stage: str, report: dict[str, Any]
+) -> list[dict[str, Any]]:
+    state = ensure_stage_state(project, stage)
+    state["evidence"] = [row for row in state.get("evidence", []) if row.get("kind") != "security"]
+    artifacts = []
+    for key, path in (report.get("reports") or {}).items():
+        artifact_path = Path(path)
+        if artifact_path.exists():
+            artifacts.append(
+                {
+                    "key": key,
+                    "path": str(artifact_path),
+                    "sha256": file_digest(artifact_path),
+                }
+            )
+    entries = []
+    findings = report.get("findings") or []
+    for control in report.get("controls") or []:
+        control_id = str(control.get("id"))
+        rows = [row for row in findings if row.get("control") == control_id]
+        failed = int(control.get("blocking", 0)) > 0
+        payload = {
+            "control": control,
+            "findings": rows,
+            "reports": report.get("reports"),
+            "threshold": report.get("threshold"),
+            "blocked": report.get("blocked"),
+            "generated_at": report.get("generated_at"),
+        }
+        entry = record_evidence(
+            project,
+            stage,
+            {
+                "command": f"forge security --control {control_id}",
+                "cwd": project["root"],
+                "exit_code": 1 if failed else 0,
+                "stdout": json.dumps(payload, indent=2)[:8000],
+                "stderr": "",
+                "artifact_hashes": artifacts,
+                "kind": "security",
+            },
+        )
+        entries.append(entry)
+    state["last_security"] = {
+        "ok": report.get("ok"),
+        "blocked": report.get("blocked"),
+        "counts": report.get("counts"),
+        "controls": report.get("controls"),
+        "reports": report.get("reports"),
+        "at": now(),
+    }
+    return entries
+
+
+def security_gate(
+    project: dict[str, Any],
+    stage: str,
+    controls: tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    report = security_scan(project, stage, controls=controls)
+    entries = record_security(project, stage, report)
+    result = security_engine.summary(report)
+    result["findings"] = report.get("findings") or []
+    result["evidence"] = entries
+    return result
 
 
 def docker_available() -> bool:

@@ -1,4 +1,4 @@
-# Autonomous execution
+﻿# Autonomous execution
 
 Forge 0.3.1 adds a step-approved autonomous runbook. The engine decides the next real engineering
 step, presents it, executes only after approval, records evidence and resumes from the exact
@@ -34,7 +34,7 @@ Forge computes the next step for the current stage:
 | `ci` | Stack-aware workflow, Dockerfile and ignore files; commit on a review branch, open a pull request and wait for approval plus green `verify`. |
 | `publish` | Open and merge a reviewed release pull request, fast-forward `main`, tag the merged commit, push the tag and create the GitHub release. |
 | `deploy` | Local Docker build when Docker is available; otherwise explicit skip evidence. |
-| `evidence` | Stack validation, or artifact audit for documentation stages. |
+| `evidence` | Stack validation and deterministic security gates, or artifact audit for documentation stages. |
 | `gate` | Gate passes only with approved artifacts and evidence. |
 | `advance` | Stage complete; checkpoint and move to the next stage. |
 
@@ -73,6 +73,7 @@ forge github <project> --action status
 forge github <project> --action setup --dry-run
 forge github <project> --action sync
 forge validate <project> --stage build --record
+forge security <project> --stage build --record
 forge desktop --project <project>
 ```
 
@@ -132,7 +133,8 @@ forge policy <project> --kind research
 - Required Markdown sections and typed formats are validated.
 - Approval is recorded against the approved step and reviewer.
 - Documentation stages record an artifact audit as evidence.
-- Build, verification, production, release and operate run the stack commands.
+- Build, verification, production, release and operate run the stack commands and deterministic security gates.
+- Secret, SAST, dependency, licence and IaC findings are written to `.forge/security` as JSON and SARIF; high or critical findings block the stage.
 - A gate requires approved artifacts and evidence.
 - Gates and step approvals are bound to an evidence packet containing the commit, tree hash, artifact
   hashes, environment, command checks, reviewer and expiry. A changed artifact, stale commit or
@@ -173,6 +175,8 @@ Rejecting a step pauses the project. `run --action approve` on a failed or rejec
 ## Security
 
 - Secret scan before commit and push.
+- Secret, SAST, SCA, licence and IaC gates run before build, verification, release and operate gates.
+- High or critical findings block; medium and low findings are recorded for review.
 - No committed real credentials.
 - Private repositories only unless a separate approval changes visibility.
 - Spend, secret creation, public publishing and cloud deployment require explicit approval.
@@ -189,7 +193,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 32 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 57 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback
@@ -200,5 +204,3 @@ and Docker is reported when installed.
 - Git commits are checkpointed before repository and CI steps.
 - A failed release does not move the stage gate.
 - Delete a generated repository only with explicit user approval.
-
-

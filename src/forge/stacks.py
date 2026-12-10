@@ -407,9 +407,65 @@ def ensure_baseline(project: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def security_commands(root: Path) -> list[dict[str, Any]]:
+    stack = detect(root)
+    root = _root(root)
+    rows: list[dict[str, Any]] = [
+        {
+            "label": control,
+            "command": ["forge", "security", "--control", control],
+            "available": True,
+            "tool": "forge-builtin",
+            "stack": stack.id,
+            "source": str(root),
+        }
+        for control in ("secret", "sast", "sca", "licence", "iac")
+    ]
+    for label, tool in (
+        ("gitleaks", "gitleaks"),
+        ("trufflehog", "trufflehog"),
+        ("semgrep", "semgrep"),
+        ("trivy", "trivy"),
+        ("grype", "grype"),
+        ("licensee", "licensee"),
+        ("conftest", "conftest"),
+    ):
+        executable = shutil.which(tool)
+        rows.append(
+            {
+                "label": label,
+                "command": [tool],
+                "available": bool(executable),
+                "tool": tool,
+                "stack": stack.id,
+                "source": executable or "",
+            }
+        )
+    return rows
+
+
+security_controls = security_commands
+
+
 def doctor() -> dict[str, Any]:
     checks = {}
-    for name in ("git", "gh", "node", "npm", "python", "docker", "ruff", "pytest"):
+    for name in (
+        "git",
+        "gh",
+        "node",
+        "npm",
+        "python",
+        "docker",
+        "ruff",
+        "pytest",
+        "gitleaks",
+        "trufflehog",
+        "semgrep",
+        "trivy",
+        "grype",
+        "licensee",
+        "conftest",
+    ):
         checks[name] = shutil.which(name) or shutil.which(name + ".exe")
     checks["platform"] = os.name
     return checks

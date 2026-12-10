@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Deterministic security gates for secrets, SAST, dependency advisories, licences and IaC,
+  written as hash-bound JSON and SARIF; high or critical findings block build and release.
 - Capability policy for filesystem, network, commands, secrets and GitHub actions, enforced before Forge commands and GitHub writes.
 - Sandboxed agent workspaces with secret-scrubbed environments and post-run detection of writes to the real project.
 - `forge policy` inspection command and policy/sandbox bypass tests.

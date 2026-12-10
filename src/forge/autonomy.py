@@ -7,6 +7,7 @@ from typing import Any
 
 from . import agent, github, stacks, toolchain, verification
 from . import evidence as evidence_store
+from . import security as security_engine
 from . import tasks as task_engine
 from .artifacts import add_artifact, gate_ready, specs_for
 from .artifacts import approve as approve_artifact
@@ -211,7 +212,10 @@ def _candidates(project: dict[str, Any], stage: Stage) -> list[dict[str, Any]]:
                 "Build and start the Docker baseline when Docker is available.",
             )
         )
-    if not _has_validation_evidence(project, stage.id):
+    if not _has_validation_evidence(project, stage.id) or (
+        stage.id in evidence_store.HIGH_RISK_STAGES
+        and not _has_security_evidence(project, stage.id)
+    ):
         rows.append(
             _step(
                 project,
@@ -219,7 +223,7 @@ def _candidates(project: dict[str, Any], stage: Stage) -> list[dict[str, Any]]:
                 "evidence",
                 "evidence",
                 f"Produce {stage.name} evidence",
-                "Run the real validation commands and record exit codes and artifact hashes.",
+                "Run the real validation and security commands and record exit codes and artifact hashes.",
             )
         )
     if not evidence_store.verify_gate(project, stage.id).get("ok"):
@@ -260,6 +264,26 @@ def _has_validation_evidence(project: dict[str, Any], stage_id: str) -> bool:
     return bool(rows) and all(int(e.get("exit_code", 1)) == 0 for e in rows)
 
 
+def _has_security_evidence(project: dict[str, Any], stage_id: str) -> bool:
+    state = ensure_stage_state(project, stage_id)
+    required = {f"forge security --control {control}" for control in security_engine.CONTROLS}
+    latest: dict[str, dict[str, Any]] = {}
+    for row in state.get("evidence", []):
+        if row.get("kind") == "security":
+            latest[str(row.get("command"))] = row
+    return required <= set(latest) and all(
+        int(latest[command].get("exit_code", 1)) == 0 for command in required
+    )
+
+
+def _security_evidence(
+    project: dict[str, Any], stage: Stage
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    report = toolchain.security_scan(project, stage.id)
+    entries = toolchain.record_security(project, stage.id, report)
+    return report, entries
+
+
 def _condition_done(project: dict[str, Any], step: dict[str, Any]) -> bool:
     stage = step["stage"]
     state = ensure_stage_state(project, stage)
@@ -290,6 +314,10 @@ def _condition_done(project: dict[str, Any], step: dict[str, Any]) -> bool:
             project.get("operations", {}).get("skipped")
         )
     if key == "evidence":
+        if stage in evidence_store.HIGH_RISK_STAGES:
+            return _has_validation_evidence(project, stage) and _has_security_evidence(
+                project, stage
+            )
         if _has_validation_evidence(project, stage):
             return True
         if stage not in ("build", "verification"):
@@ -672,12 +700,28 @@ def _gate_pass(project: dict[str, Any], stage: Stage, reviewer: str = "user") ->
 def _run_validations(project: dict[str, Any], stage: Stage) -> dict[str, Any]:
     report = toolchain.validate(project, stage.id)
     entries = toolchain.record_validation(project, stage.id, report)
+    security_report, security_entries = _security_evidence(project, stage)
     if not report["ok"]:
         raise ForgeError(
             f"validation failed: {', '.join(report.get('failed', [])) or 'no runnable commands'}",
             "validation",
         )
-    return {"report": report, "evidence": entries}
+    if not security_report["ok"]:
+        raise ForgeError(
+            "security gate failed: "
+            + ", ".join(
+                control["id"]
+                for control in security_report.get("controls", [])
+                if control.get("blocking")
+            ),
+            "security",
+        )
+    return {
+        "report": report,
+        "evidence": entries,
+        "security": security_report,
+        "security_evidence": security_entries,
+    }
 
 
 def _execute_research(
@@ -763,11 +807,13 @@ def _execute_verification(
                 "verification_readonly",
             )
     result = verification.read_result(project, step)
-    checked = verification.validate_result(result)
+    security_report, security_entries = _security_evidence(project, stage)
+    checked = verification.validate_result(result, security_report)
     state["verification"] = {
         "verdict": checked["verdict"],
         "critical": checked["critical"],
         "findings": checked["findings"],
+        "security": checked["security"],
         "reviewer": result.get("reviewer", "independent-verifier"),
         "reviewed_at": result.get("reviewed_at", now()),
         "reviewed_commit": result.get("reviewed_commit"),
@@ -793,7 +839,12 @@ def _execute_verification(
             "kind": "verification",
         },
     )
-    return {"ok": True, "verification": result, "evidence": evidence_entry}
+    return {
+        "ok": True,
+        "verification": result,
+        "security": security_report,
+        "evidence": [evidence_entry, *security_entries],
+    }
 
 
 def _execute_questions(
@@ -909,27 +960,67 @@ def _execute_deploy(project: dict[str, Any], step: dict[str, Any], stage: Stage)
 def _execute_evidence(
     project: dict[str, Any], step: dict[str, Any], stage: Stage
 ) -> dict[str, Any]:
-    if stage.id not in ("build", "verification", "production", "release", "operate"):
+    if stage.id not in evidence_store.HIGH_RISK_STAGES:
         entry = _validate_artifacts(project, stage)
         return {"ok": True, "evidence": [entry], "note": "Artifact audit recorded for this stage."}
     report = toolchain.validate(project, stage.id)
     entries = toolchain.record_validation(project, stage.id, report)
     if not report["ok"]:
         if not report.get("ran"):
+            security_report, security_entries = _security_evidence(project, stage)
+            if not security_report["ok"]:
+                raise ForgeError(
+                    "security gate failed: "
+                    + ", ".join(
+                        control["id"]
+                        for control in security_report.get("controls", [])
+                        if control.get("blocking")
+                    ),
+                    "security",
+                )
             entry = _validate_artifacts(project, stage)
             return {
                 "ok": True,
-                "evidence": [entry],
-                "note": "No runnable validation commands; artifact audit recorded.",
+                "evidence": [entry, *security_entries],
+                "security": security_report,
+                "note": "No runnable validation commands; artifact audit and security scan recorded.",
             }
         raise ForgeError(
             f"evidence validation failed: {', '.join(report.get('failed', []))}",
             "validation",
         )
-    return {"ok": True, "validation": report, "evidence": entries}
+    security_report, security_entries = _security_evidence(project, stage)
+    if not security_report["ok"]:
+        raise ForgeError(
+            "security gate failed: "
+            + ", ".join(
+                control["id"]
+                for control in security_report.get("controls", [])
+                if control.get("blocking")
+            ),
+            "security",
+        )
+    return {
+        "ok": True,
+        "validation": report,
+        "security": security_report,
+        "evidence": [*entries, *security_entries],
+    }
 
 
 def _execute_gate(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:
+    if stage.id in evidence_store.HIGH_RISK_STAGES:
+        security_report, _entries = _security_evidence(project, stage)
+        if not security_report["ok"]:
+            raise ForgeError(
+                "security gate failed: "
+                + ", ".join(
+                    control["id"]
+                    for control in security_report.get("controls", [])
+                    if control.get("blocking")
+                ),
+                "security",
+            )
     return _gate_pass(project, stage, step.get("approved_by") or "user")
 
 

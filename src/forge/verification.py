@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from . import evidence as evidence_store
+from . import security as security_engine
 from .core import ForgeError, now, read_json, write_json
 from .lifecycle import ensure_stage_state
 
@@ -141,6 +142,7 @@ def review_packet(project: dict[str, Any], stage: str, step_id: str) -> dict[str
             "candidate": packet["candidate"],
         },
         "evidence": state.get("evidence", []),
+        "security": security_engine.scan(project, stage, write=True),
         "files": _files(root, SOURCE_SUFFIXES),
         "tests": [
             path
@@ -174,6 +176,8 @@ def prompt(
             "3. A correct-looking result with an unsafe or spec-violating path is a failure.",
             "4. Do not approve work because tests pass; check that the tests prove the specification.",
             "5. Write only the output file above.",
+            "6. Treat the deterministic security report as evidence. A high or critical",
+            "   finding is a blocker even when the verifier would otherwise pass.",
             "",
             "## Review packet",
             "",
@@ -243,7 +247,9 @@ def read_result(project: dict[str, Any], step: dict[str, Any]) -> dict[str, Any]
     return data
 
 
-def validate_result(result: dict[str, Any]) -> dict[str, Any]:
+def validate_result(
+    result: dict[str, Any], security: dict[str, Any] | None = None
+) -> dict[str, Any]:
     errors: list[str] = []
     verdict = str(result.get("verdict", "")).lower()
     findings = result.get("findings") or []
@@ -264,10 +270,26 @@ def validate_result(result: dict[str, Any]) -> dict[str, Any]:
         errors.append(f"{len(critical)} critical finding(s) block the gate")
     if verdict == "fail":
         errors.append("verifier verdict is fail")
+    vulnerable = []
+    if security:
+        vulnerable = [
+            row
+            for row in security.get("findings") or []
+            if str(row.get("severity", "")).lower() in ("critical", "high")
+        ]
+        if vulnerable:
+            errors.append(f"{len(vulnerable)} high or critical security finding(s) block the gate")
     return {
         "ok": not errors,
         "errors": errors,
         "verdict": verdict,
         "critical": len(critical),
         "findings": findings,
+        "security": {
+            "ok": bool(security.get("ok")) if security else True,
+            "blocked": bool(security.get("blocked")) if security else False,
+            "counts": (security or {}).get("counts"),
+            "blocking": len(vulnerable),
+            "reports": (security or {}).get("reports"),
+        },
     }

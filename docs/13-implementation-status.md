@@ -1,4 +1,4 @@
-# 13. Implementation status
+﻿# 13. Implementation status
 
 Version: 0.3.1  
 Date: 2026-12-08
@@ -42,12 +42,13 @@ Date: 2026-12-08
 | GitHub repository automation | Implemented | `src/forge/github.py`, private repo, PR-only review flow, required `verify`, merge queue, no bypass, secret scanning, Dependabot |
 | Local Docker deployment policy | Implemented | `forge run` deploy step; explicit skip when Docker is absent |
 | Validation and evidence bridge | Implemented | `src/forge/toolchain.py`, `forge validate` |
+| Security gates | Implemented | `src/forge/security.py`, `forge security`; secret, SAST, SCA, licence and IaC findings in JSON/SARIF; high or critical findings block |
 | Web approve/reject API | Implemented | `/api/run`, inspector runbook controls |
 | Export/import | Implemented | `forge export`, `forge import` |
 | Hash-bound evidence packets | Implemented | `src/forge/evidence.py`; gates and step approvals bound to candidate, artifacts and expiry |
 | Independent verifier | Implemented | `src/forge/verification.py`; read-only review copy, separate run, critical findings block |
 | Task-graph TDD | Implemented | `src/forge/tasks.py`; red, green, review, commit and merge in isolated worktrees |
-| Test suite | Implemented | 50 tests including full lifecycle, task graph, autonomous runbook, evidence binding and PR-only GitHub flow |
+| Test suite | Implemented | 57 tests including full lifecycle, task graph, autonomous runbook, evidence binding, security gates and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
@@ -55,17 +56,17 @@ Date: 2026-12-08
 
 | Requirement group | Module |
 |---|---|
-| FR-001–005 project and intake | `state`, `registry`, `adapters`, `cli` |
-| FR-010–014 lifecycle and gates | `lifecycle`, `delivery`, `cli` |
-| FR-020–027 research | `research`, `questioning` |
-| FR-030–036 questions | `questions`, `questioning` |
-| FR-040–045 spec | `spec` |
-| FR-050–054 delivery | `delivery` |
-| FR-060–065 verification | `delivery`, `docs`, `toolchain` |
-| FR-070–074 documentation | `docs`, `state` |
-| FR-080–084 repository intelligence | `repo_intel` |
-| FR-090–096 autonomy, GitHub and desktop | `autonomy`, `agent`, `github`, `stacks`, `desktop` |
-| NFR-001–015 | `state`, `core`, `config`, `policy` |
+| FR-001â€“005 project and intake | `state`, `registry`, `adapters`, `cli` |
+| FR-010â€“014 lifecycle and gates | `lifecycle`, `delivery`, `cli` |
+| FR-020â€“027 research | `research`, `questioning` |
+| FR-030â€“036 questions | `questions`, `questioning` |
+| FR-040â€“045 spec | `spec` |
+| FR-050â€“054 delivery | `delivery` |
+| FR-060â€“065 verification | `delivery`, `docs`, `toolchain` |
+| FR-070â€“074 documentation | `docs`, `state` |
+| FR-080â€“084 repository intelligence | `repo_intel` |
+| FR-090â€“096 autonomy, GitHub and desktop | `autonomy`, `agent`, `github`, `stacks`, `desktop` |
+| NFR-001â€“015 | `state`, `core`, `config`, `policy` |
 
 ## Verification
 
@@ -91,8 +92,3 @@ Date: 2026-12-08
 - Archify, Graphify and Playwright are optional external capabilities; `forge doctor` reports availability.
 - The capability matrix is a snapshot and refreshes only by explicit command.
 - The engine is single-user and local-first; it is not a hosted multi-tenant service.
-
-
-
-
-

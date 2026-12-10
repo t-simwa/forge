@@ -197,12 +197,15 @@ Before a gate, the `evidence` step runs the real validation commands:
 - Python: install, Ruff, pytest, build.
 - Node: install, lint, test, build.
 - Go, Rust, Java and .NET use their native commands.
+- Secret, SAST, dependency, licence and IaC gates run with every build and are written as JSON/SARIF.
+- High or critical security findings block the stage.
 - Documentation-only stages record an artifact audit.
 
 Manual receipt:
 
 ```powershell
 forge --json evidence <project> --stage <stage> --file <evidence.json>
+forge --json security <project> --stage <stage> --record
 ```
 
 Evidence payload:

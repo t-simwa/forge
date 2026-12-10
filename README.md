@@ -41,6 +41,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Batch recommendations** | Research each question batch and recommend only the options that fit this product. |
 | **Spec-driven development** | EARS requirements, correctness properties, traceability and Spec Kit/OpenSpec interop. |
 | **Evidence gates** | Pass, conditional pass, fail or waive — never without a reason and receipt. |
+| **Security gates** | Deterministic secret, SAST, dependency, licence and IaC scans in JSON and SARIF; high or critical findings block. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
 | **Delivery waves** | Reviewable task contracts with validation commands and stop conditions. |
 | **Project dossier** | Markdown, HTML and PDF generated from state, sources, decisions and evidence. |
@@ -128,6 +129,7 @@ forge run "Acme Books" --action status
 forge run "Acme Books" --action reject --step <step-id> --reason "not acceptable"
 forge run "Acme Books" --action settings --executor manual
 forge validate "Acme Books" --stage build --record
+forge security "Acme Books" --stage build --record
 forge stack "Acme Books" --action baseline
 forge github "Acme Books" --action status
 forge desktop --project "Acme Books"
@@ -178,6 +180,7 @@ public publishing and cloud deployment.
 | `forge stack` | Detect the stack or write the CI/Docker baseline |
 | `forge github` | Check, create, sync or publish the private repository |
 | `forge validate` | Run the stack-aware validation commands |
+| `forge security` | Run secret, SAST, SCA, licence and IaC gates; record JSON/SARIF evidence |
 | `forge desktop` | Open the native desktop inspector |
 | `forge research` | Record stage research |
 | `forge recommend` | Record evidence-backed recommendations |

@@ -909,6 +909,22 @@ def cmd_validate(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": report["ok"], **report}
 
 
+def cmd_security(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    stage = args.stage or project["current_stage"]
+    selected = list(args.control or [])
+    for control in ("secret", "sast", "sca", "licence", "iac"):
+        if getattr(args, control, False):
+            selected.append(control)
+    report = toolchain.security_scan(project, stage, controls=tuple(selected) or None)
+    if args.record:
+        entries = toolchain.record_security(project, stage, report)
+        save_project(project)
+        checkpoint(project)
+        report["evidence"] = entries
+    return {"ok": report["ok"], **report}
+
+
 def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
     return {
@@ -917,6 +933,7 @@ def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
             {"label": "Start a product", "command": "forge idea <name> --text <idea>"},
             {"label": "Resume a product", "command": "forge projects --json"},
             {"label": "Approve the next step", "command": "forge run <project> --action next"},
+            {"label": "Run deterministic security gates", "command": "forge security <project>"},
             {"label": "Open the desktop inspector", "command": "forge desktop --project <project>"},
             {"label": "Explore lifecycle", "command": "forge doctor --json"},
             {"label": "Repository intelligence", "command": "forge repo --summary --json"},
@@ -1275,6 +1292,23 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--stage")
     x.add_argument("--record", action="store_true")
     x.set_defaults(func=cmd_validate)
+
+    x = sub.add_parser("security")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--stage")
+    x.add_argument(
+        "--control",
+        action="append",
+        choices=["secret", "sast", "sca", "licence", "license", "iac"],
+    )
+    x.add_argument("--secret", action="store_true")
+    x.add_argument("--sast", action="store_true")
+    x.add_argument("--sca", action="store_true")
+    x.add_argument("--licence", "--license", dest="licence", action="store_true")
+    x.add_argument("--iac", action="store_true")
+    x.add_argument("--record", action="store_true")
+    x.set_defaults(func=cmd_security)
 
     x = sub.add_parser("artifact")
     x.add_argument("project", nargs="?")
