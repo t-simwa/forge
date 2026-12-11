@@ -29,6 +29,7 @@ STEP_KINDS = {
     "verification",
     "repository",
     "ci",
+    "supply-chain",
     "publish",
     "deploy",
     "evidence",
@@ -195,10 +196,20 @@ def _candidates(project: dict[str, Any], stage: Stage) -> list[dict[str, Any]]:
             _step(
                 project,
                 stage.id,
+                "supply-chain",
+                "supply-chain",
+                "Generate supply-chain evidence",
+                "Create the CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the current commit.",
+            )
+        )
+        rows.append(
+            _step(
+                project,
+                stage.id,
                 "publish",
                 "publish",
                 "Publish the verified release",
-                "Tag the verified artifact and publish release notes on GitHub.",
+                "Tag the verified artifact and attach the supply-chain evidence to the GitHub release.",
             )
         )
     if stage.id == "operate":
@@ -307,6 +318,10 @@ def _condition_done(project: dict[str, Any], step: dict[str, Any]) -> bool:
         return repository.get("status") == "ready" and bool(repository.get("pushed_at"))
     if key == "ci":
         return bool(project.get("repository", {}).get("ci", {}).get("ok"))
+    if key == "supply-chain":
+        from . import supply_chain
+
+        return supply_chain.verify(project, stage).get("ok", False)
     if key == "publish":
         return bool(project.get("release", {}).get("published"))
     if key == "deploy":
@@ -894,7 +909,32 @@ def _execute_ci(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> 
     return {"ok": True, "baseline": baseline, "pull_request": sync}
 
 
+def _execute_supply_chain(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage
+) -> dict[str, Any]:
+    from . import supply_chain
+
+    report = supply_chain.generate(project, stage.id)
+    entry = supply_chain.record(project, stage.id, report)
+    if not report.get("ok"):
+        raise ForgeError(
+            "supply-chain evidence failed: " + "; ".join(report.get("blockers", [])),
+            "supply_chain",
+        )
+    return {
+        "ok": True,
+        "stack": report.get("stack"),
+        "commit": report.get("commit"),
+        "artifacts": report.get("artifacts"),
+        "tests": report.get("tests"),
+        "evidence": entry,
+    }
+
+
 def _execute_publish(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:
+    from . import supply_chain
+
+    supply = supply_chain.require(project, stage.id)
     version = str(project.get("release", {}).get("version") or "0.1.0")
     notes_path = (
         Path(project["root"])
@@ -910,7 +950,7 @@ def _execute_publish(project: dict[str, Any], step: dict[str, Any], stage: Stage
         if notes_path.exists()
         else f"# {project['name']} {version}"
     )
-    result = github.publish(project, version, notes)
+    result = github.publish(project, version, notes, assets=supply.get("assets") or [])
     project["release"] = {
         **(project.get("release") or {}),
         "version": version,
@@ -1048,6 +1088,7 @@ def _dispatch(project: dict[str, Any], step: dict[str, Any]) -> dict[str, Any]:
         "verification": _execute_verification,
         "repository": _execute_repository,
         "ci": _execute_ci,
+        "supply-chain": _execute_supply_chain,
         "publish": _execute_publish,
         "deploy": _execute_deploy,
         "evidence": _execute_evidence,

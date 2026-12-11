@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Fixed
 
+- Release gates and publish no longer accept a missing, tampered or stale supply-chain record.
+- Evidence dirtiness checks now ignore cache and build output in nested directories and parse porcelain paths that begin with a stripped leading space.
 - Evidence packets now bind each check's command, kind and exit code, and reject checks added after packet creation.
 - Task execution now follows dependency layers instead of delivery-plan order.
 - Kilo permission manifests now use worktree-relative file rules and explicitly allow the step workspace through `external_directory`.
@@ -14,6 +16,14 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Tool-generated release evidence: CycloneDX SBOM (`cyclonedx-py` or `syft` with a manifest fallback),
+  JUnit XML from each stack's real test runner, normalised coverage or an explicit `unsupported`
+  result, an in-toto Statement v1 attestation bound to the commit and a hash manifest.
+- `forge supply-chain <project> --stage <stage> --record|--verify` and a `supply-chain` autonomy step
+  before `publish`; the release gate requires current evidence and unpublished artifacts are
+  attached to the GitHub release.
+- Optional `cosign` signing when `FORGE_COSIGN_KEY` is set; the attestation reports `signed: false`
+  otherwise.
 - Deterministic security gates for secrets, SAST, dependency advisories, licences and IaC,
   written as hash-bound JSON and SARIF; high or critical findings block build and release.
 - Capability policy for filesystem, network, commands, secrets and GitHub actions, enforced before Forge commands and GitHub writes.

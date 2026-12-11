@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 from conftest import Forge
@@ -368,6 +369,29 @@ def test_full_lifecycle_resume_and_dossier(forge: Forge, tmp_path: Path) -> None
                     str(task_evidence),
                 )
         approve_artifacts(forge, root, stage)
+        if stage == "release":
+            (root / "tests").mkdir(exist_ok=True)
+            (root / "tests" / "test_synthetic.py").write_text(
+                "def test_true():\n    assert True\n", encoding="utf-8"
+            )
+            for command in (
+                ["git", "init"],
+                ["git", "config", "user.email", "dev@example.com"],
+                ["git", "config", "user.name", "Dev"],
+                ["git", "add", "-A"],
+                ["git", "commit", "-m", "synthetic release"],
+            ):
+                subprocess.run(
+                    command,
+                    cwd=root,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                )
+            supply = forge.run("supply-chain", "--path", str(root), "--stage", stage, "--record")
+            assert supply["ok"] is True, supply.get("blockers")
+            assert Path(supply["artifacts"]["attestation"]["path"]).exists()
         gate = forge.run("gate", "--path", str(root), "--stage", stage, "--action", "pass")
         assert gate["status"] == "pass"
         forge.run("stage", "--path", str(root), "--stage", stage, "--action", "next")

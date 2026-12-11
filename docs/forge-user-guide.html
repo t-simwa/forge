@@ -7,7 +7,7 @@ main{max-width:1050px;margin:0 auto;padding:20px}h1,h2,h3{color:var(--navy)}h2{b
 code,pre{font-family:Consolas,monospace}code{background:#ece7db;padding:1px 4px;border-radius:3px}pre{background:#0f1b2c;color:#e8eef7;padding:11px;overflow:auto;border-left:4px solid var(--gold)}
 table{width:100%;border-collapse:collapse;background:#fffdf8;font-size:11px}th{background:var(--navy);color:#fff;text-align:left;padding:6px}td{border:1px solid var(--line);padding:5px}
 @media print{body{background:#fff;font-size:9.5px}header{padding:18px}main{max-width:none;padding:0 8px}table,pre{break-inside:avoid}}
-</style></head><body><header><h1>Forge User Guide</h1><p>Step-approved autonomous product engineering with research, evidence gates and private delivery.</p><p>Version 0.3.0 · 8 December 2026</p></header><main><h1>Forge user guide</h1>
+</style></head><body><header><h1>Forge User Guide</h1><p>Step-approved autonomous product engineering with research, evidence gates and private delivery.</p><p>Version 0.3.0 · 11 December 2026</p></header><main><h1>Forge user guide</h1>
 <h2>1. What Forge does</h2>
 <p>Forge drives a software product through sixteen stages, from intake to operations. At each stage it:</p>
 <ol>
@@ -60,8 +60,8 @@ forge idea &quot;Internal billing tool&quot; --name &quot;Billing&quot; --root &
 forge --json run &quot;Biashara&quot; --action approve --step &lt;step-id&gt;
 forge --json run &quot;Biashara&quot; --action reject --step &lt;step-id&gt; --reason &quot;Needs rework&quot;
 </code></pre>
-<p>The runbook presents research, questions, implementation, artifacts, repository, CI, publish,
-deploy, evidence, gate and advance in order. No step executes without approval.</p>
+<p>The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
+publish, deploy, evidence, gate and advance in order. No step executes without approval.</p>
 <p>Executor settings:</p>
 <pre><code class="language-powershell">forge run &quot;Biashara&quot; --action settings --executor kilo
 forge run &quot;Biashara&quot; --action settings --executor manual
@@ -76,9 +76,11 @@ forge stack &quot;Biashara&quot; --action baseline
 forge github &quot;Biashara&quot; --action status
 forge github &quot;Biashara&quot; --action setup --dry-run
 forge validate &quot;Biashara&quot; --stage build --record
+forge supply-chain &quot;Biashara&quot; --stage release --record
 </code></pre>
 <p>The repository step creates a private repository and applies branch protection, a required <code>verify</code>
-check, secret scanning, push protection and Dependabot. The release step requires explicit approval.</p>
+check, secret scanning, push protection and Dependabot. The release step requires explicit approval
+and current supply-chain evidence.</p>
 <h2>5. Research a stage</h2>
 <pre><code class="language-powershell">forge --json research &quot;Biashara&quot; --stage opportunity --file research.json
 </code></pre>
@@ -152,6 +154,44 @@ forge gate &quot;Biashara&quot; --stage requirements --action conditional --reas
 forge gate &quot;Biashara&quot; --stage requirements --action waive --reason &quot;Prototype profile&quot;
 </code></pre>
 <p>A plain pass requires at least one evidence record. Conditional pass and waiver require a reason.</p>
+<h3>Supply-chain evidence</h3>
+<p>The release gate never accepts authored placeholders. Generate and verify the real artifacts:</p>
+<pre><code class="language-powershell">forge --json supply-chain &quot;Biashara&quot; --stage release --record
+forge --json supply-chain &quot;Biashara&quot; --stage release --verify
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Artifact</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sbom.cdx.json</code></td>
+<td><code>cyclonedx-py</code> or <code>syft</code>; deterministic manifest fallback</td>
+</tr>
+<tr>
+<td><code>junit.xml</code></td>
+<td>The project's real test runner</td>
+</tr>
+<tr>
+<td><code>coverage.json</code></td>
+<td>Normalised coverage, or <code>unsupported</code> with a reason</td>
+</tr>
+<tr>
+<td><code>attestation.json</code></td>
+<td>In-toto Statement v1 with commit, tree and artifact hashes</td>
+</tr>
+<tr>
+<td><code>release-manifest.json</code></td>
+<td>Hash manifest used by the gate and published with the release</td>
+</tr>
+</tbody>
+</table>
+<p>The gate and the publish step block when evidence is missing, tampered or recorded for an older
+commit. <code>cosign</code> signing is used only when <code>FORGE_COSIGN_KEY</code> is set; otherwise the attestation is
+unsigned and reports <code>signed: false</code>.</p>
 <p>Advance:</p>
 <pre><code class="language-powershell">forge stage &quot;Biashara&quot; --stage requirements --action next
 </code></pre>

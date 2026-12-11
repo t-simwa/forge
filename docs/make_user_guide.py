@@ -12,7 +12,7 @@ main{{max-width:1050px;margin:0 auto;padding:20px}}h1,h2,h3{{color:var(--navy)}}
 code,pre{{font-family:Consolas,monospace}}code{{background:#ece7db;padding:1px 4px;border-radius:3px}}pre{{background:#0f1b2c;color:#e8eef7;padding:11px;overflow:auto;border-left:4px solid var(--gold)}}
 table{{width:100%;border-collapse:collapse;background:#fffdf8;font-size:11px}}th{{background:var(--navy);color:#fff;text-align:left;padding:6px}}td{{border:1px solid var(--line);padding:5px}}
 @media print{{body{{background:#fff;font-size:9.5px}}header{{padding:18px}}main{{max-width:none;padding:0 8px}}table,pre{{break-inside:avoid}}}}
-</style></head><body><header><h1>Forge User Guide</h1><p>Step-approved autonomous product engineering with research, evidence gates and private delivery.</p><p>Version 0.3.0 · 8 December 2026</p></header><main>{body}</main></body></html>'''
+</style></head><body><header><h1>Forge User Guide</h1><p>Step-approved autonomous product engineering with research, evidence gates and private delivery.</p><p>Version 0.3.0 · 11 December 2026</p></header><main>{body}</main></body></html>'''
 Path("forge-user-guide.html").write_text(html,encoding="utf-8")
 with sync_playwright() as p:
     b=p.chromium.launch(channel="msedge")

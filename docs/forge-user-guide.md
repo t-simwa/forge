@@ -69,8 +69,8 @@ forge --json run "Biashara" --action approve --step <step-id>
 forge --json run "Biashara" --action reject --step <step-id> --reason "Needs rework"
 ```
 
-The runbook presents research, questions, implementation, artifacts, repository, CI, publish,
-deploy, evidence, gate and advance in order. No step executes without approval.
+The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
+publish, deploy, evidence, gate and advance in order. No step executes without approval.
 
 Executor settings:
 
@@ -94,10 +94,12 @@ forge stack "Biashara" --action baseline
 forge github "Biashara" --action status
 forge github "Biashara" --action setup --dry-run
 forge validate "Biashara" --stage build --record
+forge supply-chain "Biashara" --stage release --record
 ```
 
 The repository step creates a private repository and applies branch protection, a required `verify`
-check, secret scanning, push protection and Dependabot. The release step requires explicit approval.
+check, secret scanning, push protection and Dependabot. The release step requires explicit approval
+and current supply-chain evidence.
 
 ## 5. Research a stage
 
@@ -200,6 +202,27 @@ forge gate "Biashara" --stage requirements --action waive --reason "Prototype pr
 ```
 
 A plain pass requires at least one evidence record. Conditional pass and waiver require a reason.
+
+### Supply-chain evidence
+
+The release gate never accepts authored placeholders. Generate and verify the real artifacts:
+
+```powershell
+forge --json supply-chain "Biashara" --stage release --record
+forge --json supply-chain "Biashara" --stage release --verify
+```
+
+| Artifact | Source |
+|---|---|
+| `sbom.cdx.json` | `cyclonedx-py` or `syft`; deterministic manifest fallback |
+| `junit.xml` | The project's real test runner |
+| `coverage.json` | Normalised coverage, or `unsupported` with a reason |
+| `attestation.json` | In-toto Statement v1 with commit, tree and artifact hashes |
+| `release-manifest.json` | Hash manifest used by the gate and published with the release |
+
+The gate and the publish step block when evidence is missing, tampered or recorded for an older
+commit. `cosign` signing is used only when `FORGE_COSIGN_KEY` is set; otherwise the attestation is
+unsigned and reports `signed: false`.
 
 Advance:
 

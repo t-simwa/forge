@@ -43,6 +43,12 @@ ul, ol { margin:0 0 3.5mm 5mm; padding-left:4mm; }
 li { margin-bottom:1.4mm; }
 a { color:#174a8b; text-decoration:none; border-bottom:1px solid #b9c9dd; }
 strong { color:#0d1b2e; }
+.status { display:inline-block; padding:.4mm 1.6mm; border-radius:2px; font:7.8pt/1.2 "Segoe UI",sans-serif; font-weight:600; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
+.done { background:#e2efe7; color:#1f6b45; border:1px solid #a9c9b5; }
+.partial { background:#fbf1dc; color:#7a5312; border:1px solid #dfc48d; }
+.open { background:#f3e4e4; color:#8a2f2f; border:1px solid #d7aaaa; }
+.toc-note { margin:4mm 0 0; font:10pt/1.5 "Segoe UI",sans-serif; }
+.checkpoint td:first-child, .checkpoint th:first-child { white-space:nowrap; }
 blockquote { margin:4mm 0; padding:3mm 5mm; background:#f0eadc; border-left:4px solid var(--gold); color:#3b3529; }
 code { font-family:Consolas,"Cascadia Mono",monospace; font-size:.88em; background:#ece7db; padding:.3mm 1.2mm; border-radius:2px; }
 pre { background:#0c1726; color:#e9f0f9; padding:4mm; overflow:auto; border-left:4px solid var(--gold); font:8.6pt/1.5 Consolas,"Cascadia Mono",monospace; page-break-inside:avoid; margin:3mm 0 5mm; }
@@ -70,14 +76,14 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
   <div class="eyebrow">Forge · Autonomy · Delivery · UX · v1.1</div>
   <h1>Forge Autonomous Delivery Review</h1>
   <div class="sub">From a step-approved control plane to a professional software factory</div>
-  <div class="badge">Decision brief · 9 December 2026 · v1.1</div>
+  <div class="badge">Decision brief · 9 December 2026 · v1.1 · implementation checkpoint 11 December 2026</div>
   <div class="meta">
     <div><b>Prepared for</b><br>Ted Simwa</div>
     <div><b>Version</b><br>1.1</div>
     <div><b>Scope</b><br>Architecture, autonomy, identity, evaluation, security, delivery, operations and Kilo UX</div>
-    <div><b>Evidence</b><br>Local audit, 22 tests, 70 repositories, 500-repository screen</div>
+    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 11 December checkpoint: 64 tests, full local verify</div>
   </div>
-  <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls.</div>
+  <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit.</div>
 </section>
 <main>
 <section class="toc">
@@ -119,6 +125,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <li><a href="#sec-35">Appendix D — Target command surface</a></li>
 <li><a href="#sec-36">Appendix E — Glossary</a></li>
 <li><a href="#sec-37">Appendix F — v1.1 sources</a></li></ol>
+  <p class="toc-note"><a href="#sec-impl"><strong>Implementation status — 11 December 2026</strong></a></p>
 </section>
 <h1>Forge Autonomous Delivery Review</h1>
 <p><strong>From a step-approved control plane to a professional software factory</strong></p>
@@ -154,8 +161,191 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <td>Decision requested</td>
 <td>Approve a 30/60/90 plan and a v1.0 target architecture</td>
 </tr>
+<tr>
+<td>Implementation status</td>
+<td>F-01 through F-08 delivered. F-09 onward remains open.</td>
+</tr>
 </tbody>
 </table>
+<h2 id="sec-impl">Implementation status — 11 December 2026</h2>
+<p>This addendum records what has been implemented since the 9 December 2026 review. It preserves the original audit as the baseline and adds the checkpoint that matters for the decision: which P0 controls now exist, how they are enforced, and what is still open.</p>
+<blockquote><strong>Checkpoint.</strong> F-01 through F-08 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 64 tests, package build and the history secret scan. This is a material improvement, not a v1.0 declaration: F-09 onward, the decision-card UX, evaluation, telemetry and deployment proof remain open.</blockquote>
+<h3>Checkpoint summary</h3>
+<table class="checkpoint">
+<thead>
+<tr>
+<th>ID</th>
+<th>P0 item</th>
+<th>Status</th>
+<th>Implemented surface</th>
+<th>Checkpoint evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F-01</td>
+<td>Evidence packet</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/evidence.py</code>; gates and step approvals bound to commit, tree, artifact hashes, environment, checks, reviewer and expiry</td>
+<td><code>44419a2</code>; <code>tests/test_evidence.py</code>, <code>tests/test_autonomy.py</code></td>
+</tr>
+<tr>
+<td>F-02</td>
+<td>Independent verifier</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/verification.py</code>; separate read-only review copy and review run; critical findings block</td>
+<td><code>02df9b5</code>; <code>tests/test_verification.py</code></td>
+</tr>
+<tr>
+<td>F-03</td>
+<td>Task graph, TDD and worktrees</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/tasks.py</code>; dependency layers, isolated worktrees, red, green, review, commit and merge</td>
+<td><code>ddf906b</code>; <code>tests/test_task_graph.py</code></td>
+</tr>
+<tr>
+<td>F-04</td>
+<td>Policy engine and sandbox</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/policy.py</code>, <code>src/forge/sandbox.py</code>; path, command, host, secret and GitHub capability checks</td>
+<td><code>4af8c66</code>; <code>tests/test_policy_sandbox.py</code></td>
+</tr>
+<tr>
+<td>F-05</td>
+<td>Exact tool permissions</td>
+<td><span class="status done">Complete</span></td>
+<td>Per-step <code>KILO_PERMISSION</code> manifest with exact read, write, command, network and tool rules; unapproved calls rejected</td>
+<td><code>28ebaf2</code>, <code>cdbfa14</code>; policy and autonomy tests</td>
+</tr>
+<tr>
+<td>F-06</td>
+<td>PR-only GitHub delivery</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/github.py</code>; review branch, pull request, required review, green <code>verify</code>, merge queue, no admin bypass</td>
+<td><code>a478eb8</code>; <code>tests/test_github.py</code></td>
+</tr>
+<tr>
+<td>F-07</td>
+<td>Security gates</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/security.py</code>; secret, SAST, SCA, licence and IaC findings in JSON and SARIF; high or critical findings block</td>
+<td><code>812925d</code>; <code>tests/test_security.py</code></td>
+</tr>
+<tr>
+<td>F-08</td>
+<td>SBOM, JUnit, coverage and provenance</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/supply_chain.py</code>; real SBOM, test runner JUnit, normalised coverage, in-toto Statement v1 and hash manifest; release gate and publish require current evidence</td>
+<td>Commits on <code>main</code>; <code>tests/test_supply_chain.py</code>, <code>tests/test_github.py</code>, <code>tests/test_cli_flow.py</code></td>
+</tr>
+<tr>
+<td>F-09</td>
+<td>Browser verification</td>
+<td><span class="status open">Open</span></td>
+<td>No browser evidence gate yet</td>
+<td>Playwright remains optional and unbound to the gate</td>
+</tr>
+<tr>
+<td>F-10</td>
+<td>Approval card</td>
+<td><span class="status open">Open</span></td>
+<td>CLI and web run controls exist, but not the full action, diff, evidence, policy, budget and recovery card</td>
+<td>Required for the 30-day exit criteria</td>
+</tr>
+<tr>
+<td>F-11</td>
+<td>Run and attempt telemetry</td>
+<td><span class="status open">Open</span></td>
+<td>Step state and logs exist; no complete run/attempt telemetry model</td>
+<td>OpenTelemetry and FinOps remain future work</td>
+</tr>
+<tr>
+<td>F-12</td>
+<td>Evaluation harness</td>
+<td><span class="status open">Open</span></td>
+<td>No golden set or regression evaluation gate</td>
+<td>Remains in the 61–90 day window</td>
+</tr>
+</tbody>
+</table>
+<h3>F-01 — Gates are bound to evidence packets</h3>
+<p><code>src/forge/evidence.py</code> replaces command-output hashes with a packet that binds the project, stage, commit, tree hash, artifact hashes, environment, checks, reviewer and expiry. Gate and step approval paths verify the packet before they proceed. A stale commit, changed artifact, missing or added check, expired approval or already-consumed approval is rejected. Approval is single-use, so a prior approval cannot be replayed against a new candidate.</p>
+<p>The packet is recorded by <code>delivery.py</code>, <code>artifacts.py</code> and <code>autonomy.py</code>, and is covered by <code>tests/test_evidence.py</code> and the autonomy tests. This closes the core of audit findings A-02 and A-06. It is a local hash chain, not a signed external attestation; F-08 now adds unsigned commit-bound provenance, and externally signed provenance remains open.</p>
+<h3>F-02 — A separate verifier reviews the candidate</h3>
+<p>The build stage runs a verification step after artifacts. <code>src/forge/verification.py</code> creates a read-only review copy and starts a separate review run with the specification, tests and evidence, rather than the implementer's narrative. The review copy is hashed before and after the run; any modification invalidates the verification. The verifier returns structured findings, and critical findings block the gate. The verifier is a separate run, but the implementation does not guarantee a different model.</p>
+<p>The step is wired into <code>autonomy.py</code> and the agent protocol, and is covered by <code>tests/test_verification.py</code>. This addresses A-01 and A-04 at the process level: the implementer no longer approves its own work.</p>
+<h3>F-03 — Task graph, TDD and worktrees</h3>
+<p><code>src/forge/tasks.py</code> turns the delivery plan into a dependency graph, executes layers in order and gives each task an isolated git worktree. A task runs red, green, review, commit and merge in sequence, and a failed review blocks the merge. This replaces the single large implementation prompt described in the original audit and is covered by <code>tests/test_task_graph.py</code>.</p>
+<h3>F-04 — Policy engine and sandbox</h3>
+<p><code>src/forge/policy.py</code> and <code>src/forge/sandbox.py</code> check filesystem paths, commands, hosts, secrets and GitHub capabilities before a Forge action runs. Agent workspaces use a secret-scrubbed environment and the run is checked afterwards for writes to the real project. Egress control is policy-level rather than kernel-enforced isolation, and that limit is recorded in the residual risks.</p>
+<h3>F-05 — Exact tool permissions</h3>
+<p>Each step now receives a <code>KILO_PERMISSION</code> manifest with exact read and write roots, command prefixes, network hosts and tool permissions. The broad <code>--auto</code> approval was removed, and the headless runner rejects an unapproved tool call instead of relying on the agent to behave.</p>
+<h3>F-06 — Pull-request-only delivery</h3>
+<p><code>src/forge/github.py</code> creates the private repository, applies the ruleset and keeps steady-state <code>main</code> behind pull requests. The ruleset requires one approving review, resolved threads, approval of the latest push, a green <code>verify</code> context, squash merges through the merge queue and no admin bypass. Forge commits to a <code>forge/*</code> branch, pushes it, opens a pull request and requests review from <code>FORGE_PR_REVIEWER</code> when configured. The merge guard refuses a pull request that is not approved, does not target <code>main</code>, has conflicts or lacks a green <code>verify</code> check. Merge uses <code>gh pr merge --auto --squash</code> and never <code>--admin</code>.</p>
+<p>Direct pushes to an existing <code>main</code> are skipped; a direct push is retained only for bootstrapping a brand-new repository that has no history. The flow is covered by <code>tests/test_github.py</code> and closes A-05 and the process half of A-14. GitHub Actions is disabled in this environment, so the required <code>verify</code> context is not presently produced by a hosted Actions job; the local full verification, tracked hooks and pre-push secret scan are the enforced checks.</p>
+<h3>F-07 — Deterministic security gates</h3>
+<p><code>src/forge/security.py</code> implements five controls: <code>secret</code>, <code>sast</code>, <code>sca</code>, <code>licence</code> and <code>iac</code>. Secret patterns, code patterns, dependency advisories, licence policy and infrastructure rules produce a schema-versioned JSON report and SARIF 2.1.0. Reports are written under <code>.forge/security/&lt;stage&gt;/security.json</code> and <code>.forge/security/&lt;stage&gt;/security.sarif</code>, with latest copies under <code>.forge/security/</code>.</p>
+<p>High and critical findings block. Secret evidence is redacted before it is written; SAST is restricted to code suffixes; known lockfiles and manifests are scanned for advisories; disallowed or unknown package licences and unknown project licence declarations are reported; Docker, Compose, Terraform, Kubernetes and workflow files are checked for common insecure settings. The report records counts, selected controls, report paths and report hashes.</p>
+<p><code>forge security &lt;project&gt; --stage build --record</code> runs the gates and writes per-control evidence. All five controls must be green before a high-risk stage can gate. The verifier also receives the security report and blocks high or critical findings, and the autonomy runbook runs security for build, verification, production, release and operate stages. The implementation is covered by <code>tests/test_security.py</code>. This is a real deterministic gate and closes the central part of A-07 and A-12, but it is not a substitute for full semantic SAST or a live vulnerability database. The built-in advisory map is a bounded baseline; external scanner adapters are discovered by <code>stacks.py</code> and <code>toolchain.py</code> when installed.</p>
+<h3>F-08 — Real release evidence</h3>
+<p><code>src/forge/supply_chain.py</code> generates the release evidence instead of accepting authored placeholders. <code>sbom.cdx.json</code> comes from <code>cyclonedx-py</code> when available, then <code>syft</code>, then a deterministic manifest parser for requirements, pyproject and poetry, npm, Go, Cargo, Maven and .NET projects. <code>junit.xml</code> is produced by the project's own test runner: pytest and coverage.py for Python, Vitest or Jest plus V8 for Node, <code>go test -json</code> for Go, cargo for Rust, Surefire for Maven and <code>dotnet test</code> TRX. Coverage is normalised to a single schema; a stack with no measurable coverage records <code>unsupported</code> with the reason rather than a fabricated percentage.</p>
+<p><code>attestation.json</code> is an in-toto Statement v1 that binds the commit, tree hash, SBOM, JUnit report, coverage and every artifact hash through the <code>https://slsa.dev/provenance/v1</code> predicate. It is unsigned by default and reports <code>signed: false</code>; when <code>FORGE_COSIGN_KEY</code> is configured and <code>cosign</code> is installed, the statement is signed and the bundle is recorded. <code>release-manifest.json</code> stores the hashes used for verification.</p>
+<p>Artifacts are written under <code>.forge/release/evidence/</code> and recorded in state. <code>forge supply-chain &lt;project&gt; --stage release --record</code> generates and records; <code>--verify</code> re-hashes the artifacts and rejects a missing, tampered or stale record. The release gate requires current evidence for <code>pass</code> and <code>conditional</code>, so a waiver is the only bypass. The autonomy runbook runs <code>supply-chain</code> immediately before <code>publish</code>, and <code>github.publish</code> attaches the artifacts to the GitHub release. This closes the release-proof half of A-07 and A-12 and removes the hand-written SBOM and JUnit gap described in section 22.</p>
+<h3>Supporting changes delivered with the P0 set</h3>
+<ul>
+<li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>
+<li><strong>Security and release evidence are part of the runbook.</strong> <code>toolchain.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>autonomy.py</code>, <code>delivery.py</code> and <code>cli.py</code> were updated so security and supply-chain evidence are stage gates, verifier inputs and recorded evidence sources rather than side commands.</li>
+<li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence and the 64-test suite.</li>
+</ul>
+<h3>What this changes in the audit</h3>
+<p>The original findings remain the correct description of the 9 December baseline, but their status is now mixed:</p>
+<ul>
+<li><strong>Substantially addressed:</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-09 and A-14.</li>
+<li><strong>Partially addressed:</strong> A-07 and A-12. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist; mutation, accessibility and performance do not, and the attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
+<li><strong>Still open:</strong> A-08 context plane, A-10 observability and evaluation, A-11 UX stage, A-13 deployment proof, A-15 parallel workers, A-16 approval card, A-17 tool-led artifacts beyond security, A-18 brownfield, A-19 extensions and A-20 portfolio state.</li>
+</ul>
+<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings and prove a release with real artifacts and commit-bound provenance. It still cannot demonstrate deployment and rollback, and it cannot show a full decision card for every step.</p>
+<h3>Verification snapshot</h3>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result at checkpoint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>python -m pytest -q</code></td>
+<td>64 passed</td>
+</tr>
+<tr>
+<td><code>python -m ruff check src tests</code></td>
+<td>pass</td>
+</tr>
+<tr>
+<td><code>python -m ruff format --check src tests</code></td>
+<td>pass</td>
+</tr>
+<tr>
+<td><code>python -m mypy src</code></td>
+<td>pass</td>
+</tr>
+<tr>
+<td><code>python -m build --wheel --sdist</code></td>
+<td>pass</td>
+</tr>
+<tr>
+<td><code>scripts/secret_scan.py</code></td>
+<td>pass</td>
+</tr>
+</tbody>
+</table>
+<h3>Residual limits</h3>
+<ul>
+<li>The in-toto attestation is unsigned by default; signing requires <code>FORGE_COSIGN_KEY</code> and the <code>cosign</code> binary.</li>
+<li>Coverage is <code>unsupported</code> for a stack when its runner or coverage tool is not installed; that is recorded explicitly, not estimated.</li>
+<li>Mutation testing, accessibility and performance gates, the decision card, telemetry and deployment proof remain open.</li>
+</ul>
 <hr />
 <h2 id="sec-2">1. Executive summary</h2>
 <p>Forge has crossed an important line. It is no longer a prompt collection or a document generator. It is a working control plane that can:</p>
@@ -172,6 +362,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <li>release, and inspect the project in a web or desktop UI.</li>
 </ul>
 <p>That is a real foundation. It is not yet the product described in the goal: a system that can produce a complete software product to a professional standard, end to end, with the same rigour a senior team applies.</p>
+<blockquote><strong>Implementation checkpoint — 11 December 2026.</strong> F-01 through F-08 are now implemented on <code>main</code>: evidence packets, an independent verifier, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates and real release evidence. The suite has 64 passing tests and the full local verify passes. The limitations described below remain the correct baseline for the original review; where a gap has been closed, the implementation addendum after Document control records the new state.</blockquote>
 <p>The central gap is not “more autonomy.” It is <strong>independence and specificity</strong>:</p>
 <ol>
 <li>The agent that writes the code also writes the tests and often judges the result.</li>
@@ -721,6 +912,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 </tr>
 </tbody>
 </table>
+<blockquote><strong>Status at the 11 December 2026 checkpoint.</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-09 and A-14 are substantially addressed by F-01 through F-07. A-07 and A-12 are partially addressed: secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, while mutation, accessibility, performance and externally signed provenance do not. A-08, A-10, A-11, A-13, A-15 through A-20 remain open. The original findings are retained as the audit baseline rather than rewritten.</blockquote>
 <h3>4.3 What this means in practice</h3>
 <p>A typical current run can produce a project that looks complete:</p>
 <ul>
@@ -3084,6 +3276,7 @@ forge agent register --name release --role deployer --scope env:staging
 <h2 id="sec-23">22. Supply chain and provenance</h2>
 <h3>22.1 The current gap</h3>
 <p>Forge records an SBOM and JUnit artifact expectation but does not generate them from tools. An agent-written SBOM is not evidence. The same is true for a hand-written JUnit XML file.</p>
+<blockquote><strong>Update — 11 December 2026.</strong> Both halves are now implemented. Secret, SAST, SCA, licence and IaC controls produce JSON and SARIF, and high or critical findings block. Release evidence is tool-generated: CycloneDX SBOM, JUnit XML from the real test runner, normalised coverage, an unsigned in-toto Statement v1 bound to the commit and a hash manifest. The release gate and publish step require current evidence. Image signing and externally signed provenance remain open unless <code>FORGE_COSIGN_KEY</code> is configured.</blockquote>
 <h3>22.2 Tool-backed controls</h3>
 <table>
 <thead>
@@ -3949,6 +4142,7 @@ forge policy explain &lt;project&gt; --step &lt;id&gt;
 <li>durable execution and deployment proof.</li>
 </ul>
 <p>If Forge implements the v1.1 P0 set, it moves from “a promising step-approved orchestrator” to “a credible software factory.” If it implements only the v1.0 list, it will still produce projects that look complete but cannot prove they are safe, compliant or reproducible.</p>
+<blockquote><strong>Post-review note — 11 December 2026.</strong> Eight original P0 items are now implemented: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates and real release evidence. The verdict is therefore revised from “all controls missing” to “the trust core and release proof exist; decision UX, observability, evaluation and deployment proof are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
 <hr />
 <h2 id="sec-32">Appendix A — Forty-repository shortlist</h2>
 <p>The following repositories were screened from the 500-repository landscape and read for relevance to Forge. “Adopt” is a pattern recommendation, not a code-reuse decision.</p>

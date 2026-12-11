@@ -6,7 +6,16 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import __version__, autonomy, desktop, github, policy, stacks, toolchain
+from . import (
+    __version__,
+    autonomy,
+    desktop,
+    github,
+    policy,
+    stacks,
+    supply_chain,
+    toolchain,
+)
 from . import evidence as evidence_store
 from .adapters import convert_document, health
 from .artifacts import (
@@ -925,6 +934,26 @@ def cmd_security(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": report["ok"], **report}
 
 
+def cmd_supply_chain(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    stage = args.stage or "release"
+    if args.verify:
+        report = supply_chain.verify(project, stage)
+    else:
+        report = supply_chain.generate(
+            project,
+            stage,
+            timeout=args.timeout,
+            include_tests=not args.skip_tests,
+        )
+        if args.record:
+            entry = supply_chain.record(project, stage, report)
+            save_project(project)
+            checkpoint(project)
+            report["evidence"] = entry
+    return {"ok": bool(report.get("ok")), **report}
+
+
 def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
     return {
@@ -1309,6 +1338,16 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--iac", action="store_true")
     x.add_argument("--record", action="store_true")
     x.set_defaults(func=cmd_security)
+
+    x = sub.add_parser("supply-chain")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--stage")
+    x.add_argument("--timeout", type=int, default=1800)
+    x.add_argument("--skip-tests", action="store_true")
+    x.add_argument("--record", action="store_true")
+    x.add_argument("--verify", action="store_true")
+    x.set_defaults(func=cmd_supply_chain)
 
     x = sub.add_parser("artifact")
     x.add_argument("project", nargs="?")

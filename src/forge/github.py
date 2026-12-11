@@ -709,7 +709,11 @@ def sync(
 
 
 def publish(
-    project: dict[str, Any], version: str, notes: str, kind: str = "publish"
+    project: dict[str, Any],
+    version: str,
+    notes: str,
+    kind: str = "publish",
+    assets: list[str] | None = None,
 ) -> dict[str, Any]:
     policy.enforce(project, policy.check_github(project, "release", kind), code="github_denied")
     for host in ("github.com", "api.github.com"):
@@ -749,10 +753,11 @@ def publish(
     notes_file = root / ".forge" / "release" / f"{tag}.md"
     notes_file.parent.mkdir(parents=True, exist_ok=True)
     notes_file.write_text(notes, encoding="utf-8")
-    result = run(
-        ["gh", "release", "create", tag, "--title", tag, "--notes-file", str(notes_file)],
-        root,
-    )
+    command = ["gh", "release", "create", tag, "--title", tag, "--notes-file", str(notes_file)]
+    for asset in assets or []:
+        if Path(asset).exists():
+            command.append(str(Path(asset)))
+    result = run(command, root)
     return {
         "ok": result["ok"],
         "tag": tag,

@@ -57,13 +57,23 @@ def _git(root: Path, *args: str) -> str | None:
     return result.stdout.strip()
 
 
+IGNORED_PARTS = {name.rstrip("/") for name in IGNORED_DIRTY}
+
+
+def _ignored_dirty(path: str) -> bool:
+    if path.startswith(IGNORED_DIRTY):
+        return True
+    return any(part in IGNORED_PARTS for part in path.split("/"))
+
+
 def _meaningful_dirty(root: Path) -> bool:
     raw = _git(root, "status", "--porcelain")
     if raw is None:
         return False
     for line in raw.splitlines():
-        path = line[3:].strip().replace("\\", "/")
-        if not path or path.startswith(IGNORED_DIRTY):
+        raw_path = line[3:] if len(line) > 3 and line[2] == " " else line.split(maxsplit=1)[-1]
+        path = raw_path.strip().replace("\\", "/")
+        if not path or _ignored_dirty(path):
             continue
         return True
     return False
@@ -297,6 +307,12 @@ def verify_gate(project: dict[str, Any], stage: str) -> dict[str, Any]:
     else:
         approved = validate_approval(project, approval, packet=packet, allow_consumed=True)
         result["errors"].extend(approved["errors"])
+    if stage == "release" and state.get("gate_status") in ("pass", "conditional"):
+        from . import supply_chain
+
+        supply = supply_chain.verify(project, stage)
+        result["supply_chain"] = supply
+        result["errors"].extend(supply["errors"])
     result["ok"] = not result["errors"]
     return result
 

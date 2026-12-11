@@ -139,6 +139,10 @@ def gate(
             )
     if action in ("pass", "conditional") and not evidence:
         raise ForgeError("gate cannot pass without evidence", "gate_evidence")
+    if stage_id == "release" and action in ("pass", "conditional"):
+        from . import supply_chain
+
+        supply_chain.require(project, stage_id)
     if action in ("conditional", "waive") and not reason:
         raise ForgeError("conditional pass and waiver require a reason", "gate_reason")
     if action == "pass" and len(evidence) < 1:

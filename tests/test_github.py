@@ -220,3 +220,42 @@ def test_sync_refuses_main_branch(project, monkeypatch) -> None:
 
     with pytest.raises(ForgeError, match="directly to main"):
         github.open_pull_request(data, "change", branch="main", wait=False)
+
+
+def test_publish_attaches_supply_chain_assets(project, monkeypatch, tmp_path) -> None:
+    data, _root = project
+    data["repository"] = {
+        "owner": "acme",
+        "name": "demo",
+        "url": "https://github.com/acme/demo",
+    }
+    assets = []
+    for name in ("sbom.cdx.json", "junit.xml", "attestation.json"):
+        path = tmp_path / name
+        path.write_text("{}", encoding="utf-8")
+        assets.append(str(path))
+    calls: list[list[str]] = []
+
+    def fake_run(command: list[str], cwd: Path, **kwargs) -> dict:
+        calls.append(command)
+        return _result(command)
+
+    monkeypatch.setattr(github, "run", fake_run)
+    monkeypatch.setattr(
+        github,
+        "open_pull_request",
+        lambda *args, **kwargs: {"ok": True, "pull_request": {"number": 5}},
+    )
+    monkeypatch.setattr(github, "merge_pull_request", lambda *args, **kwargs: {"ok": True})
+    monkeypatch.setattr(
+        github,
+        "wait_for_merge",
+        lambda *args, **kwargs: {"ok": True, "pull_request": {"number": 5}},
+    )
+
+    result = github.publish(data, "1.0.0", "# Notes", assets=assets)
+
+    assert result["ok"] is True
+    release = next(command for command in calls if command[:3] == ["gh", "release", "create"])
+    for asset in assets:
+        assert asset in release

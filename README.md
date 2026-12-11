@@ -42,6 +42,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Spec-driven development** | EARS requirements, correctness properties, traceability and Spec Kit/OpenSpec interop. |
 | **Evidence gates** | Pass, conditional pass, fail or waive — never without a reason and receipt. |
 | **Security gates** | Deterministic secret, SAST, dependency, licence and IaC scans in JSON and SARIF; high or critical findings block. |
+| **Supply-chain evidence** | Generates a CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the release commit, verifies their hashes and attaches them to the GitHub release; optional cosign signing. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
 | **Delivery waves** | Reviewable task contracts with validation commands and stop conditions. |
 | **Project dossier** | Markdown, HTML and PDF generated from state, sources, decisions and evidence. |
@@ -121,8 +122,8 @@ forge run "Acme Books" --action approve --step <step-id>
 ```
 
 The runbook covers research, questions, implementation, artifacts, private GitHub repository setup,
-CI and security, release, local Docker deployment, evidence, gates and stage advance. Every step is
-shown before it runs. A rejection pauses the project with a reason.
+CI and security, supply-chain evidence, release, local Docker deployment, evidence, gates and stage
+advance. Every step is shown before it runs. A rejection pauses the project with a reason.
 
 ```powershell
 forge run "Acme Books" --action status
@@ -130,6 +131,8 @@ forge run "Acme Books" --action reject --step <step-id> --reason "not acceptable
 forge run "Acme Books" --action settings --executor manual
 forge validate "Acme Books" --stage build --record
 forge security "Acme Books" --stage build --record
+forge supply-chain "Acme Books" --stage release --record
+forge supply-chain "Acme Books" --stage release --verify
 forge stack "Acme Books" --action baseline
 forge github "Acme Books" --action status
 forge desktop --project "Acme Books"
@@ -181,6 +184,7 @@ public publishing and cloud deployment.
 | `forge github` | Check, create, sync or publish the private repository |
 | `forge validate` | Run the stack-aware validation commands |
 | `forge security` | Run secret, SAST, SCA, licence and IaC gates; record JSON/SARIF evidence |
+| `forge supply-chain` | Generate, record or verify the SBOM, JUnit, coverage and provenance attestation |
 | `forge desktop` | Open the native desktop inspector |
 | `forge research` | Record stage research |
 | `forge recommend` | Record evidence-backed recommendations |

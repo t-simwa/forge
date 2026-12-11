@@ -465,6 +465,14 @@ def doctor() -> dict[str, Any]:
         "grype",
         "licensee",
         "conftest",
+        "cyclonedx-py",
+        "coverage",
+        "syft",
+        "cosign",
+        "cargo",
+        "go",
+        "mvn",
+        "dotnet",
     ):
         checks[name] = shutil.which(name) or shutil.which(name + ".exe")
     checks["platform"] = os.name
