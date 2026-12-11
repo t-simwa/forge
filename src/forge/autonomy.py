@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from . import agent, github, stacks, toolchain, verification
+from . import agent, browser, github, stacks, toolchain, verification
 from . import evidence as evidence_store
 from . import security as security_engine
 from . import tasks as task_engine
@@ -823,12 +823,25 @@ def _execute_verification(
             )
     result = verification.read_result(project, step)
     security_report, security_entries = _security_evidence(project, stage)
-    checked = verification.validate_result(result, security_report)
+    try:
+        browser_report = browser.generate(project, stage.id)
+    except ForgeError as exc:
+        browser_report = {
+            "status": "failed",
+            "ok": False,
+            "errors": [str(exc)],
+            "artifacts": {},
+        }
+    browser_entries: list[dict[str, Any]] = []
+    if browser_report.get("status") != "skipped":
+        browser_entries.append(browser.record(project, stage.id, browser_report))
+    checked = verification.validate_result(result, security_report, browser_report)
     state["verification"] = {
         "verdict": checked["verdict"],
         "critical": checked["critical"],
         "findings": checked["findings"],
         "security": checked["security"],
+        "browser": browser_report,
         "reviewer": result.get("reviewer", "independent-verifier"),
         "reviewed_at": result.get("reviewed_at", now()),
         "reviewed_commit": result.get("reviewed_commit"),
@@ -858,7 +871,8 @@ def _execute_verification(
         "ok": True,
         "verification": result,
         "security": security_report,
-        "evidence": [evidence_entry, *security_entries],
+        "browser": browser_report,
+        "evidence": [evidence_entry, *security_entries, *browser_entries],
     }
 
 

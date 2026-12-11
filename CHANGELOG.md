@@ -16,6 +16,12 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Real browser verification: `src/forge/browser.py` runs a headless journey against detected Vite,
+  Next, Node, Django or static apps, records trace, console, accessibility and screenshot artifacts
+  under `.forge/browser/<stage>/`, and blocks verification when the journey fails.
+- `forge browser <project> --stage <stage> --record` with `--url`, `--start-command`, `--journey`,
+  `--timeout` and `--no-start` overrides; the browser channel defaults to Edge, then Chrome, then
+  Playwright Chromium and can be pinned with `FORGE_BROWSER_CHANNEL`.
 - Tool-generated release evidence: CycloneDX SBOM (`cyclonedx-py` or `syft` with a manifest fallback),
   JUnit XML from each stack's real test runner, normalised coverage or an explicit `unsupported`
   result, an in-toto Statement v1 attestation bound to the commit and a hash manifest.

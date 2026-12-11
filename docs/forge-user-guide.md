@@ -70,7 +70,8 @@ forge --json run "Biashara" --action reject --step <step-id> --reason "Needs rew
 ```
 
 The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
-publish, deploy, evidence, gate and advance in order. No step executes without approval.
+publish, deploy, evidence, gate and advance in order. Verification also runs a real browser journey
+when the app can be started. No step executes without approval.
 
 Executor settings:
 
@@ -95,6 +96,7 @@ forge github "Biashara" --action status
 forge github "Biashara" --action setup --dry-run
 forge validate "Biashara" --stage build --record
 forge supply-chain "Biashara" --stage release --record
+forge browser "Biashara" --stage build --record
 ```
 
 The repository step creates a private repository and applies branch protection, a required `verify`
@@ -223,6 +225,27 @@ forge --json supply-chain "Biashara" --stage release --verify
 The gate and the publish step block when evidence is missing, tampered or recorded for an older
 commit. `cosign` signing is used only when `FORGE_COSIGN_KEY` is set; otherwise the attestation is
 unsigned and reports `signed: false`.
+
+### Browser verification
+
+When Forge detects a runnable app (Vite, Next, a generic Node `dev`/`start` script, Django, or a
+static `index.html`), the build verification runs a headless browser journey. Override the plan when
+detection is wrong:
+
+```powershell
+forge --json browser "Biashara" --stage build --record
+forge --json browser "Biashara" --stage build --url http://127.0.0.1:3000 --journey journey.json
+forge --json browser "Biashara" --stage build --start-command "npm run dev" --no-start
+```
+
+The journey is declarative JSON. The smoke default opens `/`, waits for `body` and captures a
+screenshot. Steps: `goto`, `fill`, `click`, `press`, `expect_text`, `expect_selector`, `screenshot`
+and `wait_ms`. Artifacts are written to `.forge/browser/<stage>/`: `trace.zip`, `console.json`,
+`accessibility.json` and `main.png`. A failed journey blocks verification and the gate; no runnable
+app records a clean skip rather than a false pass.
+
+Set `FORGE_BROWSER_CHANNEL` to choose the browser channel (default `msedge`, then `chrome`, then
+Playwright Chromium).
 
 Advance:
 

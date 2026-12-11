@@ -220,5 +220,33 @@ def security_gate(
     return result
 
 
+def browser_check(
+    project: dict[str, Any],
+    stage: str,
+    url: str | None = None,
+    start_command: list[str] | str | None = None,
+    journey: str | None = None,
+    timeout: int = 45,
+    start: bool = True,
+) -> dict[str, Any]:
+    from . import browser
+
+    return browser.generate(
+        project,
+        stage,
+        url=url,
+        start_command=start_command,
+        journey=journey,
+        timeout=timeout,
+        start=start,
+    )
+
+
+def record_browser(project: dict[str, Any], stage: str, report: dict[str, Any]) -> dict[str, Any]:
+    from . import browser
+
+    return browser.record(project, stage, report)
+
+
 def docker_available() -> bool:
     return bool(shutil.which("docker"))

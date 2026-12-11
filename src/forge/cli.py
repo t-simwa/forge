@@ -9,6 +9,7 @@ from typing import Any
 from . import (
     __version__,
     autonomy,
+    browser,
     desktop,
     github,
     policy,
@@ -954,6 +955,26 @@ def cmd_supply_chain(args: argparse.Namespace, config: Config) -> dict[str, Any]
     return {"ok": bool(report.get("ok")), **report}
 
 
+def cmd_browser(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    stage = args.stage or project["current_stage"]
+    report = browser.generate(
+        project,
+        stage,
+        url=args.url,
+        start_command=args.start_command,
+        journey=args.journey,
+        timeout=args.timeout,
+        start=not args.no_start,
+    )
+    if args.record and report.get("status") != "skipped":
+        entry = browser.record(project, stage, report)
+        save_project(project)
+        checkpoint(project)
+        report["evidence"] = entry
+    return {"ok": bool(report.get("ok")), **report}
+
+
 def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
     return {
@@ -1348,6 +1369,18 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--record", action="store_true")
     x.add_argument("--verify", action="store_true")
     x.set_defaults(func=cmd_supply_chain)
+
+    x = sub.add_parser("browser")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--stage")
+    x.add_argument("--url")
+    x.add_argument("--start-command")
+    x.add_argument("--journey")
+    x.add_argument("--timeout", type=int, default=45)
+    x.add_argument("--no-start", action="store_true")
+    x.add_argument("--record", action="store_true")
+    x.set_defaults(func=cmd_browser)
 
     x = sub.add_parser("artifact")
     x.add_argument("project", nargs="?")

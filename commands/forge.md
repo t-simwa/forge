@@ -211,6 +211,34 @@ Artifacts are written under `.forge/release/evidence/`:
 
 The gate blocks when the SBOM, JUnit report, coverage, attestation or git commit is missing, when a hash changed, or when evidence is stale for the current commit. Coverage tooling that is genuinely unavailable is recorded as `unsupported`, never silently passed.
 
+## Step 7c — Browser verification
+
+Verification runs a real headless browser journey against the app when Forge detects a runnable
+stack: Vite, Next, a generic Node `dev`/`start` script, Django, or a static `index.html`. Override
+the plan when detection is wrong:
+
+```powershell
+forge --json browser <project> --stage build --record
+forge --json browser <project> --stage build --url http://127.0.0.1:3000 --journey journey.json
+forge --json browser <project> --stage build --start-command "npm run dev" --no-start
+```
+
+A journey is declarative JSON. The smoke default opens `/`, waits for `body` and captures a
+screenshot. Supported steps: `goto`, `fill`, `click`, `press`, `expect_text`, `expect_selector`,
+`screenshot` and `wait_ms`.
+
+Artifacts land in `.forge/browser/<stage>/`:
+
+| Artifact | Content |
+|---|---|
+| `trace.zip` | Playwright trace with snapshots and screenshots |
+| `console.json` | Every console message and page error |
+| `accessibility.json` | ARIA snapshot with a body-text fallback |
+| `main.png` | Full-page screenshot from the journey or the default capture |
+
+A failed journey blocks verification and the gate. A project with no runnable app records a clean
+skip instead of a false pass.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:

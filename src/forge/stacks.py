@@ -176,6 +176,51 @@ def commands(root: Path) -> list[dict[str, Any]]:
     return out
 
 
+def browser_plan(root: Path) -> dict[str, Any]:
+    root = _root(root)
+    package = root / "package.json"
+    if package.exists():
+        try:
+            data = json.loads(package.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            data = {}
+        scripts = data.get("scripts") or {}
+        dependencies = {
+            **(data.get("dependencies") or {}),
+            **(data.get("devDependencies") or {}),
+        }
+        if scripts.get("dev"):
+            if "vite" in dependencies:
+                return {
+                    "stack": "node",
+                    "start": ["npm", "run", "dev", "--", "--port", "5173", "--strictPort"],
+                    "url": "http://127.0.0.1:5173",
+                }
+            if "next" in dependencies:
+                return {
+                    "stack": "node",
+                    "start": ["npm", "run", "dev", "--", "-p", "3000"],
+                    "url": "http://127.0.0.1:3000",
+                }
+            return {"stack": "node", "start": ["npm", "run", "dev"], "url": "http://127.0.0.1:3000"}
+        if scripts.get("start"):
+            return {"stack": "node", "start": ["npm", "start"], "url": "http://127.0.0.1:3000"}
+    manage = root / "manage.py"
+    if manage.exists():
+        return {
+            "stack": "python",
+            "start": ["python", "manage.py", "runserver", "127.0.0.1:8000"],
+            "url": "http://127.0.0.1:8000",
+        }
+    if (root / "index.html").exists():
+        return {
+            "stack": "static",
+            "start": ["python", "-m", "http.server", "4173", "--bind", "127.0.0.1"],
+            "url": "http://127.0.0.1:4173",
+        }
+    return {}
+
+
 def _has_script(root: Path, name: str) -> bool:
     package = root / "package.json"
     if not package.exists():
@@ -476,6 +521,12 @@ def doctor() -> dict[str, Any]:
     ):
         checks[name] = shutil.which(name) or shutil.which(name + ".exe")
     checks["platform"] = os.name
+    try:
+        import importlib.util
+
+        checks["playwright"] = "python-package" if importlib.util.find_spec("playwright") else ""
+    except (ImportError, ValueError):
+        checks["playwright"] = ""
     return checks
 
 

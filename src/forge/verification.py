@@ -248,7 +248,9 @@ def read_result(project: dict[str, Any], step: dict[str, Any]) -> dict[str, Any]
 
 
 def validate_result(
-    result: dict[str, Any], security: dict[str, Any] | None = None
+    result: dict[str, Any],
+    security: dict[str, Any] | None = None,
+    browser: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     errors: list[str] = []
     verdict = str(result.get("verdict", "")).lower()
@@ -279,12 +281,22 @@ def validate_result(
         ]
         if vulnerable:
             errors.append(f"{len(vulnerable)} high or critical security finding(s) block the gate")
+    if browser and browser.get("status") == "failed":
+        details = "; ".join(str(row) for row in (browser.get("errors") or [])[:5])
+        errors.append(f"browser verification failed: {details or 'journey did not pass'}")
     return {
         "ok": not errors,
         "errors": errors,
         "verdict": verdict,
         "critical": len(critical),
         "findings": findings,
+        "browser": {
+            "status": (browser or {}).get("status", "skipped"),
+            "ok": bool((browser or {}).get("ok", True)),
+            "url": (browser or {}).get("url"),
+            "artifacts": (browser or {}).get("artifacts"),
+            "errors": (browser or {}).get("errors") or [],
+        },
         "security": {
             "ok": bool(security.get("ok")) if security else True,
             "blocked": bool(security.get("blocked")) if security else False,

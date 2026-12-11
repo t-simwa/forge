@@ -61,7 +61,8 @@ forge --json run &quot;Biashara&quot; --action approve --step &lt;step-id&gt;
 forge --json run &quot;Biashara&quot; --action reject --step &lt;step-id&gt; --reason &quot;Needs rework&quot;
 </code></pre>
 <p>The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
-publish, deploy, evidence, gate and advance in order. No step executes without approval.</p>
+publish, deploy, evidence, gate and advance in order. Verification also runs a real browser journey
+when the app can be started. No step executes without approval.</p>
 <p>Executor settings:</p>
 <pre><code class="language-powershell">forge run &quot;Biashara&quot; --action settings --executor kilo
 forge run &quot;Biashara&quot; --action settings --executor manual
@@ -77,6 +78,7 @@ forge github &quot;Biashara&quot; --action status
 forge github &quot;Biashara&quot; --action setup --dry-run
 forge validate &quot;Biashara&quot; --stage build --record
 forge supply-chain &quot;Biashara&quot; --stage release --record
+forge browser &quot;Biashara&quot; --stage build --record
 </code></pre>
 <p>The repository step creates a private repository and applies branch protection, a required <code>verify</code>
 check, secret scanning, push protection and Dependabot. The release step requires explicit approval
@@ -192,6 +194,21 @@ forge --json supply-chain &quot;Biashara&quot; --stage release --verify
 <p>The gate and the publish step block when evidence is missing, tampered or recorded for an older
 commit. <code>cosign</code> signing is used only when <code>FORGE_COSIGN_KEY</code> is set; otherwise the attestation is
 unsigned and reports <code>signed: false</code>.</p>
+<h3>Browser verification</h3>
+<p>When Forge detects a runnable app (Vite, Next, a generic Node <code>dev</code>/<code>start</code> script, Django, or a
+static <code>index.html</code>), the build verification runs a headless browser journey. Override the plan when
+detection is wrong:</p>
+<pre><code class="language-powershell">forge --json browser &quot;Biashara&quot; --stage build --record
+forge --json browser &quot;Biashara&quot; --stage build --url http://127.0.0.1:3000 --journey journey.json
+forge --json browser &quot;Biashara&quot; --stage build --start-command &quot;npm run dev&quot; --no-start
+</code></pre>
+<p>The journey is declarative JSON. The smoke default opens <code>/</code>, waits for <code>body</code> and captures a
+screenshot. Steps: <code>goto</code>, <code>fill</code>, <code>click</code>, <code>press</code>, <code>expect_text</code>, <code>expect_selector</code>, <code>screenshot</code>
+and <code>wait_ms</code>. Artifacts are written to <code>.forge/browser/&lt;stage&gt;/</code>: <code>trace.zip</code>, <code>console.json</code>,
+<code>accessibility.json</code> and <code>main.png</code>. A failed journey blocks verification and the gate; no runnable
+app records a clean skip rather than a false pass.</p>
+<p>Set <code>FORGE_BROWSER_CHANNEL</code> to choose the browser channel (default <code>msedge</code>, then <code>chrome</code>, then
+Playwright Chromium).</p>
 <p>Advance:</p>
 <pre><code class="language-powershell">forge stage &quot;Biashara&quot; --stage requirements --action next
 </code></pre>

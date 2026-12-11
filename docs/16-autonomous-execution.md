@@ -29,7 +29,7 @@ Forge computes the next step for the current stage:
 | `questions` | Agent/user researches recommendations; the user answers. |
 | `implementation` | Task graph executes each task in an isolated worktree through red, green, review, commit and merge. |
 | `artifacts` | Agent writes every required artifact; Forge validates, versions and approves. |
-| `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; critical findings block. |
+| `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; a real browser journey runs when an app is detected and records trace, console and accessibility evidence. Critical findings or a failed journey block. |
 | `repository` | Git init, private GitHub repo bootstrap, PR-only ruleset, secret scanning and Dependabot. |
 | `ci` | Stack-aware workflow, Dockerfile and ignore files; commit on a review branch, open a pull request and wait for approval plus green `verify`. |
 | `supply-chain` | Generate and record the CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the current commit; verify artifact hashes. |
@@ -77,6 +77,7 @@ forge validate <project> --stage build --record
 forge security <project> --stage build --record
 forge supply-chain <project> --stage release --record
 forge supply-chain <project> --stage release --verify
+forge browser <project> --stage build --record
 forge desktop --project <project>
 ```
 
@@ -147,6 +148,11 @@ forge policy <project> --kind research
 - The build stage runs an independent verifier after artifacts. It receives a read-only copy of the
   project and the spec, tests and evidence, not the implementer's narrative. Critical findings block
   the gate. Any modification to the review copy invalidates the verification.
+- Verification also runs a headless browser journey for runnable apps. Forge auto-detects Vite, Next,
+  generic Node dev servers, Django and static sites, or accepts `--url`, `--start-command` and
+  `--journey`. The journey is declarative JSON with a smoke default; trace, console log, accessibility
+  snapshot and screenshots land in `.forge/browser/<stage>/`. A failed journey blocks the gate, and a
+  project with no runnable app records a clean skip.
 
 ## GitHub and CI
 
@@ -199,7 +205,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 64 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 68 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

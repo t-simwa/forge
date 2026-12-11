@@ -44,12 +44,13 @@ Date: 2026-12-11
 | Validation and evidence bridge | Implemented | `src/forge/toolchain.py`, `forge validate` |
 | Security gates | Implemented | `src/forge/security.py`, `forge security`; secret, SAST, SCA, licence and IaC findings in JSON/SARIF; high or critical findings block |
 | Supply-chain evidence | Implemented | `src/forge/supply_chain.py`, `forge supply-chain`; CycloneDX SBOM, JUnit, coverage, in-toto provenance, hash verification, release gate and GitHub asset attachment |
+| Browser verification | Implemented | `src/forge/browser.py`, `forge browser`; headless journey for Vite, Next, Node, Django and static apps with trace, console and accessibility artifacts; failed journeys block verification |
 | Web approve/reject API | Implemented | `/api/run`, inspector runbook controls |
 | Export/import | Implemented | `forge export`, `forge import` |
 | Hash-bound evidence packets | Implemented | `src/forge/evidence.py`; gates and step approvals bound to candidate, artifacts and expiry |
 | Independent verifier | Implemented | `src/forge/verification.py`; read-only review copy, separate run, critical findings block |
 | Task-graph TDD | Implemented | `src/forge/tasks.py`; red, green, review, commit and merge in isolated worktrees |
-| Test suite | Implemented | 64 tests including full lifecycle, task graph, autonomous runbook, evidence binding, security gates, supply-chain generation/verification and PR-only GitHub flow |
+| Test suite | Implemented | 68 tests including full lifecycle, task graph, autonomous runbook, evidence binding, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
@@ -75,7 +76,7 @@ Date: 2026-12-11
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 64 passed |
+| `python -m pytest` | 68 passed |
 | Full 16-stage synthetic lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |
