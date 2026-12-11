@@ -63,25 +63,43 @@ Show the resume summary before continuing: stage, last decision, pending item, n
 
 ## Step 3 — Drive the approval runbook
 
-Forge is step-by-step autonomous. Every step is presented for approval before it runs.
+Forge is step-by-step autonomous. Every step is presented as a decision card before it runs.
 
 ```powershell
+forge run next <project>
 forge --json run <project> --action next
 ```
 
-The response contains:
+The human output shows the card: risk, what it acts on, planned changes, the working-tree diff
+headline, commands, evidence status, policy, honest budget state, approval scope/expiry and what
+happens on failure. The JSON response adds the full `card` object; it also contains:
 
 - `step`: the current step (`kind`, `title`, `detail`, `status`, `workspace`).
 - `commands`: the exact approval command.
 - `steps`: the stage runbook.
 - `question_batches`: present only for a `questions` step.
 
-Present the step to the user and ask for approval. Do not execute a step without approval.
+Inspect before approval:
+
+```powershell
+forge review diff <project> --step <step-id>
+forge review evidence <project> --step <step-id>
+forge policy <project> --step <step-id>
+```
+
+`forge review diff` shows the real working-tree patch and says explicitly that it is a preview that
+may include unrelated changes. `forge review evidence` shows artifact status, recorded evidence,
+security controls, browser journey, verification verdict, gate binding and release supply-chain
+verification.
+
+Present the card to the user and ask for approval. Do not execute a step without approval. Approval
+is single-use, expires after 30 minutes and is bound to the card hash, commit, tree and artifact
+hashes shown.
 
 After approval:
 
 ```powershell
-forge --json run <project> --action approve --step <step-id>
+forge --json run <project> --action approve --step <step-id> --card-hash <card-hash>
 ```
 
 The engine executes the approved step, records evidence and checkpoints. To stop:
@@ -292,7 +310,9 @@ Desktop app:
 forge desktop --project "<PROJECT>"
 ```
 
-Both show the same derived runbook and support approve/reject. The web inspector is canonical for automation.
+Both show the same derived runbook. The web inspector renders the decision card with Approve,
+Reject, Diff and Evidence controls; review uses the same API path as the CLI. The web inspector is
+canonical for automation.
 
 ## Step 11 — Documentation, pause and resume
 

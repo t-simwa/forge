@@ -41,6 +41,29 @@ Forge computes the next step for the current stage:
 
 A step is never approved implicitly. Rejection pauses the project with a reason.
 
+## Approval card
+
+`forge run next <project>` renders the decision card for the current step and keeps the full
+structure under `--json`. The card contains:
+
+| Section | Content |
+|---|---|
+| Risk | Derived tier: publish and deploy are critical; implementation, verification, repository, CI and gate are high. |
+| Acts on | Project root, branch, commit, workspace and working-tree state. |
+| Changes | Planned tasks or artifacts, target files and the working-tree diff headline. |
+| Runs | Commands the step will execute. |
+| Evidence | Required artifacts and their status, validation evidence, security controls, browser journey and release supply-chain verification. |
+| Policy | Profile, write scope, network, secrets and violation count. |
+| Budget | Executor, repair attempts, workers and spend policy; token, cost and elapsed time are explicitly not tracked. |
+| Approval | Single use, 30-minute expiry, and the card hash, commit, tree and artifact hashes bound into the approval scope. |
+| Recovery | What rejection preserves and what happens after a failed attempt. |
+
+`forge review diff <project> --step <step-id>` prints the real working-tree patch, stat and
+untracked files, explicitly labelled as a preview that may include unrelated changes.
+`forge review evidence <project> --step <step-id>` prints the artifact/evidence/gate packet. The
+web inspector renders the same card in the Run tab with Approve, Reject, Diff and Evidence controls
+over `/api/run`.
+
 ## Task graph and TDD
 
 The build implementation is not one large prompt. Forge loads the approved delivery tasks and
@@ -60,11 +83,14 @@ recorded as evidence.
 ## Commands
 
 ```powershell
-forge run <project> --action next
-forge run <project> --action approve --step <step-id>
+forge run next <project>
+forge run <project> --action approve --step <step-id> --card-hash <card-hash>
 forge run <project> --action reject --step <step-id> --reason "<reason>"
 forge run <project> --action status
 forge run <project> --action settings --executor manual --repair-attempts 3
+forge review diff <project> --step <step-id>
+forge review evidence <project> --step <step-id>
+forge policy <project> --step <step-id>
 ```
 
 ```powershell
@@ -205,7 +231,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 68 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 73 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

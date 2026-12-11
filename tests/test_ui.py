@@ -21,6 +21,8 @@ def test_status_view_is_derived_and_revisioned(forge: Forge, project: tuple[dict
     assert view["todos"]
     assert view["next_action"]
     assert view["autonomy"]["current_step"]["kind"] == "research"
+    assert view["autonomy"]["card"]["risk"] == "LOW"
+    assert view["autonomy"]["card"]["approval"]["scope"]["step_id"]
 
 
 def test_server_status_and_projects(forge: Forge, project: tuple[dict, Path]) -> None:
@@ -70,6 +72,24 @@ def test_server_status_and_projects(forge: Forge, project: tuple[dict, Path]) ->
             run = json.loads(response.read())
         assert run["ok"] is True
         assert run["result"]["step"]["kind"] == "research"
+        assert run["result"]["card"]["risk"] == "LOW"
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/run",
+            data=json.dumps(
+                {
+                    "action": "review",
+                    "view": "evidence",
+                    "step": run["result"]["step"]["id"],
+                }
+            ).encode(),
+            headers={"content-type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=5) as response:
+            review = json.loads(response.read())
+        assert review["ok"] is True
+        assert review["result"]["view"] == "evidence"
+        assert review["result"]["artifacts"]["artifacts"]
     finally:
         server.shutdown()
         server.server_close()

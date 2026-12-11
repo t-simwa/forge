@@ -16,6 +16,14 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Approval card: `forge run next <project>` renders risk, acts-on scope, planned changes, working-tree
+  diff headline, commands, evidence, policy, honest budget state, expiry and recovery; `--json` keeps
+  the full structured card.
+- `forge review diff <project> --step <id>` and `forge review evidence <project> --step <id>` expose
+  the working-tree patch and the artifact/evidence/gate packet; the web Run tab renders the same card
+  with Approve, Reject, Diff and Evidence controls.
+- Step approvals now bind the displayed card hash, commit, tree and artifact hashes in their scope
+  in addition to the step id and kind, and reject approval when the card changed after it was shown.
 - Real browser verification: `src/forge/browser.py` runs a headless journey against detected Vite,
   Next, Node, Django or static apps, records trace, console, accessibility and screenshot artifacts
   under `.forge/browser/<stage>/`, and blocks verification when the journey fails.

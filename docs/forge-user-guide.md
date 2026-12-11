@@ -64,14 +64,22 @@ The response contains:
 ## 4b. Autonomous runbook
 
 ```powershell
-forge --json run "Biashara" --action next
-forge --json run "Biashara" --action approve --step <step-id>
-forge --json run "Biashara" --action reject --step <step-id> --reason "Needs rework"
+forge run next "Biashara"
+forge review diff "Biashara" --step <step-id>
+forge review evidence "Biashara" --step <step-id>
+forge run "Biashara" --action approve --step <step-id> --card-hash <card-hash>
+forge run "Biashara" --action reject --step <step-id> --reason "Needs rework"
 ```
 
 The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
 publish, deploy, evidence, gate and advance in order. Verification also runs a real browser journey
 when the app can be started. No step executes without approval.
+
+`forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
+headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
+`forge review diff` shows the real working-tree patch and `forge review evidence` shows the artifact,
+evidence, security, browser, verification and gate packet. Add `--json` to keep the full structure.
+The diff is a preview and may include changes unrelated to the step.
 
 Executor settings:
 
@@ -362,7 +370,7 @@ Both are projections of the Forge event log. They update from the local event st
 - lifecycle progress and all 16 stages;
 - research, question and evidence progress;
 - current stage sub-steps;
-- the approval runbook with approve and reject controls;
+- the decision card with approve, reject, diff and evidence controls;
 - pause and resume controls;
 - project switcher in the web dashboard.
 

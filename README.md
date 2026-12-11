@@ -49,6 +49,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Project dossier** | Markdown, HTML and PDF generated from state, sources, decisions and evidence. |
 | **Repository intelligence** | 500 buildable repositories plus relevant outside-top-500 supplements. |
 | **Step-approved autonomy** | A resumable runbook for research, questions, implementation, artifacts, repository, CI, release, deploy, evidence, gate and advance. Every step requires approval. |
+| **Approval card** | Shows the action, risk, acts-on scope, planned changes, working-tree diff, commands, evidence, policy, budget state, expiry and recovery; `forge review` exposes diff and evidence. |
 | **Task-graph TDD** | Each delivery task runs in an isolated git worktree through red, green, independent review, commit and merge. |
 | **Private GitHub delivery** | Creates private repositories, ships changes through reviewed pull requests, enforces a green `verify` check and merge queue, and enables secret scanning, push protection and Dependabot. |
 | **Stack-aware delivery** | Detects Python, Node, Go, Rust, Java, .NET or generic projects and generates the matching CI, Docker and validation baseline. |
@@ -118,14 +119,17 @@ Use `--json` for machine-readable output. The full agent workflow is in
 Forge can run the full product lifecycle itself, one approved step at a time:
 
 ```powershell
-forge run "Acme Books" --action next
-forge run "Acme Books" --action approve --step <step-id>
+forge run next "Acme Books"
+forge review diff "Acme Books" --step <step-id>
+forge review evidence "Acme Books" --step <step-id>
+forge run "Acme Books" --action approve --step <step-id> --card-hash <card-hash>
 ```
 
 The runbook covers research, questions, implementation, artifacts, private GitHub repository setup,
 CI and security, supply-chain evidence, browser verification, release, local Docker deployment,
-evidence, gates and stage advance. Every step is shown before it runs. A rejection pauses the
-project with a reason.
+evidence, gates and stage advance. Every step is shown as a decision card before it runs, with its
+scope, planned changes, evidence, policy and failure recovery. A rejection pauses the project with a
+reason.
 
 ```powershell
 forge run "Acme Books" --action status
@@ -182,7 +186,8 @@ public publishing and cloud deployment.
 | `forge idea` | Create a project from text, document or repository |
 | `forge projects` | List or rebuild the registry |
 | `forge next` | Show research request, question batches and navigator |
-| `forge run` | Present, approve, reject or inspect the autonomous runbook |
+| `forge run` | Present the step card, approve, reject or inspect the autonomous runbook |
+| `forge review` | Show the working-tree diff or the evidence packet for a step |
 | `forge stack` | Detect the stack or write the CI/Docker baseline |
 | `forge github` | Check, create, sync or publish the private repository |
 | `forge validate` | Run the stack-aware validation commands |

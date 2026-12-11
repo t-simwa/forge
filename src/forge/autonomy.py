@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from . import agent, browser, github, stacks, toolchain, verification
+from . import agent, browser, card, github, stacks, toolchain, verification
 from . import evidence as evidence_store
 from . import security as security_engine
 from . import tasks as task_engine
@@ -399,7 +399,7 @@ def _commands(step: dict[str, Any], project: dict[str, Any]) -> list[str]:
 
 def present(project: dict[str, Any]) -> dict[str, Any]:
     auto = sync(project)
-    step = current(project)
+    step = next((s for s in auto["steps"] if s["id"] == auto.get("current_step")), None)
     if not step:
         return {
             "ok": True,
@@ -415,6 +415,7 @@ def present(project: dict[str, Any]) -> dict[str, Any]:
         "stage": project["current_stage"],
         "step": step,
         "commands": _commands(step, project),
+        "card": card.build(project, step, auto["steps"], auto["settings"]),
         "steps": _public_steps(auto),
         "settings": auto["settings"],
         "message": f"Step ready for approval: {step['title']}",
@@ -1131,7 +1132,11 @@ def _repair(project: dict[str, Any], step: dict[str, Any], error: str) -> None:
 
 
 def approve(
-    project: dict[str, Any], step_id: str, reviewer: str = "user", execute: bool = True
+    project: dict[str, Any],
+    step_id: str,
+    reviewer: str = "user",
+    execute: bool = True,
+    card_hash: str | None = None,
 ) -> dict[str, Any]:
     auto = sync(project)
     step = next((s for s in auto["steps"] if s["id"] == step_id), None)
@@ -1146,6 +1151,22 @@ def approve(
         raise ForgeError("steps must be approved in order", "step_order")
     if step["status"] in DONE:
         return {"ok": True, "step": step, "message": "Step is already complete."}
+    card_data = card.build(project, step, auto["steps"], auto["settings"])
+    displayed = card_data["hash"]
+    if card_hash and card_hash != displayed:
+        raise ForgeError(
+            "the step card changed since it was shown; review it again before approving",
+            "stale_card",
+        )
+    scope = {
+        "step_id": step_id,
+        "step_kind": step["kind"],
+        "stage": step["stage"],
+        "commit": card_data["approval"]["scope"]["commit"],
+        "tree_hash": card_data["approval"]["scope"]["tree_hash"],
+        "card_hash": displayed,
+        "artifacts": card_data["approval"]["scope"]["artifacts"],
+    }
     packet = evidence_store.build_packet(project, step["stage"])
     packet_path = evidence_store.save_packet(project, packet)
     approval = evidence_store.issue_approval(
@@ -1155,7 +1176,7 @@ def approve(
         reviewer,
         f"step.{step['kind']}",
         ttl_minutes=30,
-        scope={"step_id": step_id, "step_kind": step["kind"]},
+        scope=scope,
     )
     evidence_store.consume_approval(project, approval["id"])
     step["approved_at"] = now()
@@ -1167,6 +1188,8 @@ def approve(
         "packet_path": str(packet_path),
         "expires_at": approval["expires_at"],
         "consumed_at": approval["consumed_at"],
+        "card_hash": scope["card_hash"],
+        "scope": scope,
     }
     step["status"] = "running"
     step["error"] = None
@@ -1289,13 +1312,14 @@ def update_settings(project: dict[str, Any], values: dict[str, Any]) -> dict[str
 
 def view(project: dict[str, Any]) -> dict[str, Any]:
     auto = sync(project)
-    step = current(project)
+    step = next((s for s in auto["steps"] if s["id"] == auto.get("current_step")), None)
     counts: dict[str, int] = {}
     for row in auto["steps"]:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
     return {
         "settings": auto["settings"],
         "current_step": step,
+        "card": card.build(project, step, auto["steps"], auto["settings"]) if step else None,
         "steps": _public_steps(auto),
         "counts": counts,
         "stage": project["current_stage"],

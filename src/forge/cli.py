@@ -10,6 +10,7 @@ from . import (
     __version__,
     autonomy,
     browser,
+    card,
     desktop,
     github,
     policy,
@@ -74,10 +75,13 @@ from .state import (
 from .ui import active_project, serve, set_active, status_view
 
 
-def emit(value: Any, as_json: bool = False) -> None:
+def emit(value: Any, as_json: bool = False, text: str | None = None) -> None:
 
     if as_json:
         print(json.dumps(value, indent=2, ensure_ascii=False))
+
+    elif text is not None:
+        print(text)
 
     else:
         if isinstance(value, dict):
@@ -778,7 +782,13 @@ def cmd_upgrade(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     }
 
 
+RUN_ACTIONS = ("status", "next", "sync", "approve", "reject", "settings")
+
+
 def cmd_run(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    if args.project in RUN_ACTIONS:
+        args.action = args.project
+        args.project = getattr(args, "action_word", None)
     project, _root = resolve(args, config)
     if args.action == "next":
         return autonomy.present(project)
@@ -792,7 +802,9 @@ def cmd_run(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     if args.action == "approve":
         if not args.step:
             raise ForgeError("run approve requires --step", "step")
-        result = autonomy.approve(project, args.step, args.reviewer or "user")
+        result = autonomy.approve(
+            project, args.step, args.reviewer or "user", card_hash=args.card_hash
+        )
         update_registry_row(config, project)
         return result
     if args.action == "reject":
@@ -820,6 +832,20 @@ def cmd_run(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     raise ForgeError(
         "run action must be status, next, sync, approve, reject or settings", "run_action"
     )
+
+
+def cmd_review(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    auto = autonomy.sync(project)
+    step_id = args.step or auto.get("current_step")
+    step = next((row for row in auto["steps"] if row["id"] == step_id), None)
+    if not step:
+        raise ForgeError("no step to review", "step")
+    if args.view == "diff":
+        return card.review_diff(project, step)
+    if args.view == "evidence":
+        return card.review_evidence(project, step)
+    raise ForgeError("review view must be diff or evidence", "review_view")
 
 
 def cmd_policy(args: argparse.Namespace, config: Config) -> dict[str, Any]:
@@ -1273,6 +1299,7 @@ def parser() -> argparse.ArgumentParser:
 
     x = sub.add_parser("run")
     x.add_argument("project", nargs="?")
+    x.add_argument("action_word", nargs="?")
     x.add_argument("--path")
     x.add_argument(
         "--action",
@@ -1280,6 +1307,7 @@ def parser() -> argparse.ArgumentParser:
         choices=["status", "next", "sync", "approve", "reject", "settings"],
     )
     x.add_argument("--step")
+    x.add_argument("--card-hash")
     x.add_argument("--reviewer")
     x.add_argument("--reason")
     x.add_argument("--approval", choices=["every_step"])
@@ -1290,6 +1318,15 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--github", choices=["private", "public", "none"])
     x.add_argument("--spend", choices=["free_first", "approved_budget", "none"])
     x.set_defaults(func=cmd_run)
+
+    x = sub.add_parser("review")
+    review_sub = x.add_subparsers(dest="view", required=True)
+    for view in ("diff", "evidence"):
+        y = review_sub.add_parser(view)
+        y.add_argument("project", nargs="?")
+        y.add_argument("--path")
+        y.add_argument("--step")
+        y.set_defaults(func=cmd_review)
 
     x = sub.add_parser("github")
     x.add_argument("project", nargs="?")
@@ -1425,7 +1462,15 @@ def main() -> int:
     try:
         result = args.func(args, config)
 
-        emit(result, args.json)
+        text = None
+        if not args.json and args.func is cmd_run and getattr(args, "action", None) == "next":
+            data = result.get("card") if isinstance(result, dict) else None
+            text = card.render(data) if data else str(result.get("message") or result)
+        if not args.json and args.func is cmd_review:
+            renderer = card.render_diff if args.view == "diff" else card.render_evidence
+            text = renderer(result)
+
+        emit(result, args.json, text)
 
         return 0
 

@@ -48,6 +48,17 @@ class Forge:
         data["_returncode"] = result.returncode
         return data
 
+    def text(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-m", "forge.cli", *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=self.env,
+            timeout=120,
+            check=False,
+        )
+
 
 @pytest.fixture()
 def forge(tmp_path: Path) -> Forge:

@@ -56,13 +56,20 @@ forge idea &quot;Internal billing tool&quot; --name &quot;Billing&quot; --root &
 <li><code>next</code>.</li>
 </ul>
 <h2>4b. Autonomous runbook</h2>
-<pre><code class="language-powershell">forge --json run &quot;Biashara&quot; --action next
-forge --json run &quot;Biashara&quot; --action approve --step &lt;step-id&gt;
-forge --json run &quot;Biashara&quot; --action reject --step &lt;step-id&gt; --reason &quot;Needs rework&quot;
+<pre><code class="language-powershell">forge run next &quot;Biashara&quot;
+forge review diff &quot;Biashara&quot; --step &lt;step-id&gt;
+forge review evidence &quot;Biashara&quot; --step &lt;step-id&gt;
+forge run &quot;Biashara&quot; --action approve --step &lt;step-id&gt; --card-hash &lt;card-hash&gt;
+forge run &quot;Biashara&quot; --action reject --step &lt;step-id&gt; --reason &quot;Needs rework&quot;
 </code></pre>
 <p>The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
 publish, deploy, evidence, gate and advance in order. Verification also runs a real browser journey
 when the app can be started. No step executes without approval.</p>
+<p><code>forge run next</code> prints the decision card: risk, acts-on scope, planned changes, working-tree diff
+headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
+<code>forge review diff</code> shows the real working-tree patch and <code>forge review evidence</code> shows the artifact,
+evidence, security, browser, verification and gate packet. Add <code>--json</code> to keep the full structure.
+The diff is a preview and may include changes unrelated to the step.</p>
 <p>Executor settings:</p>
 <pre><code class="language-powershell">forge run &quot;Biashara&quot; --action settings --executor kilo
 forge run &quot;Biashara&quot; --action settings --executor manual
@@ -279,7 +286,7 @@ forge artifact &quot;Biashara&quot; --action approve --artifact &lt;artifact-id&
 <li>lifecycle progress and all 16 stages;</li>
 <li>research, question and evidence progress;</li>
 <li>current stage sub-steps;</li>
-<li>the approval runbook with approve and reject controls;</li>
+<li>the decision card with approve, reject, diff and evidence controls;</li>
 <li>pause and resume controls;</li>
 <li>project switcher in the web dashboard.</li>
 </ul>

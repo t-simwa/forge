@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from . import autonomy as autonomy_engine
+from . import card as card_engine
 from .artifacts import audit as artifact_audit
 from .artifacts import list_artifacts
 from .config import Config
@@ -230,20 +231,22 @@ let data=null, selected=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const glyph={complete:'OK',current:'>>',pending:'..',skipped:'-',fail:'!',pass:'OK',conditional:'!',waived:'-',open:'..'};
+function cardHtml(card){const s=card.step||{},a=card.acts_on||{},c=card.changes||{},d=card.diff||{},p=card.policy||{},b=card.budget||{},ap=card.approval||{};const scope=ap.scope||{};const ev=(card.evidence||[]).map(r=>`<div class="muted">[${esc(r.status)}] ${esc(r.label)} - ${esc(r.detail)}</div>`).join('');const planned=(c.planned||[]).slice(0,8).map(r=>`<div class="muted">${esc(r.title||r.key||r.id||r.kind)}${r.validation?' - '+esc(r.validation):''}</div>`).join('');const files=(c.files||[]).slice(0,8).map(esc).join(', ');return `<div style="border:1px solid #334155;border-radius:10px;padding:12px;margin:8px 0"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(s.title)}</b><span class="badge2">${esc(card.risk)} RISK</span></div><div class="muted">${esc(s.detail)}</div><div class="muted" style="margin-top:8px"><b>ACTS ON</b> ${esc(a.root)}<br>branch ${esc(a.branch||'none')} @ ${esc((a.commit||'none').slice(0,10))} - ${a.dirty?'dirty':'clean'} working tree</div><div class="muted" style="margin-top:8px"><b>CHANGES</b> ${c.planned_count||0} planned - ${esc(d.headline)}<br>${planned}${files?'<br>files: '+esc(files):''}</div><div class="muted" style="margin-top:8px"><b>RUNS</b> ${esc((card.runs||[]).join(' | '))}</div><div class="muted" style="margin-top:8px"><b>EVIDENCE</b>${ev||' none'}</div><div class="muted" style="margin-top:8px"><b>POLICY</b> ${esc(p.profile)} - network ${esc(p.network)} - secrets ${esc(p.secrets)} - violations ${p.violations||0}</div><div class="muted" style="margin-top:8px"><b>BUDGET</b> not tracked - executor ${esc(b.executor)} - repair attempts ${esc(b.repair_attempts)} - spend ${esc(b.spend)}</div><div class="muted" style="margin-top:8px"><b>APPROVAL</b> single use - expires ${esc(ap.ttl_minutes)} min - step ${esc(scope.step_id)} - commit ${esc((scope.commit||'none').slice(0,10))}</div><div class="muted" style="margin-top:8px"><b>IF IT FAILS</b> ${esc((card.failure||{}).rollback)}<br>${esc((card.failure||{}).rejection)}</div><div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button onclick="runAction('approve','${s.id}',null,'${card.hash}')">Approve &amp; execute</button><button onclick="runReject('${s.id}')">Reject</button><button onclick="runReview('diff','${s.id}')">Diff</button><button onclick="runReview('evidence','${s.id}')">Evidence</button></div><pre id="review" class="muted" style="white-space:pre-wrap;max-height:260px;overflow:auto;margin-top:8px"></pre></div>`}
 function render(d){data=d; $('project').textContent=d.project.name; $('sub').textContent=d.project.profile+' - '+d.project.status+' - revision '+d.revision;
  $('phase').textContent=d.phase; $('stage').textContent='G'+d.stage.index+' - '+d.stage.name; $('dot').style.background=d.stage.tone==='error'?'#f87171':d.stage.tone==='research'?'#7dd3fc':d.stage.tone==='paused'?'#fbbf24':'#4ade80';
  $('dot').style.color=$('dot').style.background; $('bar').style.width=d.progress.percent+'%'; $('pct').textContent=d.progress.percent+'%';
  $('research').textContent=d.research.status==='complete'?d.research.sources+' sources':d.research.status.replace('_',' '); $('questions').textContent=d.questions.answered+'/'+d.questions.total; $('gate').textContent=d.gate.status;
  $('next').textContent=d.next_action; $('todos').innerHTML=d.todos.map(t=>`<div class="todo ${t.status==='completed'?'done':t.status==='in_progress'?'now':''}"><span>${glyph[t.status]||'..'}</span><span>${esc(t.label)}</span></div>`).join('');
  const run=d.autonomy||{}; const step=run.current_step;
- $('runbook').innerHTML=step?`<div class="todo now"><span>${step.status==='running'?'>>':step.status==='failed'?'!':'?'}</span><span><b>${esc(step.title)}</b><br><span class="muted">${esc(step.detail)}</span></span></div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button onclick="runAction('approve','${step.id}')">Approve &amp; execute</button><button onclick="runReject('${step.id}')">Reject</button></div>`:'<div class="muted">All steps in this stage are complete.</div>';
+ $('runbook').innerHTML=run.card?cardHtml(run.card):step?`<div class="todo now"><span>${step.status==='running'?'>>':step.status==='failed'?'!':'?'}</span><span><b>${esc(step.title)}</b><br><span class="muted">${esc(step.detail)}</span></span></div>`:'<div class="muted">All steps in this stage are complete.</div>';
  $('stages').innerHTML=d.stages.map(s=>`<div class="stage ${s.current?'current':''}" data-id="${s.id}"><span class="ico ${s.status==='complete'?'done':s.current?'now':s.status==='fail'?'bad':s.status==='skipped'?'skip':'wait'}">${glyph[s.status]||'..'}</span><span>${s.number}. ${esc(s.name)}</span><span class="gate">G${s.number} ${esc(s.gate_status)}</span></div>`).join('');
  document.querySelectorAll('.stage').forEach(el=>el.onclick=()=>{selected=el.dataset.id; detail()});
  $('warnings').textContent=d.warnings?.length?d.warnings.join(' - '):'None.'; detail();}
 async function loadArtifacts(){if(!data)return;const r=await fetch('/api/artifacts?project='+encodeURIComponent(data.project.id)+(selectedStage?'&stage='+encodeURIComponent(selectedStage):''));const d=await r.json();const rows=d.artifacts||[];const box=document.getElementById('artifactList');box.innerHTML=rows.map(a=>`<div class="artifact"><a href="${a.preview_url}" target="_blank">${esc(a.title)}</a><div class="meta">${esc(a.stage)} / ${esc(a.key)} · v${a.version}</div><span class="badge2 ${esc(a.status)}">${esc(a.status)}</span></div>`).join('')||'<div class="muted">No artifacts recorded yet.</div>';if(data) $('stageArtifacts').innerHTML=rows.length?rows.slice(0,5).map(a=>`<div><a href="${a.preview_url}" target="_blank">${esc(a.title)}</a></div>`).join(''):'No artifacts for this stage.';}
 let selectedStage='';
-async function runAction(action,step,reason){const r=await fetch('/api/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,step,reason})});const d=await r.json();if(d.status)render(d.status);else if(d.error)alert(d.error);}
+async function runAction(action,step,reason,cardHash){const r=await fetch('/api/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,step,reason,cardHash})});const d=await r.json();if(d.status)render(d.status);else if(d.error)alert(d.error);}
 async function runReject(step){const reason=prompt('Reason for rejecting this step?');if(!reason)return;await runAction('reject',step,reason);}
+async function runReview(view,step){const r=await fetch('/api/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'review',view,step})});const d=await r.json();const box=document.getElementById('review');if(!box)return;box.textContent=d.error?d.error:(view==='diff'?(d.result?.patch||d.result?.stat||'No tracked changes.'):JSON.stringify(d.result?.artifacts?{artifacts:d.result.artifacts,security:d.result.security,gate:d.result.gate,evidence:d.result.evidence?.slice(-10)}:d.result,null,2));}
 function detail(){if(!data)return;const s=data.stages.find(x=>x.id===(selected||data.stage.id));if(!s){document.getElementById('detail').textContent='No stage selected.';return}
  $('detail').innerHTML=`<div class="title" style="font-size:18px">${esc(s.name)}</div><div class="muted">Status: ${esc(s.status)} - Gate: ${esc(s.gate)} ${esc(s.gate_status)}</div><div class="muted" style="margin-top:8px">${s.current?'Current stage':'Not active'}</div>`;}
 function connect(){const es=new EventSource('/api/events'); es.onmessage=e=>render(JSON.parse(e.data)); es.onerror=()=>{es.close();setTimeout(connect,2000)}}
@@ -390,7 +393,10 @@ class Handler(BaseHTTPRequestHandler):
                     if not step:
                         raise ForgeError("step is required", "step")
                     result = autonomy_engine.approve(
-                        project, step, body.get("reviewer") or "inspector"
+                        project,
+                        step,
+                        body.get("reviewer") or "inspector",
+                        card_hash=body.get("cardHash"),
                     )
                 elif action == "reject":
                     if not step:
@@ -406,8 +412,22 @@ class Handler(BaseHTTPRequestHandler):
                     save_project(project)
                 elif action == "next":
                     result = autonomy_engine.present(project)
+                elif action == "review":
+                    auto = autonomy_engine.sync(project)
+                    step_id = step or auto.get("current_step")
+                    row = next((item for item in auto["steps"] if item["id"] == step_id), None)
+                    if not row:
+                        raise ForgeError("no step to review", "step")
+                    if body.get("view") == "diff":
+                        result = card_engine.review_diff(project, row)
+                    elif body.get("view") == "evidence":
+                        result = card_engine.review_evidence(project, row)
+                    else:
+                        raise ForgeError("review view must be diff or evidence", "ui_review")
                 else:
-                    raise ForgeError("action must be approve, reject, settings or next", "ui_run")
+                    raise ForgeError(
+                        "action must be approve, reject, review, settings or next", "ui_run"
+                    )
                 update_registry_row(self.config, project)
                 self._json({"ok": True, "result": result, "status": status_view(project)})
             except ForgeError as exc:

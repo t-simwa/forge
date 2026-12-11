@@ -81,7 +81,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
     <div><b>Prepared for</b><br>Ted Simwa</div>
     <div><b>Version</b><br>1.1</div>
     <div><b>Scope</b><br>Architecture, autonomy, identity, evaluation, security, delivery, operations and Kilo UX</div>
-    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 11 December checkpoint: 68 tests, full local verify</div>
+    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 11 December checkpoint: 73 tests, full local verify</div>
   </div>
   <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit.</div>
 </section>
@@ -163,13 +163,13 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 </tr>
 <tr>
 <td>Implementation status</td>
-<td>F-01 through F-09 delivered. F-10 onward remains open.</td>
+<td>F-01 through F-10 delivered. F-11 onward remains open.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="sec-impl">Implementation status — 11 December 2026</h2>
 <p>This addendum records what has been implemented since the 9 December 2026 review. It preserves the original audit as the baseline and adds the checkpoint that matters for the decision: which P0 controls now exist, how they are enforced, and what is still open.</p>
-<blockquote><strong>Checkpoint.</strong> F-01 through F-09 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 68 tests, package build and the history secret scan. This is a material improvement, not a v1.0 declaration: F-10 onward, the decision-card UX, evaluation, telemetry and deployment proof remain open.</blockquote>
+<blockquote><strong>Checkpoint.</strong> F-01 through F-10 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 73 tests, package build and the history secret scan. This is a material improvement, not a v1.0 declaration: F-11 onward, telemetry, evaluation and deployment proof remain open.</blockquote>
 <h3>Checkpoint summary</h3>
 <table class="checkpoint">
 <thead>
@@ -248,9 +248,9 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <tr>
 <td>F-10</td>
 <td>Approval card</td>
-<td><span class="status open">Open</span></td>
-<td>CLI and web run controls exist, but not the full action, diff, evidence, policy, budget and recovery card</td>
-<td>Required for the 30-day exit criteria</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/card.py</code>; structured step card with risk, acts-on scope, planned changes, working-tree preview, runs, evidence, policy, honest budget state, expiry and recovery; <code>forge run next</code> text card, <code>forge review diff</code>, <code>forge review evidence</code> and the inspector decision card</td>
+<td><code>tests/test_card.py</code>, <code>tests/test_ui.py</code>; approve/reject from CLI and web with the displayed scope bound into the approval</td>
 </tr>
 <tr>
 <td>F-11</td>
@@ -295,20 +295,24 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <p><code>src/forge/browser.py</code> runs a real headless browser journey against the app. <code>stacks.browser_plan</code> detects Vite (port 5173, strict port), Next (port 3000), a generic Node <code>dev</code> or <code>start</code> script, Django (<code>runserver 127.0.0.1:8000</code>) and a static <code>index.html</code> (<code>python -m http.server 4173</code>). The plan can be overridden with <code>--url</code>, <code>--start-command</code>, <code>--journey</code>, <code>--timeout</code> and <code>--no-start</code>; the browser channel defaults to <code>msedge</code>, then <code>chrome</code>, then Playwright Chromium, and can be pinned with <code>FORGE_BROWSER_CHANNEL</code>.</p>
 <p>A journey is declarative JSON. The smoke default opens <code>/</code>, waits for <code>body</code> and captures a screenshot. Supported steps are <code>goto</code>, <code>fill</code>, <code>click</code>, <code>press</code>, <code>expect_text</code>, <code>expect_selector</code>, <code>screenshot</code> and <code>wait_ms</code>. Every run writes <code>trace.zip</code>, <code>console.json</code>, <code>accessibility.json</code> and a screenshot under <code>.forge/browser/&lt;stage&gt;/</code>. Console errors other than a missing favicon fail the journey, and a page error fails it too.</p>
 <p><code>forge browser &lt;project&gt; --stage &lt;stage&gt; --record</code> runs and records the result as evidence. The build verification path runs the browser automatically, records it, and <code>verification.validate_result</code> now blocks when the journey fails. A failed journey therefore blocks the gate, while a project with no runnable app records <code>skipped</code> rather than a false pass. This closes F-09 and the acceptance criterion that the primary journey runs against the app with trace, console and accessibility evidence recorded.</p>
+<h3>F-10 — Approval card</h3>
+<p><code>src/forge/card.py</code> projects the current step into one decision card. It derives a risk tier from the step kind (publish and deploy are critical; implementation, verification, repository, CI and gate are high), and shows what the step acts on (root, branch, commit, workspace and working-tree state), planned task or artifact targets, the working-tree diff headline, the commands that will run, required evidence and its current status, the policy profile with write scope, network, secrets and violations, and the approval scope.</p>
+<p><code>forge run next &lt;project&gt;</code> now renders that card as readable text while preserving the full structure under <code>--json</code>. <code>forge review diff &lt;project&gt; --step &lt;id&gt;</code> shows the real working-tree patch, stat and untracked files, explicitly labelled as a preview that may include unrelated changes. <code>forge review evidence &lt;project&gt; --step &lt;id&gt;</code> shows artifact status, recorded evidence, security controls, browser journey, verification verdict, gate binding and release supply-chain verification. The existing <code>forge policy &lt;project&gt; --step &lt;id&gt;</code> remains the policy explanation surface.</p>
+<p>Approval is still single-use and expires after 30 minutes. The approval now records the displayed card hash, commit, tree hash and artifact hashes in its scope alongside the step id and kind, and refuses a mismatched card hash so a changed card cannot be approved silently. The inspector renders the same card in the Run tab with Approve, Reject, Diff and Evidence controls; review uses the same API path as the CLI. Budget is deliberately reported as <em>not tracked</em>: Forge knows the executor, repair attempts, workers and spend policy but has no token, cost or elapsed-time telemetry yet, so the card does not invent those numbers. This closes F-10 and G-49/G-50 without claiming the F-11 telemetry work.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>
 <li><strong>Security and release evidence are part of the runbook.</strong> <code>toolchain.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>autonomy.py</code>, <code>delivery.py</code> and <code>cli.py</code> were updated so security and supply-chain evidence are stage gates, verifier inputs and recorded evidence sources rather than side commands.</li>
-<li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification and the 68-test suite.</li>
+<li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card and the 73-test suite.</li>
 </ul>
 <h3>What this changes in the audit</h3>
 <p>The original findings remain the correct description of the 9 December baseline, but their status is now mixed:</p>
 <ul>
 <li><strong>Substantially addressed:</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-09 and A-14.</li>
 <li><strong>Partially addressed:</strong> A-07 and A-12. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist; mutation, accessibility and performance do not, and the attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
-<li><strong>Still open:</strong> A-08 context plane, A-10 observability and evaluation, A-11 UX stage, A-13 deployment proof, A-15 parallel workers, A-16 approval card, A-17 tool-led artifacts beyond security, A-18 brownfield, A-19 extensions and A-20 portfolio state.</li>
+<li><strong>Still open:</strong> A-08 context plane, A-10 observability and evaluation, A-11 UX stage, A-13 deployment proof, A-15 parallel workers, A-17 tool-led artifacts beyond security, A-18 brownfield, A-19 extensions and A-20 portfolio state.</li>
 </ul>
-<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings and prove a release with real artifacts and commit-bound provenance. It still cannot demonstrate deployment and rollback, and it cannot show a full decision card for every step.</p>
+<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings and prove a release with real artifacts and commit-bound provenance. It still cannot demonstrate deployment and rollback or cost/telemetry bounds, but it now shows a full decision card for every step.</p>
 <h3>Verification snapshot</h3>
 <table>
 <thead>
@@ -367,7 +371,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <li>release, and inspect the project in a web or desktop UI.</li>
 </ul>
 <p>That is a real foundation. It is not yet the product described in the goal: a system that can produce a complete software product to a professional standard, end to end, with the same rigour a senior team applies.</p>
-<blockquote><strong>Implementation checkpoint — 11 December 2026.</strong> F-01 through F-09 are now implemented on <code>main</code>: evidence packets, an independent verifier, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence and browser verification. The suite has 68 passing tests and the full local verify passes. The limitations described below remain the correct baseline for the original review; where a gap has been closed, the implementation addendum after Document control records the new state.</blockquote>
+<blockquote><strong>Implementation checkpoint — 11 December 2026.</strong> F-01 through F-10 are now implemented on <code>main</code>: evidence packets, an independent verifier, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, browser verification and the approval card. The suite has 73 passing tests and the full local verify passes. The limitations described below remain the correct baseline for the original review; where a gap has been closed, the implementation addendum after Document control records the new state.</blockquote>
 <p>The central gap is not “more autonomy.” It is <strong>independence and specificity</strong>:</p>
 <ol>
 <li>The agent that writes the code also writes the tests and often judges the result.</li>
@@ -3690,12 +3694,12 @@ forge policy explain &lt;project&gt; --step &lt;id&gt;
 <tbody>
 <tr>
 <td>G-49</td>
-<td>Redesign <code>forge run next</code> as the step card</td>
+<td>Redesign <code>forge run next</code> as the step card <em>(delivered)</em></td>
 <td>P0</td>
 </tr>
 <tr>
 <td>G-50</td>
-<td>Add <code>forge review diff</code> and <code>forge review evidence</code></td>
+<td>Add <code>forge review diff</code> and <code>forge review evidence</code> <em>(delivered)</em></td>
 <td>P0</td>
 </tr>
 <tr>
