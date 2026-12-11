@@ -54,7 +54,7 @@ structure under `--json`. The card contains:
 | Runs | Commands the step will execute. |
 | Evidence | Required artifacts and their status, validation evidence, security controls, browser journey and release supply-chain verification. |
 | Policy | Profile, write scope, network, secrets and violation count. |
-| Budget | Executor, repair attempts, workers and spend policy; token, cost and elapsed time are explicitly not tracked. |
+| Budget | Executor, repair attempts, workers and spend policy; token, cost and elapsed time are captured by run telemetry when the executor reports them. |
 | Approval | Single use, 30-minute expiry, and the card hash, commit, tree and artifact hashes bound into the approval scope. |
 | Recovery | What rejection preserves and what happens after a failed attempt. |
 
@@ -63,6 +63,28 @@ untracked files, explicitly labelled as a preview that may include unrelated cha
 `forge review evidence <project> --step <step-id>` prints the artifact/evidence/gate packet. The
 web inspector renders the same card in the Run tab with Approve, Reject, Diff and Evidence controls
 over `/api/run`.
+
+## Run telemetry
+
+Every approved run creates a run span, an attempt span per agent invocation, and model and tool spans
+parsed from `kilo run --format json`. Spans share a trace ID and record duration, tokens, cost,
+provider, model, prompt version, tool arguments hash, output hash, outcome and errors. They are
+written to `.forge/telemetry.jsonl`; run and attempt lifecycle events are also mirrored into the
+hash-chained `events.jsonl` and the project state (`runs`, `attempts`).
+
+| Command | Purpose |
+|---|---|
+| `forge telemetry <project>` | Run, attempt and span totals with recorded metrics |
+| `forge telemetry <project> --cost` | Tokens and cost by stage and by model |
+| `forge telemetry <project> --traces` | Recent raw spans |
+| `forge migrate <project> --dry-run` | Preview the schema 4 defaults, missing keys and backup path |
+
+Metrics are computed from real telemetry: step success, first-pass verification, rework, approval
+latency, approval reversal, cost per stage and time per stage. Escaped defects, spec coverage and
+mutation score report `not_recorded` until their evidence exists. Manual runs and executors that do
+not emit token or cost fields record `captured: false`; Forge never estimates them.
+
+The web inspector's Telemetry tab renders the same summary and calls `GET /api/telemetry`.
 
 ## Task graph and TDD
 
@@ -91,6 +113,8 @@ forge run <project> --action settings --executor manual --repair-attempts 3
 forge review diff <project> --step <step-id>
 forge review evidence <project> --step <step-id>
 forge policy <project> --step <step-id>
+forge telemetry <project> --cost --traces
+forge migrate <project> --dry-run
 ```
 
 ```powershell
@@ -231,7 +255,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 73 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 76 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

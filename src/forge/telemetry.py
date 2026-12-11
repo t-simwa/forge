@@ -1,0 +1,844 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import secrets
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from .core import ForgeError, append_jsonl, digest, now, read_jsonl, redact
+
+SCHEMA_VERSION = 1
+FILE_NAME = "telemetry.jsonl"
+
+
+def _hex(value: str, size: int) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:size]
+
+
+def trace_id(seed: str | None = None) -> str:
+    return _hex(seed, 32) if seed else secrets.token_hex(16)
+
+
+def span_id(seed: str | None = None) -> str:
+    return _hex(seed, 16) if seed else secrets.token_hex(8)
+
+
+def telemetry_file(project: dict[str, Any]) -> Path:
+    return Path(project["root"]) / ".forge" / FILE_NAME
+
+
+def empty_tokens() -> dict[str, int]:
+    return {"input": 0, "output": 0, "reasoning": 0, "cache_read": 0, "cache_write": 0, "total": 0}
+
+
+def empty_cost() -> dict[str, Any]:
+    return {"amount": 0.0, "currency": "USD", "captured": False, "sources": 0}
+
+
+def _number(value: Any) -> float:
+    if isinstance(value, bool) or value is None:
+        return 0.0
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return number if math.isfinite(number) else 0.0
+
+
+def _int(value: Any) -> int:
+    return round(_number(value))
+
+
+def _dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _text(value: Any) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _tokens(value: Any) -> dict[str, int]:
+    source = value if isinstance(value, dict) else {}
+    cache = source.get("cache") if isinstance(source.get("cache"), dict) else {}
+    input_tokens = _int(source.get("input"))
+    output_tokens = _int(source.get("output"))
+    reasoning = _int(source.get("reasoning"))
+    cache_read = _int(cache.get("read") if cache else source.get("cache_read"))
+    cache_write = _int(cache.get("write") if cache else source.get("cache_write"))
+    total = _int(source.get("total"))
+    if not total:
+        total = input_tokens + output_tokens + reasoning + cache_read + cache_write
+    return {
+        "input": input_tokens,
+        "output": output_tokens,
+        "reasoning": reasoning,
+        "cache_read": cache_read,
+        "cache_write": cache_write,
+        "total": total,
+    }
+
+
+def merge_tokens(left: Any, right: Any) -> dict[str, int]:
+    a, b = _tokens(left), _tokens(right)
+    return {key: a[key] + b[key] for key in a}
+
+
+def merge_cost(left: Any, right: Any) -> dict[str, Any]:
+    a = left if isinstance(left, dict) else {}
+    b = right if isinstance(right, dict) else {}
+    captured = bool(a.get("captured")) or bool(b.get("captured"))
+    return {
+        "amount": round(_number(a.get("amount")) + _number(b.get("amount")), 8),
+        "currency": a.get("currency") or b.get("currency") or "USD",
+        "captured": captured,
+        "sources": _int(a.get("sources")) + _int(b.get("sources")),
+    }
+
+
+def _iso(ms: Any) -> str | None:
+    value = _number(ms)
+    if not value:
+        return None
+    return datetime.fromtimestamp(value / 1000, UTC).isoformat(timespec="milliseconds")
+
+
+def _duration(start: Any, end: Any, fallback: Any = None) -> int:
+    if fallback is not None:
+        return max(0, _int(fallback))
+    if start and end:
+        return max(0, _int(_number(end) - _number(start)))
+    return 0
+
+
+def _elapsed(started: float) -> int:
+    return max(0, int((datetime.now(UTC).timestamp() - started) * 1000))
+
+
+def _prompt_version(prompt: str) -> str:
+    return "sha256:" + hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+
+
+def _persist(project: dict[str, Any]) -> None:
+    if not project.get("id"):
+        return
+    from .state import save_project
+
+    save_project(project)
+
+
+def _event(project: dict[str, Any], event_type: str, payload: dict[str, Any]) -> None:
+    if not project.get("id"):
+        return
+    from .state import append_event
+
+    append_event(Path(project["root"]), project, event_type, payload)
+
+
+def _find_run(project: dict[str, Any], run_id: str) -> dict[str, Any] | None:
+    return next((row for row in project.get("runs", []) if row.get("id") == run_id), None)
+
+
+def _summary_run(run: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": run.get("id"),
+        "trace_id": run.get("trace_id"),
+        "step_id": run.get("step_id"),
+        "step_kind": run.get("step_kind"),
+        "stage": run.get("stage"),
+        "status": run.get("status"),
+        "outcome": run.get("outcome"),
+        "started_at": run.get("started_at"),
+        "finished_at": run.get("finished_at"),
+        "duration_ms": run.get("duration_ms"),
+        "attempts": run.get("attempts", 0),
+        "tokens": run.get("tokens", empty_tokens()),
+        "cost": run.get("cost", empty_cost()),
+        "error": run.get("error"),
+    }
+
+
+def run_summary(run: dict[str, Any] | None) -> dict[str, Any] | None:
+    return _summary_run(run) if run else None
+
+
+def _summary_attempt(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": row.get("id"),
+        "run_id": row.get("run_id"),
+        "trace_id": row.get("trace_id"),
+        "number": row.get("number"),
+        "kind": row.get("kind"),
+        "executor": row.get("executor"),
+        "status": row.get("status"),
+        "outcome": row.get("outcome"),
+        "started_at": row.get("started_at"),
+        "finished_at": row.get("finished_at"),
+        "duration_ms": row.get("duration_ms"),
+        "model": row.get("model"),
+        "provider": row.get("provider"),
+        "tokens": row.get("tokens", empty_tokens()),
+        "cost": row.get("cost", empty_cost()),
+        "tool_calls": row.get("tool_calls", 0),
+        "error": row.get("error"),
+    }
+
+
+def append_span(project: dict[str, Any], span: dict[str, Any]) -> dict[str, Any]:
+    record = {"schema_version": SCHEMA_VERSION, **span}
+    append_jsonl(telemetry_file(project), record)
+    return record
+
+
+def start_run(
+    project: dict[str, Any],
+    step: dict[str, Any],
+    *,
+    approval: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    run_id = f"run_{secrets.token_hex(8).upper()}"
+    run = {
+        "id": run_id,
+        "span_id": span_id(run_id),
+        "trace_id": trace_id(run_id),
+        "project_id": project.get("id", "unknown"),
+        "step_id": step["id"],
+        "step_kind": step.get("kind"),
+        "stage": step.get("stage"),
+        "title": step.get("title"),
+        "status": "running",
+        "outcome": None,
+        "started_at": now(),
+        "finished_at": None,
+        "duration_ms": None,
+        "attempts": 0,
+        "attempt_ids": [],
+        "tokens": empty_tokens(),
+        "cost": empty_cost(),
+        "approval": approval or {},
+        "error": None,
+    }
+    project.setdefault("runs", []).append(run)
+    step["run_id"] = run_id
+    step["trace_id"] = run["trace_id"]
+    _event(
+        project,
+        "autonomy.run.started",
+        {
+            "run_id": run_id,
+            "trace_id": run["trace_id"],
+            "step": step["id"],
+            "kind": step.get("kind"),
+            "stage": step.get("stage"),
+        },
+    )
+    _persist(project)
+    return run
+
+
+def resume_run(project: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
+    if run.get("status") in ("awaiting_execution", "awaiting_answers"):
+        run["status"] = "running"
+        run["outcome"] = None
+        run["error"] = None
+        _persist(project)
+    return run
+
+
+def start_attempt(
+    project: dict[str, Any],
+    run: dict[str, Any],
+    *,
+    step_id: str,
+    kind: str,
+    executor: str,
+    prompt: str,
+    title: str,
+    cwd: str | None,
+) -> dict[str, Any]:
+    attempt_id = f"att_{secrets.token_hex(8).upper()}"
+    attempt = {
+        "id": attempt_id,
+        "span_id": span_id(attempt_id),
+        "trace_id": run["trace_id"],
+        "run_id": run["id"],
+        "project_id": project.get("id", "unknown"),
+        "step_id": step_id,
+        "number": len(run.get("attempt_ids", [])) + 1,
+        "kind": kind,
+        "title": title,
+        "executor": executor,
+        "cwd": cwd,
+        "status": "running",
+        "outcome": None,
+        "started_at": now(),
+        "finished_at": None,
+        "duration_ms": None,
+        "model": None,
+        "provider": None,
+        "prompt_version": _prompt_version(prompt),
+        "prompt_chars": len(prompt),
+        "tokens": empty_tokens(),
+        "cost": empty_cost(),
+        "tool_calls": 0,
+        "spans": 0,
+        "exit_code": None,
+        "error": None,
+    }
+    project.setdefault("attempts", []).append(attempt)
+    run.setdefault("attempt_ids", []).append(attempt_id)
+    run["attempts"] = len(run["attempt_ids"])
+    _event(
+        project,
+        "autonomy.attempt.started",
+        {
+            "run_id": run["id"],
+            "attempt_id": attempt_id,
+            "trace_id": attempt["trace_id"],
+            "step": step_id,
+            "kind": kind,
+            "number": attempt["number"],
+        },
+    )
+    _persist(project)
+    return attempt
+
+
+def _attempt_span(
+    attempt: dict[str, Any],
+    run: dict[str, Any],
+    started_at: str,
+    status: str,
+    *,
+    error: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "kind": "attempt",
+        "name": f"agent.{attempt['kind']}",
+        "span_id": attempt["span_id"],
+        "parent_span_id": run.get("span_id"),
+        "trace_id": attempt["trace_id"],
+        "run_id": run["id"],
+        "attempt_id": attempt["id"],
+        "started_at": started_at,
+        "finished_at": attempt["finished_at"],
+        "duration_ms": attempt["duration_ms"],
+        "status": status,
+        "attributes": {
+            "executor": attempt["executor"],
+            "model": attempt.get("model"),
+            "provider": attempt.get("provider"),
+            "prompt_version": attempt["prompt_version"],
+            "prompt_chars": attempt["prompt_chars"],
+            "tokens": attempt["tokens"],
+            "cost": attempt["cost"],
+            "tool_calls": attempt["tool_calls"],
+            "exit_code": attempt.get("exit_code"),
+            "outcome": attempt.get("outcome"),
+            "error": redact(error)[:1000] if error else None,
+        },
+    }
+
+
+def finish_attempt(
+    project: dict[str, Any],
+    run: dict[str, Any],
+    attempt: dict[str, Any],
+    *,
+    status: str,
+    outcome: str,
+    duration_ms: int,
+    tokens: dict[str, Any] | None = None,
+    cost: dict[str, Any] | None = None,
+    model: str | None = None,
+    provider: str | None = None,
+    exit_code: int | None = None,
+    error: str | None = None,
+    tool_calls: int = 0,
+    span_count: int = 0,
+) -> dict[str, Any]:
+    started_at = attempt["started_at"]
+    attempt["status"] = status
+    attempt["outcome"] = outcome
+    attempt["finished_at"] = now()
+    attempt["duration_ms"] = max(0, duration_ms)
+    attempt["tokens"] = _tokens(tokens)
+    attempt["cost"] = cost or empty_cost()
+    attempt["model"] = model
+    attempt["provider"] = provider
+    attempt["exit_code"] = exit_code
+    attempt["error"] = redact(error)[-4000:] if error else None
+    attempt["tool_calls"] = tool_calls
+    attempt["spans"] = span_count
+    run["tokens"] = merge_tokens(run.get("tokens"), attempt["tokens"])
+    run["cost"] = merge_cost(run.get("cost"), attempt["cost"])
+    span = _attempt_span(attempt, run, started_at, status, error=error)
+    append_span(project, span)
+    _event(
+        project,
+        "autonomy.attempt.completed"
+        if status in ("complete", "manual", "not_run")
+        else "autonomy.attempt.failed",
+        {
+            "run_id": run["id"],
+            "attempt_id": attempt["id"],
+            "trace_id": attempt["trace_id"],
+            "step": attempt["step_id"],
+            "kind": attempt["kind"],
+            "status": status,
+            "outcome": outcome,
+            "duration_ms": attempt["duration_ms"],
+            "tokens": attempt["tokens"],
+            "cost": attempt["cost"],
+            "error": attempt["error"],
+        },
+    )
+    _persist(project)
+    return attempt
+
+
+def finish_run(
+    project: dict[str, Any],
+    run: dict[str, Any],
+    *,
+    status: str,
+    outcome: str,
+    duration_ms: int | None = None,
+    error: str | None = None,
+) -> dict[str, Any]:
+    started_at = run["started_at"]
+    run["status"] = status
+    run["outcome"] = outcome
+    run["finished_at"] = now()
+    if duration_ms is not None:
+        run["duration_ms"] = max(0, duration_ms)
+    elif run.get("duration_ms") is None:
+        try:
+            began = datetime.fromisoformat(started_at)
+            run["duration_ms"] = max(0, int((datetime.now(UTC) - began).total_seconds() * 1000))
+        except ValueError:
+            run["duration_ms"] = 0
+    run["error"] = redact(error)[-4000:] if error else None
+    span = {
+        "kind": "run",
+        "name": "autonomy.run",
+        "span_id": run["span_id"],
+        "parent_span_id": None,
+        "trace_id": run["trace_id"],
+        "run_id": run["id"],
+        "attempt_id": None,
+        "started_at": started_at,
+        "finished_at": run["finished_at"],
+        "duration_ms": run["duration_ms"],
+        "status": status,
+        "attributes": {
+            "step_id": run["step_id"],
+            "step_kind": run["step_kind"],
+            "stage": run["stage"],
+            "outcome": outcome,
+            "attempts": run.get("attempts", 0),
+            "tokens": run.get("tokens", empty_tokens()),
+            "cost": run.get("cost", empty_cost()),
+            "error": run.get("error"),
+        },
+    }
+    append_span(project, span)
+    _event(
+        project,
+        "autonomy.run.completed"
+        if status in ("complete", "awaiting_execution", "awaiting_answers")
+        else "autonomy.run.failed",
+        {
+            "run_id": run["id"],
+            "trace_id": run["trace_id"],
+            "step": run["step_id"],
+            "kind": run["step_kind"],
+            "stage": run["stage"],
+            "status": status,
+            "outcome": outcome,
+            "duration_ms": run["duration_ms"],
+            "tokens": run.get("tokens"),
+            "cost": run.get("cost"),
+            "error": run.get("error"),
+        },
+    )
+    _persist(project)
+    return run
+
+
+def _tool_span(
+    event: dict[str, Any], run_id: str, attempt_id: str, trace: str, parent: str
+) -> dict[str, Any] | None:
+    part = _dict(event.get("part"))
+    state = _dict(part.get("state"))
+    call_id = str(part.get("callID") or part.get("id") or "")
+    tool = str(part.get("tool") or "unknown")
+    if not call_id:
+        return None
+    status = str(state.get("status") or "running")
+    times = _dict(state.get("time"))
+    start_ms = times.get("start") or event.get("timestamp")
+    end_ms = times.get("end")
+    started_at = _iso(start_ms) or now()
+    finished_at = _iso(end_ms) or (now() if status in ("completed", "error") else None)
+    duration = _duration(start_ms, end_ms, times.get("elapsed"))
+    arguments = _dict(state.get("input"))
+    output = _text(state.get("output"))
+    error = _text(state.get("error"))
+    attributes: dict[str, Any] = {
+        "tool": tool,
+        "call_id": call_id,
+        "arguments_hash": digest(arguments) if arguments else None,
+        "arguments_keys": sorted(arguments)[:40],
+        "title": redact(str(state.get("title") or part.get("title") or ""))[:300],
+        "output_hash": hashlib.sha256(output.encode("utf-8")).hexdigest() if output else None,
+        "output_chars": len(output),
+        "output_excerpt": redact(output)[:600],
+        "error": redact(error)[:600] if error else None,
+    }
+    return {
+        "kind": "tool",
+        "name": f"tool.{tool}",
+        "span_id": span_id(f"{attempt_id}:{call_id}"),
+        "parent_span_id": parent,
+        "trace_id": trace,
+        "run_id": run_id,
+        "attempt_id": attempt_id,
+        "started_at": started_at,
+        "finished_at": finished_at,
+        "duration_ms": duration,
+        "status": "error" if status == "error" else status,
+        "attributes": attributes,
+    }
+
+
+def parse_kilo_events(
+    stdout: str, *, run_id: str, attempt_id: str, trace: str, parent: str
+) -> dict[str, Any]:
+    tokens = empty_tokens()
+    cost = empty_cost()
+    model: str | None = None
+    provider: str | None = None
+    finish_reason: str | None = None
+    spans: list[dict[str, Any]] = []
+    tools: dict[str, dict[str, Any]] = {}
+    errors: list[str] = []
+    for line in stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        kind = event.get("type")
+        if kind == "step_finish":
+            part = _dict(event.get("part"))
+            part_tokens = _tokens(part.get("tokens"))
+            tokens = merge_tokens(tokens, part_tokens)
+            amount = _number(part.get("cost"))
+            if part.get("cost") is not None:
+                cost = merge_cost(
+                    cost, {"amount": amount, "currency": "USD", "captured": True, "sources": 1}
+                )
+            model_info = _dict(part.get("model"))
+            if model_info.get("modelID"):
+                model = str(model_info.get("modelID"))
+            if model_info.get("providerID"):
+                provider = str(model_info.get("providerID"))
+            finish_reason = str(part.get("reason") or finish_reason or "")
+            times = _dict(part.get("time"))
+            start_ms = times.get("start") or event.get("timestamp")
+            end_ms = times.get("end")
+            duration = _duration(start_ms, end_ms, times.get("elapsed"))
+            spans.append(
+                {
+                    "kind": "model",
+                    "name": "model.step",
+                    "span_id": span_id(f"{attempt_id}:model:{part.get('id') or len(spans) + 1}"),
+                    "parent_span_id": parent,
+                    "trace_id": trace,
+                    "run_id": run_id,
+                    "attempt_id": attempt_id,
+                    "started_at": _iso(start_ms) or now(),
+                    "finished_at": _iso(end_ms) or now(),
+                    "duration_ms": duration,
+                    "status": "ok",
+                    "attributes": {
+                        "provider": str(model_info.get("providerID") or ""),
+                        "model": str(model_info.get("modelID") or ""),
+                        "finish_reason": str(part.get("reason") or ""),
+                        "tokens": part_tokens,
+                        "cost": {
+                            "amount": amount,
+                            "currency": "USD",
+                            "captured": part.get("cost") is not None,
+                        },
+                        "generation_id": part.get("generationID"),
+                    },
+                }
+            )
+        elif kind == "tool_use":
+            span = _tool_span(event, run_id, attempt_id, trace, parent)
+            if span:
+                call_id = span["attributes"]["call_id"]
+                previous = tools.get(call_id)
+                if (
+                    previous is None
+                    or span["attributes"].get("output_hash")
+                    or span["status"] == "error"
+                ):
+                    tools[call_id] = span
+        elif kind == "error":
+            error = event.get("error")
+            if isinstance(error, dict):
+                error = error.get("message") or json.dumps(error)
+            errors.append(redact(str(error))[:1000])
+    spans.extend(tools.values())
+    return {
+        "tokens": tokens,
+        "cost": cost,
+        "model": model,
+        "provider": provider,
+        "finish_reason": finish_reason,
+        "spans": spans,
+        "tool_calls": len(tools),
+        "errors": errors,
+    }
+
+
+def record_spans(project: dict[str, Any], spans: list[dict[str, Any]]) -> int:
+    for span in spans:
+        append_span(project, span)
+    return len(spans)
+
+
+def _pct(value: float | None, numerator: int, denominator: int) -> dict[str, Any]:
+    if not denominator:
+        return {"value": None, "numerator": 0, "denominator": 0, "status": "not_recorded"}
+    return {
+        "value": round(float(value or 0), 4),
+        "numerator": numerator,
+        "denominator": denominator,
+        "status": "recorded",
+    }
+
+
+def _not_recorded(reason: str) -> dict[str, Any]:
+    return {"value": None, "status": "not_recorded", "reason": reason}
+
+
+def _stage_totals(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    rows: dict[str, dict[str, Any]] = {}
+    for run in runs:
+        stage = str(run.get("stage") or "unknown")
+        row = rows.setdefault(
+            stage,
+            {"runs": 0, "duration_ms": 0, "tokens": empty_tokens(), "cost": empty_cost()},
+        )
+        row["runs"] += 1
+        row["duration_ms"] += _int(run.get("duration_ms"))
+        row["tokens"] = merge_tokens(row["tokens"], run.get("tokens"))
+        row["cost"] = merge_cost(row["cost"], run.get("cost"))
+    return dict(sorted(rows.items()))
+
+
+def _model_totals(attempts: list[dict[str, Any]]) -> dict[str, Any]:
+    rows: dict[str, dict[str, Any]] = {}
+    for attempt in attempts:
+        key = f"{attempt.get('provider') or 'unknown'}/{attempt.get('model') or 'unknown'}"
+        row = rows.setdefault(key, {"attempts": 0, "tokens": empty_tokens(), "cost": empty_cost()})
+        row["attempts"] += 1
+        row["tokens"] = merge_tokens(row["tokens"], attempt.get("tokens"))
+        row["cost"] = merge_cost(row["cost"], attempt.get("cost"))
+    return dict(sorted(rows.items()))
+
+
+def metrics(project: dict[str, Any]) -> dict[str, Any]:
+    runs = list(project.get("runs", []))
+    attempts = list(project.get("attempts", []))
+    steps = list((project.get("autonomy") or {}).get("steps", []))
+    finished = [step for step in steps if step.get("status") in ("complete", "failed")]
+    succeeded = [step for step in finished if step.get("status") == "complete"]
+    verification = [run for run in runs if run.get("step_kind") == "verification"]
+    first_pass = [
+        run
+        for run in verification
+        if run.get("status") == "complete" and _int(run.get("attempts")) == 1
+    ]
+    attempted = [run for run in runs if _int(run.get("attempts")) > 0]
+    rework = [run for run in attempted if _int(run.get("attempts")) > 1]
+    latencies: list[float] = []
+    for step in steps:
+        if not step.get("approved_at") or not step.get("created_at"):
+            continue
+        try:
+            created = datetime.fromisoformat(str(step["created_at"]))
+            approved_at = datetime.fromisoformat(str(step["approved_at"]))
+        except ValueError:
+            continue
+        latencies.append(max(0.0, (approved_at - created).total_seconds()))
+    events = []
+    try:
+        events = read_jsonl(Path(project["root"]) / ".forge" / "events.jsonl")
+    except ForgeError:
+        events = []
+    rejected = sum(1 for event in events if event.get("type") == "autonomy.step.rejected")
+    approved = sum(1 for step in steps if step.get("approved_at"))
+    decisions = approved + rejected
+    cost_total = empty_cost()
+    tokens_total = empty_tokens()
+    for run in runs:
+        cost_total = merge_cost(cost_total, run.get("cost"))
+        tokens_total = merge_tokens(tokens_total, run.get("tokens"))
+    return {
+        "step_success_rate": _pct(
+            len(succeeded) / len(finished) if finished else None, len(succeeded), len(finished)
+        ),
+        "first_pass_verification_rate": _pct(
+            len(first_pass) / len(verification) if verification else None,
+            len(first_pass),
+            len(verification),
+        ),
+        "rework_rate": _pct(
+            len(rework) / len(attempted) if attempted else None, len(rework), len(attempted)
+        ),
+        "cost_per_stage": _stage_totals(runs),
+        "time_per_stage": {stage: row["duration_ms"] for stage, row in _stage_totals(runs).items()},
+        "approval_latency_seconds": _pct(
+            sum(latencies) / len(latencies) if latencies else None, len(latencies), len(latencies)
+        ),
+        "approval_reversal_rate": _pct(
+            rejected / decisions if decisions else None, rejected, decisions
+        ),
+        "escaped_defects": _not_recorded("requires post-release defect data"),
+        "spec_coverage": _not_recorded("requires requirement-to-test mapping"),
+        "mutation_score": _not_recorded("requires mutation-testing evidence"),
+        "total": {
+            "runs": len(runs),
+            "attempts": len(attempts),
+            "tokens": tokens_total,
+            "cost": cost_total,
+        },
+    }
+
+
+def summary(project: dict[str, Any], limit: int = 8) -> dict[str, Any]:
+    runs = list(project.get("runs", []))
+    active = [run for run in runs if run.get("status") == "running"]
+    result = metrics(project)
+    result.update(
+        {
+            "ok": True,
+            "active_run": active[-1]["id"] if active else None,
+            "recent_runs": [_summary_run(run) for run in runs[-limit:]],
+        }
+    )
+    return result
+
+
+def view(
+    project: dict[str, Any],
+    *,
+    show_cost: bool = False,
+    show_traces: bool = False,
+    limit: int = 50,
+) -> dict[str, Any]:
+    runs = list(project.get("runs", []))[-limit:]
+    attempts = list(project.get("attempts", []))[-limit:]
+    result = {
+        "ok": True,
+        "project_id": project.get("id", "unknown"),
+        "project": project["name"],
+        "schema_version": project.get("schema_version"),
+        "telemetry": str(telemetry_file(project)),
+        "summary": {
+            "runs": len(project.get("runs", [])),
+            "attempts": len(project.get("attempts", [])),
+            "spans": len(read_jsonl(telemetry_file(project))),
+        },
+        "runs": [_summary_run(run) for run in runs],
+        "attempts": [_summary_attempt(row) for row in attempts],
+        "metrics": metrics(project),
+    }
+    if show_cost:
+        result["cost"] = {
+            "by_stage": _stage_totals(runs),
+            "by_model": _model_totals(attempts),
+        }
+    if show_traces:
+        result["traces"] = read_jsonl(telemetry_file(project))[-limit:]
+    return result
+
+
+def render(data: dict[str, Any]) -> str:
+    summary_row = data.get("summary") or {}
+    metrics_row = data.get("metrics") or {}
+    lines = [
+        f"Telemetry: {summary_row.get('runs', 0)} runs, {summary_row.get('attempts', 0)} attempts, "
+        f"{summary_row.get('spans', 0)} spans",
+    ]
+    total = metrics_row.get("total") or {}
+    tokens = total.get("tokens") or empty_tokens()
+    cost = total.get("cost") or empty_cost()
+    lines.append(
+        f"Tokens: {tokens.get('input', 0)} in / {tokens.get('output', 0)} out / "
+        f"{tokens.get('reasoning', 0)} reasoning / {tokens.get('cache_read', 0)} cached"
+    )
+    lines.append(
+        f"Cost: ${float(cost.get('amount') or 0):.6f} "
+        f"({'captured' if cost.get('captured') else 'not captured'})"
+    )
+    lines.append("Metrics:")
+    for key in (
+        "step_success_rate",
+        "first_pass_verification_rate",
+        "rework_rate",
+        "approval_latency_seconds",
+        "approval_reversal_rate",
+    ):
+        row = metrics_row.get(key) or {}
+        value = row.get("value")
+        lines.append(
+            f"  {key}: {value if value is not None else row.get('reason', 'not recorded')}"
+        )
+    lines.append("Recent runs:")
+    rows = data.get("runs") or []
+    if not rows:
+        lines.append("  no runs recorded")
+    for row in rows:
+        lines.append(
+            f"  {row.get('id')} {row.get('stage')}/{row.get('step_kind')} "
+            f"{row.get('status')} {row.get('duration_ms') or 0}ms "
+            f"{row.get('attempts') or 0} attempts trace={row.get('trace_id')}"
+        )
+    cost_rows = (data.get("cost") or {}).get("by_stage") or {}
+    if cost_rows:
+        lines.append("Cost by stage:")
+        for stage, row in cost_rows.items():
+            lines.append(
+                f"  {stage}: ${float((row.get('cost') or {}).get('amount') or 0):.6f}, "
+                f"{row.get('duration_ms') or 0}ms"
+            )
+    traces = data.get("traces") or []
+    if traces:
+        lines.append("Traces:")
+        for span in traces[-20:]:
+            lines.append(
+                f"  {span.get('trace_id')} {span.get('name')} {span.get('status')} "
+                f"{span.get('duration_ms') or 0}ms"
+            )
+    return "\n".join(lines)
+
+
+def migrate_defaults(project: dict[str, Any]) -> None:
+    project.setdefault("runs", [])
+    project.setdefault("attempts", [])
+    project.setdefault("approvals", [])
+    project.setdefault("evidence_packets", [])
+    project.setdefault("releases", [])
+    project.setdefault("deployments", [])

@@ -16,6 +16,16 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Run telemetry: every run, attempt, model step and tool call is recorded in `.forge/telemetry.jsonl`
+  with a trace ID, duration, tokens, cost, outcome and error; run/attempt lifecycle is mirrored into
+  the hash-chained event log and project state.
+- `forge telemetry <project> --cost --traces --json` and a Telemetry tab in the web inspector report
+  step success, first-pass verification, rework, approval latency and reversal, cost and time per
+  stage, and mark escaped defects, spec coverage and mutation score as not recorded until data exists.
+- `forge migrate <project> --dry-run` previews a schema migration; schema 4 adds runs, attempts,
+  approvals, evidence packets, releases and deployments with a versioned backup.
+- Kilo `step_finish` tokens and cost and `tool_use` spans are parsed from `kilo run --format json`;
+  fields the executor does not emit are marked not captured rather than estimated.
 - Approval card: `forge run next <project>` renders risk, acts-on scope, planned changes, working-tree
   diff headline, commands, evidence, policy, honest budget state, expiry and recovery; `--json` keeps
   the full structured card.

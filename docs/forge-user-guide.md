@@ -67,6 +67,8 @@ The response contains:
 forge run next "Biashara"
 forge review diff "Biashara" --step <step-id>
 forge review evidence "Biashara" --step <step-id>
+forge telemetry "Biashara" --cost --traces
+forge migrate "Biashara" --dry-run
 forge run "Biashara" --action approve --step <step-id> --card-hash <card-hash>
 forge run "Biashara" --action reject --step <step-id> --reason "Needs rework"
 ```
@@ -80,6 +82,11 @@ headline, commands, evidence, policy, budget state, 30-minute approval expiry an
 `forge review diff` shows the real working-tree patch and `forge review evidence` shows the artifact,
 evidence, security, browser, verification and gate packet. Add `--json` to keep the full structure.
 The diff is a preview and may include changes unrelated to the step.
+
+Each run records a trace ID, attempts, tokens, cost, model and tool spans, and errors. Inspect them
+with `forge telemetry` or the inspector's Telemetry tab. Metrics cover step success, first-pass
+verification, rework, approval latency and reversal, and cost and time per stage. Manual runs and
+executors that do not emit token or cost fields are marked `captured: false`, never estimated.
 
 Executor settings:
 
@@ -347,6 +354,9 @@ forge artifact "Biashara" --action approve --artifact <artifact-id>
 Artifacts are stored as immutable versions under `.forge/artifacts/<stage>/<key>/vN/`. The registry records hashes, validation, provenance and approval.
 
 The **Artifacts** tab in the Run Inspector opens every artifact in the browser, including HTML, PDF, SVG, PNG, JSON, CSV and Markdown.
+
+The **Telemetry** tab shows recent runs and attempts, token and cost totals, cost by stage, and the
+recorded metrics from `/api/telemetry`.
 
 ## 14. Web and desktop inspectors
 

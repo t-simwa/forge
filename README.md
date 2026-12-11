@@ -50,6 +50,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Repository intelligence** | 500 buildable repositories plus relevant outside-top-500 supplements. |
 | **Step-approved autonomy** | A resumable runbook for research, questions, implementation, artifacts, repository, CI, release, deploy, evidence, gate and advance. Every step requires approval. |
 | **Approval card** | Shows the action, risk, acts-on scope, planned changes, working-tree diff, commands, evidence, policy, budget state, expiry and recovery; `forge review` exposes diff and evidence. |
+| **Run telemetry** | Every run, attempt, model step and tool call gets a trace ID with duration, tokens, cost, outcome and error; `forge telemetry` and the web inspector report successes, rework, approval latency and cost per stage. |
 | **Task-graph TDD** | Each delivery task runs in an isolated git worktree through red, green, independent review, commit and merge. |
 | **Private GitHub delivery** | Creates private repositories, ships changes through reviewed pull requests, enforces a green `verify` check and merge queue, and enables secret scanning, push protection and Dependabot. |
 | **Stack-aware delivery** | Detects Python, Node, Go, Rust, Java, .NET or generic projects and generates the matching CI, Docker and validation baseline. |
@@ -188,6 +189,8 @@ public publishing and cloud deployment.
 | `forge next` | Show research request, question batches and navigator |
 | `forge run` | Present the step card, approve, reject or inspect the autonomous runbook |
 | `forge review` | Show the working-tree diff or the evidence packet for a step |
+| `forge telemetry` | Show run, attempt and span telemetry with tokens, cost and metrics |
+| `forge migrate` | Preview or apply a state schema migration with a backup |
 | `forge stack` | Detect the stack or write the CI/Docker baseline |
 | `forge github` | Check, create, sync or publish the private repository |
 | `forge validate` | Run the stack-aware validation commands |
@@ -230,8 +233,9 @@ forge desktop --project "Acme Books"
 
 Open `http://127.0.0.1:8766/`. The dashboard is derived from the Forge event log and always shows
 the current stage, gate, research progress, question batches, approval step and next action. Approve
-or reject the current step directly from the inspector. The Kilo todo list is not used for Forge
-stages.
+or reject the current step directly from the inspector. The **Telemetry** tab shows recent runs and
+attempts, token and cost totals, per-stage cost, and success, first-pass, rework and approval
+metrics. The Kilo todo list is not used for Forge stages.
 
 ## State layout
 
@@ -239,6 +243,7 @@ stages.
 <project>/.forge/
   project.json
   events.jsonl          hash-chained append-only history
+  telemetry.jsonl       run, attempt, model and tool spans
   state/checkpoints/
   stages/<stage>/
   spec/

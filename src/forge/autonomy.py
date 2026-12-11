@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from . import agent, browser, card, github, stacks, toolchain, verification
+from . import agent, browser, card, github, stacks, telemetry, toolchain, verification
 from . import evidence as evidence_store
 from . import security as security_engine
 from . import tasks as task_engine
@@ -620,7 +620,14 @@ def _run_agent(
     cwd: Path | None = None,
 ) -> dict[str, Any]:
     result = agent.run_prompt(
-        project, step["id"], prompt, step["title"], cwd=cwd, kind=step["kind"]
+        project,
+        step["id"],
+        prompt,
+        step["title"],
+        cwd=cwd,
+        kind=step["kind"],
+        run_id=step.get("run_id"),
+        trace_step_id=step["id"],
     )
     step["result"] = {
         k: v for k, v in result.items() if k not in ("stdout_excerpt", "stderr_excerpt")
@@ -1123,7 +1130,15 @@ def _repair(project: dict[str, Any], step: dict[str, Any], error: str) -> None:
         task_engine.repair(project, step, error)
         return
     prompt = _repair_prompt(project, step, stage, error)
-    result = agent.run_prompt(project, step["id"], prompt, f"Repair {step['title']}", kind="repair")
+    result = agent.run_prompt(
+        project,
+        step["id"],
+        prompt,
+        f"Repair {step['title']}",
+        kind="repair",
+        run_id=step.get("run_id"),
+        trace_step_id=step["id"],
+    )
     step["result"] = {
         k: v for k, v in result.items() if k not in ("stdout_excerpt", "stderr_excerpt")
     }
@@ -1191,8 +1206,33 @@ def approve(
         "card_hash": scope["card_hash"],
         "scope": scope,
     }
+    previous_status = step["status"]
     step["status"] = "running"
     step["error"] = None
+    run = None
+    if execute:
+        existing = None
+        if previous_status == "awaiting_execution" and step.get("run_id"):
+            existing = next(
+                (row for row in project.get("runs", []) if row.get("id") == step.get("run_id")),
+                None,
+            )
+        if existing is not None and existing.get("status") == "awaiting_execution":
+            run = telemetry.resume_run(project, existing)
+        else:
+            run = telemetry.start_run(
+                project,
+                step,
+                approval={
+                    "id": approval["id"],
+                    "reviewer": reviewer,
+                    "card_hash": scope["card_hash"],
+                    "packet_hash": packet["sha256"],
+                    "commit": scope["commit"],
+                    "tree_hash": scope["tree_hash"],
+                    "artifacts": scope["artifacts"],
+                },
+            )
     save_project(project)
     errors: list[str] = []
     try:
@@ -1215,6 +1255,14 @@ def approve(
         if errors:
             step["status"] = "failed"
             step["error"] = " | ".join(errors)[-4000:]
+            if run is not None:
+                telemetry.finish_run(
+                    project,
+                    run,
+                    status="failed",
+                    outcome="error",
+                    error=step["error"],
+                )
             auto["history"].append(
                 {
                     "step": step["id"],
@@ -1233,11 +1281,23 @@ def approve(
             save_project(project)
             checkpoint(project)
             raise ForgeError(step["error"], "step_failed") from None
+    except Exception as exc:
+        if run is not None and run.get("status") != "failed":
+            telemetry.finish_run(
+                project,
+                run,
+                status="failed",
+                outcome="exception",
+                error=str(exc),
+            )
+        raise
     if isinstance(result, dict) and result.get("status") == "manual":
         step["status"] = "awaiting_execution"
         auto["history"].append(
             {"step": step["id"], "kind": step["kind"], "status": "awaiting_execution", "at": now()}
         )
+        if run is not None:
+            telemetry.finish_run(project, run, status="awaiting_execution", outcome="manual")
         save_project(project)
         checkpoint(project)
         return {
@@ -1245,15 +1305,22 @@ def approve(
             "step": step,
             "execution": "manual",
             "prompt": result.get("prompt"),
+            "run": telemetry.run_summary(run) if run is not None else None,
             "message": "Approve the step again after running the prompt with an agent.",
         }
     if isinstance(result, dict) and result.get("status") == "awaiting_answers":
         step["status"] = "awaiting_approval"
+        if run is not None:
+            telemetry.finish_run(
+                project, run, status="awaiting_answers", outcome="awaiting_answers"
+            )
         save_project(project)
         return {"ok": True, "step": step, "execution": "awaiting_answers", **result}
     step["status"] = "complete"
     step["completed_at"] = now()
     step["result"] = result
+    if run is not None:
+        telemetry.finish_run(project, run, status="complete", outcome="complete")
     auto["history"].append(
         {"step": step["id"], "kind": step["kind"], "status": "complete", "at": now()}
     )
@@ -1265,7 +1332,13 @@ def approve(
     )
     save_project(project)
     checkpoint(project)
-    return {"ok": True, "step": step, "result": result, "next": present(project)["step"]}
+    return {
+        "ok": True,
+        "step": step,
+        "result": result,
+        "run": telemetry.run_summary(run) if run is not None else None,
+        "next": present(project)["step"],
+    }
 
 
 def reject(project: dict[str, Any], step_id: str, reason: str) -> dict[str, Any]:

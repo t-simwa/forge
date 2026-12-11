@@ -58,7 +58,7 @@ def create_project(
         raise ForgeError(f"project already exists at {root}", "exists")
     stages = [s.id for s in STAGES]
     project = {
-        "schema_version": 3,
+        "schema_version": 4,
         "id": new_id("prj"),
         "slug": slugify(name),
         "name": name.strip(),
@@ -99,6 +99,12 @@ def create_project(
             "history": [],
         },
         "policy": policy.defaults(),
+        "runs": [],
+        "attempts": [],
+        "approvals": [],
+        "evidence_packets": [],
+        "releases": [],
+        "deployments": [],
     }
     root.mkdir(parents=True, exist_ok=True)
     for directory in (

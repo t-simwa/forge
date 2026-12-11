@@ -180,6 +180,8 @@ def _run_phase_agent(
         f"{task['title']} / {phase}",
         cwd=cwd,
         kind=f"task-{phase}",
+        run_id=step.get("run_id"),
+        trace_step_id=step["id"],
     )
     if result.get("status") == "manual":
         return {
@@ -585,6 +587,8 @@ def repair(project: dict[str, Any], step: dict[str, Any], error: str) -> None:
         f"Repair {task['title']}",
         cwd=worktree,
         kind="task-repair",
+        run_id=step.get("run_id"),
+        trace_step_id=step["id"],
     )
     if result.get("status") != "manual" and not result.get("ok"):
         raise ForgeError("task repair agent failed", "task_repair")

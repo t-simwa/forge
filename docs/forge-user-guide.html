@@ -59,6 +59,8 @@ forge idea &quot;Internal billing tool&quot; --name &quot;Billing&quot; --root &
 <pre><code class="language-powershell">forge run next &quot;Biashara&quot;
 forge review diff &quot;Biashara&quot; --step &lt;step-id&gt;
 forge review evidence &quot;Biashara&quot; --step &lt;step-id&gt;
+forge telemetry &quot;Biashara&quot; --cost --traces
+forge migrate &quot;Biashara&quot; --dry-run
 forge run &quot;Biashara&quot; --action approve --step &lt;step-id&gt; --card-hash &lt;card-hash&gt;
 forge run &quot;Biashara&quot; --action reject --step &lt;step-id&gt; --reason &quot;Needs rework&quot;
 </code></pre>
@@ -70,6 +72,10 @@ headline, commands, evidence, policy, budget state, 30-minute approval expiry an
 <code>forge review diff</code> shows the real working-tree patch and <code>forge review evidence</code> shows the artifact,
 evidence, security, browser, verification and gate packet. Add <code>--json</code> to keep the full structure.
 The diff is a preview and may include changes unrelated to the step.</p>
+<p>Each run records a trace ID, attempts, tokens, cost, model and tool spans, and errors. Inspect them
+with <code>forge telemetry</code> or the inspector's Telemetry tab. Metrics cover step success, first-pass
+verification, rework, approval latency and reversal, and cost and time per stage. Manual runs and
+executors that do not emit token or cost fields are marked <code>captured: false</code>, never estimated.</p>
 <p>Executor settings:</p>
 <pre><code class="language-powershell">forge run &quot;Biashara&quot; --action settings --executor kilo
 forge run &quot;Biashara&quot; --action settings --executor manual
@@ -272,6 +278,8 @@ forge artifact &quot;Biashara&quot; --action approve --artifact &lt;artifact-id&
 </code></pre>
 <p>Artifacts are stored as immutable versions under <code>.forge/artifacts/&lt;stage&gt;/&lt;key&gt;/vN/</code>. The registry records hashes, validation, provenance and approval.</p>
 <p>The <strong>Artifacts</strong> tab in the Run Inspector opens every artifact in the browser, including HTML, PDF, SVG, PNG, JSON, CSV and Markdown.</p>
+<p>The <strong>Telemetry</strong> tab shows recent runs and attempts, token and cost totals, cost by stage, and the
+recorded metrics from <code>/api/telemetry</code>.</p>
 <h2>14. Web and desktop inspectors</h2>
 <p>Start the local web inspector once per session:</p>
 <pre><code class="language-powershell">forge serve --project &quot;Biashara&quot;

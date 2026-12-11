@@ -16,6 +16,7 @@ from . import (
     policy,
     stacks,
     supply_chain,
+    telemetry,
     toolchain,
 )
 from . import evidence as evidence_store
@@ -41,8 +42,10 @@ from .delivery import plan as plan_delivery
 from .delivery import record_evidence, task_action
 from .docs import build as build_docs
 from .lifecycle import STAGE_INDEX, advance, ensure_stage_state, navigator, stage_def
+from .migrations import migration_plan
 from .questioning import answer as record_answer
 from .questioning import batches, record_recommendations
+from .registry import get as registry_get
 from .registry import list_projects, rebuild
 from .repo_intel import export_matrix, record_decision
 from .repo_intel import query as repo_query
@@ -63,6 +66,7 @@ from .state import (
     manifest,
     next_action,
     pause,
+    project_file,
     resolve_project,
     resume,
     save_project,
@@ -848,6 +852,39 @@ def cmd_review(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     raise ForgeError("review view must be diff or evidence", "review_view")
 
 
+def cmd_telemetry(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    return telemetry.view(
+        project,
+        show_cost=args.cost,
+        show_traces=args.traces,
+        limit=args.limit,
+    )
+
+
+def cmd_migrate(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    if args.path:
+        root = Path(args.path)
+    elif args.project:
+        root = Path(registry_get(config, args.project)["root"])
+    else:
+        raise ForgeError("migrate requires a project or --path", "project")
+    raw = read_json(project_file(root), None)
+    if not isinstance(raw, dict):
+        raise ForgeError(f"no project state at {root}", "project")
+    report = migration_plan(raw)
+    if args.dry_run:
+        return {"ok": True, "dry_run": True, **report}
+    project, _root = resolve(args, config)
+    return {
+        "ok": True,
+        "dry_run": False,
+        "schema_version": project.get("schema_version"),
+        "migrations": project.get("migrations", []),
+        "backup": report["backup"] if report["would_change"] else None,
+    }
+
+
 def cmd_policy(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
     kind = args.kind
@@ -1328,6 +1365,20 @@ def parser() -> argparse.ArgumentParser:
         y.add_argument("--step")
         y.set_defaults(func=cmd_review)
 
+    x = sub.add_parser("telemetry")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--cost", action="store_true", help="include cost breakdowns")
+    x.add_argument("--traces", action="store_true", help="include recent spans")
+    x.add_argument("--limit", type=int, default=50)
+    x.set_defaults(func=cmd_telemetry)
+
+    x = sub.add_parser("migrate")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--dry-run", action="store_true")
+    x.set_defaults(func=cmd_migrate)
+
     x = sub.add_parser("github")
     x.add_argument("project", nargs="?")
     x.add_argument("--path")
@@ -1469,6 +1520,8 @@ def main() -> int:
         if not args.json and args.func is cmd_review:
             renderer = card.render_diff if args.view == "diff" else card.render_evidence
             text = renderer(result)
+        if not args.json and args.func is cmd_telemetry:
+            text = telemetry.render(result)
 
         emit(result, args.json, text)
 

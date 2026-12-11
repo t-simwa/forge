@@ -62,6 +62,18 @@ def test_server_status_and_projects(forge: Forge, project: tuple[dict, Path]) ->
         preview = artifacts["artifacts"][0]["preview_url"]
         with urllib.request.urlopen(f"http://127.0.0.1:{port}{preview}", timeout=5) as response:
             assert response.status == 200
+        with urllib.request.urlopen(
+            f"http://127.0.0.1:{port}/api/telemetry?project={data['project']['id']}&cost=1",
+            timeout=5,
+        ) as response:
+            telemetry = json.loads(response.read())
+        assert telemetry["ok"] is True
+        assert telemetry["summary"]["runs"] == 0
+        assert "step_success_rate" in telemetry["metrics"]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as response:
+            page = response.read().decode("utf-8")
+        assert "tabTelemetry" in page
+        assert "/api/telemetry" in page
         request = urllib.request.Request(
             f"http://127.0.0.1:{port}/api/run",
             data=json.dumps({"action": "next"}).encode(),

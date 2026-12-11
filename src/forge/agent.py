@@ -4,10 +4,11 @@ import json
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
-from . import policy, sandbox, verification
+from . import policy, sandbox, telemetry, verification
 from .core import ForgeError, now, redact
 
 
@@ -64,6 +65,8 @@ def run_prompt(
     timeout: int = 3600,
     cwd: Path | None = None,
     kind: str = "implementation",
+    run_id: str | None = None,
+    trace_step_id: str | None = None,
 ) -> dict[str, Any]:
     path = write_prompt(project, step_id, prompt)
     profile = policy.profile_for(kind)
@@ -89,7 +92,41 @@ def run_prompt(
     approval_path.write_text(json.dumps(approval, indent=2), encoding="utf-8")
     agent_env["KILO_PERMISSION"] = json.dumps(rules)
     mode = executor(project)
+    run = next((row for row in project.get("runs", []) if row.get("id") == run_id), None)
+    if run is None and run_id:
+        raise ForgeError(f"unknown run: {run_id}", "telemetry_run")
+    if run is None:
+        run = telemetry.start_run(
+            project,
+            {
+                "id": trace_step_id or step_id,
+                "kind": kind,
+                "stage": project.get("current_stage"),
+                "title": title,
+            },
+            approval={"id": approval["hash"], "source": "agent"},
+        )
+    tracing_step = trace_step_id or step_id
+    began = time.monotonic()
+    attempt = telemetry.start_attempt(
+        project,
+        run,
+        step_id=tracing_step,
+        kind=kind,
+        executor=mode,
+        prompt=prompt,
+        title=title,
+        cwd=str(run_root),
+    )
     if mode == "manual" or (mode == "auto" and kilo_command() is None):
+        attempt_done = telemetry.finish_attempt(
+            project,
+            run,
+            attempt,
+            status="manual",
+            outcome="manual",
+            duration_ms=int((time.monotonic() - began) * 1000),
+        )
         return {
             "status": "manual",
             "ok": False,
@@ -100,9 +137,22 @@ def run_prompt(
             "approvals": str(approval_path),
             "message": "Manual executor selected. Run the prompt with an agent, then approve the step again.",
             "timestamp": now(),
+            "run_id": run["id"],
+            "attempt_id": attempt_done["id"],
+            "trace_id": run["trace_id"],
+            "telemetry": telemetry_summary(run, attempt_done),
         }
     executable = kilo_command()
     if not executable:
+        telemetry.finish_attempt(
+            project,
+            run,
+            attempt,
+            status="failed",
+            outcome="agent_unavailable",
+            duration_ms=int((time.monotonic() - began) * 1000),
+            error="Kilo CLI is not available",
+        )
         raise ForgeError(
             "Kilo CLI is not available; set FORGE_EXECUTOR=manual or install Kilo",
             "agent_unavailable",
@@ -123,6 +173,7 @@ def run_prompt(
         instruction,
     ]
     started = now()
+    raw_stdout = ""
     try:
         result = subprocess.run(
             _windows_command(command),
@@ -136,12 +187,42 @@ def run_prompt(
             check=False,
         )
         code = result.returncode
-        stdout = redact(result.stdout)
-        stderr = redact(result.stderr)
+        raw_stdout = result.stdout or ""
+        stdout = redact(raw_stdout)
+        stderr = redact(result.stderr or "")
     except subprocess.TimeoutExpired:
         code = 124
         stdout = ""
+        raw_stdout = ""
         stderr = f"agent timed out after {timeout}s"
+    parsed = telemetry.parse_kilo_events(
+        raw_stdout,
+        run_id=run["id"],
+        attempt_id=attempt["id"],
+        trace=run["trace_id"],
+        parent=attempt["span_id"],
+    )
+    telemetry.record_spans(project, parsed["spans"])
+    status = "complete" if code == 0 and not parsed["errors"] else "failed"
+    error_text = stderr.strip()
+    if parsed["errors"]:
+        error_text = " | ".join([error_text, *parsed["errors"]]).strip(" |")
+    attempt_done = telemetry.finish_attempt(
+        project,
+        run,
+        attempt,
+        status=status,
+        outcome="complete" if status == "complete" else ("timeout" if code == 124 else "error"),
+        duration_ms=int((time.monotonic() - began) * 1000),
+        tokens=parsed["tokens"],
+        cost=parsed["cost"],
+        model=parsed["model"],
+        provider=parsed["provider"],
+        exit_code=code,
+        error=error_text,
+        tool_calls=parsed["tool_calls"],
+        span_count=len(parsed["spans"]),
+    )
     log = workspace(project, step_id) / "logs" / "agent.log"
     log.write_text(
         json.dumps(
@@ -157,6 +238,9 @@ def run_prompt(
                 "sandbox": str(run_root),
                 "approval": approval["hash"],
                 "approval_rules": rules,
+                "run_id": run["id"],
+                "attempt_id": attempt_done["id"],
+                "trace_id": run["trace_id"],
             },
             indent=2,
         ),
@@ -165,8 +249,8 @@ def run_prompt(
     if real_before is not None:
         sandbox.assert_unchanged(project, real_before)
     return {
-        "status": "complete" if code == 0 else "failed",
-        "ok": code == 0,
+        "status": status,
+        "ok": status == "complete",
         "exit_code": code,
         "prompt": str(path),
         "log": str(log),
@@ -177,6 +261,26 @@ def run_prompt(
         "stdout_excerpt": stdout[-4000:],
         "stderr_excerpt": stderr[-4000:],
         "timestamp": now(),
+        "run_id": run["id"],
+        "attempt_id": attempt_done["id"],
+        "trace_id": run["trace_id"],
+        "telemetry": telemetry_summary(run, attempt_done),
+    }
+
+
+def telemetry_summary(run: dict[str, Any], attempt: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "run_id": run["id"],
+        "attempt_id": attempt["id"],
+        "trace_id": run["trace_id"],
+        "status": attempt["status"],
+        "model": attempt.get("model"),
+        "provider": attempt.get("provider"),
+        "tokens": attempt.get("tokens"),
+        "cost": attempt.get("cost"),
+        "duration_ms": attempt.get("duration_ms"),
+        "tool_calls": attempt.get("tool_calls"),
+        "spans": attempt.get("spans"),
     }
 
 

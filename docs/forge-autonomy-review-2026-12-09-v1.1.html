@@ -81,7 +81,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
     <div><b>Prepared for</b><br>Ted Simwa</div>
     <div><b>Version</b><br>1.1</div>
     <div><b>Scope</b><br>Architecture, autonomy, identity, evaluation, security, delivery, operations and Kilo UX</div>
-    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 11 December checkpoint: 73 tests, full local verify</div>
+    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 11 December checkpoint: 76 tests, full local verify</div>
   </div>
   <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit.</div>
 </section>
@@ -163,13 +163,13 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 </tr>
 <tr>
 <td>Implementation status</td>
-<td>F-01 through F-10 delivered. F-11 onward remains open.</td>
+<td>F-01 through F-11 delivered. F-12 and evaluation remain open.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="sec-impl">Implementation status — 11 December 2026</h2>
 <p>This addendum records what has been implemented since the 9 December 2026 review. It preserves the original audit as the baseline and adds the checkpoint that matters for the decision: which P0 controls now exist, how they are enforced, and what is still open.</p>
-<blockquote><strong>Checkpoint.</strong> F-01 through F-10 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 73 tests, package build and the history secret scan. This is a material improvement, not a v1.0 declaration: F-11 onward, telemetry, evaluation and deployment proof remain open.</blockquote>
+<blockquote><strong>Checkpoint.</strong> F-01 through F-11 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 76 tests, package build and the history secret scan. This is a material improvement, not a v1.0 declaration: F-12 evaluation, deployment proof and external observability export remain open.</blockquote>
 <h3>Checkpoint summary</h3>
 <table class="checkpoint">
 <thead>
@@ -255,9 +255,9 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <tr>
 <td>F-11</td>
 <td>Run and attempt telemetry</td>
-<td><span class="status open">Open</span></td>
-<td>Step state and logs exist; no complete run/attempt telemetry model</td>
-<td>OpenTelemetry and FinOps remain future work</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/telemetry.py</code>; run, attempt, model and tool spans with trace IDs, duration, tokens, cost, model, prompt version, tool argument/output hashes, outcome and error in <code>.forge/telemetry.jsonl</code>; schema 4 runs/attempts; <code>forge telemetry</code>, <code>forge migrate --dry-run</code> and the inspector Telemetry tab</td>
+<td><code>tests/test_telemetry.py</code>, <code>tests/test_ui.py</code>, <code>tests/test_cli_flow.py</code>; Kilo <code>step_finish</code> tokens and cost parsed from JSON events, absent fields marked not captured</td>
 </tr>
 <tr>
 <td>F-12</td>
@@ -298,21 +298,26 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <h3>F-10 — Approval card</h3>
 <p><code>src/forge/card.py</code> projects the current step into one decision card. It derives a risk tier from the step kind (publish and deploy are critical; implementation, verification, repository, CI and gate are high), and shows what the step acts on (root, branch, commit, workspace and working-tree state), planned task or artifact targets, the working-tree diff headline, the commands that will run, required evidence and its current status, the policy profile with write scope, network, secrets and violations, and the approval scope.</p>
 <p><code>forge run next &lt;project&gt;</code> now renders that card as readable text while preserving the full structure under <code>--json</code>. <code>forge review diff &lt;project&gt; --step &lt;id&gt;</code> shows the real working-tree patch, stat and untracked files, explicitly labelled as a preview that may include unrelated changes. <code>forge review evidence &lt;project&gt; --step &lt;id&gt;</code> shows artifact status, recorded evidence, security controls, browser journey, verification verdict, gate binding and release supply-chain verification. The existing <code>forge policy &lt;project&gt; --step &lt;id&gt;</code> remains the policy explanation surface.</p>
-<p>Approval is still single-use and expires after 30 minutes. The approval now records the displayed card hash, commit, tree hash and artifact hashes in its scope alongside the step id and kind, and refuses a mismatched card hash so a changed card cannot be approved silently. The inspector renders the same card in the Run tab with Approve, Reject, Diff and Evidence controls; review uses the same API path as the CLI. Budget is deliberately reported as <em>not tracked</em>: Forge knows the executor, repair attempts, workers and spend policy but has no token, cost or elapsed-time telemetry yet, so the card does not invent those numbers. This closes F-10 and G-49/G-50 without claiming the F-11 telemetry work.</p>
+<p>Approval is still single-use and expires after 30 minutes. The approval now records the displayed card hash, commit, tree hash and artifact hashes in its scope alongside the step id and kind, and refuses a mismatched card hash so a changed card cannot be approved silently. The inspector renders the same card in the Run tab with Approve, Reject, Diff and Evidence controls; review uses the same API path as the CLI. Budget reports the executor, repair attempts, workers and spend policy, and the card now links to run telemetry rather than inventing a number the engine has not recorded. This closes F-10 and G-49/G-50.</p>
+<h3>F-11 — Run and attempt telemetry</h3>
+<p><code>src/forge/telemetry.py</code> gives every approved run a run span, every agent invocation an attempt span, and every model step and completed or failed tool call its own child span. Spans share a generated trace ID and record duration, tokens, cost, provider, model, prompt version, tool arguments hash, output hash, status, outcome and error. The run and attempt lifecycle is persisted in the project state and mirrored into the hash-chained event log, so telemetry is durable without a new service.</p>
+<p>The executor parses <code>kilo run --format json</code> events directly: <code>step_finish</code> supplies the model, finish reason, token breakdown and cost, and <code>tool_use</code> supplies the tool name, arguments, result and timing. Raw spans are appended to <code>.forge/telemetry.jsonl</code>. Fields the executor does not emit, and every manual run, are recorded as <code>captured: false</code> rather than estimated.</p>
+<p>Schema 4 adds <code>runs</code>, <code>attempts</code>, <code>approvals</code>, <code>evidence_packets</code>, <code>releases</code> and <code>deployments</code> with an idempotent, forward-only migration, a versioned backup and <code>forge migrate &lt;project&gt; --dry-run</code>. Legacy approvals are carried forward with a <code>legacy</code> marker. Existing step state is not rewritten.</p>
+<p><code>forge telemetry &lt;project&gt; --cost --traces</code> reports run totals, recent runs, tokens and cost by stage and model, and metrics derived from real data: step success, first-pass verification, rework, approval latency, approval reversal, cost and time per stage. Escaped defects, spec coverage and mutation score are reported as <code>not_recorded</code> until their evidence exists. The web inspector adds a Telemetry tab over <code>GET /api/telemetry</code>. This closes F-11; OpenTelemetry export, external FinOps reconciliation and the evaluation harness remain open.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>
 <li><strong>Security and release evidence are part of the runbook.</strong> <code>toolchain.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>autonomy.py</code>, <code>delivery.py</code> and <code>cli.py</code> were updated so security and supply-chain evidence are stage gates, verifier inputs and recorded evidence sources rather than side commands.</li>
-<li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card and the 73-test suite.</li>
+<li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card, run telemetry and the 76-test suite.</li>
 </ul>
 <h3>What this changes in the audit</h3>
 <p>The original findings remain the correct description of the 9 December baseline, but their status is now mixed:</p>
 <ul>
 <li><strong>Substantially addressed:</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-09 and A-14.</li>
-<li><strong>Partially addressed:</strong> A-07 and A-12. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist; mutation, accessibility and performance do not, and the attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
-<li><strong>Still open:</strong> A-08 context plane, A-10 observability and evaluation, A-11 UX stage, A-13 deployment proof, A-15 parallel workers, A-17 tool-led artifacts beyond security, A-18 brownfield, A-19 extensions and A-20 portfolio state.</li>
+<li><strong>Partially addressed:</strong> A-07, A-10 and A-12. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, and run/attempt/model/tool telemetry with cost and metrics is recorded locally; mutation, accessibility, performance, external OpenTelemetry export and the evaluation harness do not, and the attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
+<li><strong>Still open:</strong> A-08 context plane, A-11 UX stage, A-13 deployment proof, A-15 parallel workers, A-17 tool-led artifacts beyond security, A-18 brownfield, A-19 extensions and A-20 portfolio state.</li>
 </ul>
-<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings and prove a release with real artifacts and commit-bound provenance. It still cannot demonstrate deployment and rollback or cost/telemetry bounds, but it now shows a full decision card for every step.</p>
+<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings and prove a release with real artifacts and commit-bound provenance. It still cannot demonstrate deployment and rollback or an evaluation baseline, but it now shows a full decision card for every step and records run, attempt, model and tool telemetry with cost.</p>
 <h3>Verification snapshot</h3>
 <table>
 <thead>
@@ -371,7 +376,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <li>release, and inspect the project in a web or desktop UI.</li>
 </ul>
 <p>That is a real foundation. It is not yet the product described in the goal: a system that can produce a complete software product to a professional standard, end to end, with the same rigour a senior team applies.</p>
-<blockquote><strong>Implementation checkpoint — 11 December 2026.</strong> F-01 through F-10 are now implemented on <code>main</code>: evidence packets, an independent verifier, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, browser verification and the approval card. The suite has 73 passing tests and the full local verify passes. The limitations described below remain the correct baseline for the original review; where a gap has been closed, the implementation addendum after Document control records the new state.</blockquote>
+<blockquote><strong>Implementation checkpoint — 11 December 2026.</strong> F-01 through F-11 are now implemented on <code>main</code>: evidence packets, an independent verifier, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, browser verification, the approval card and run/attempt telemetry. The suite has 76 passing tests and the full local verify passes. The limitations described below remain the correct baseline for the original review; where a gap has been closed, the implementation addendum after Document control records the new state.</blockquote>
 <p>The central gap is not “more autonomy.” It is <strong>independence and specificity</strong>:</p>
 <ol>
 <li>The agent that writes the code also writes the tests and often judges the result.</li>

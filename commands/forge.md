@@ -85,6 +85,8 @@ Inspect before approval:
 forge review diff <project> --step <step-id>
 forge review evidence <project> --step <step-id>
 forge policy <project> --step <step-id>
+forge telemetry <project> --cost --traces
+forge migrate <project> --dry-run
 ```
 
 `forge review diff` shows the real working-tree patch and says explicitly that it is a preview that
@@ -94,7 +96,9 @@ verification.
 
 Present the card to the user and ask for approval. Do not execute a step without approval. Approval
 is single-use, expires after 30 minutes and is bound to the card hash, commit, tree and artifact
-hashes shown.
+hashes shown. Every run records a trace ID, attempts, tokens, cost, model and tool spans; inspect
+it with `forge telemetry <project> --cost --traces` or the inspector's Telemetry tab. Cost is only
+shown when the executor emits it; manual runs are marked not captured.
 
 After approval:
 
