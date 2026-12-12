@@ -314,7 +314,7 @@ def verify_gate(project: dict[str, Any], stage: str) -> dict[str, Any]:
         result["supply_chain"] = supply
         result["errors"].extend(supply["errors"])
     if stage in HIGH_RISK_STAGES:
-        from . import context
+        from . import context, mutation
 
         architecture = context.check(project)
         result["architecture"] = architecture
@@ -326,6 +326,11 @@ def verify_gate(project: dict[str, Any], stage: str) -> dict[str, Any]:
                     for row in (architecture.get("violations") or [])[:5]
                 )
             )
+        mutation_report = mutation.check(project, write=False)
+        result["mutation"] = mutation_report
+        if mutation_report["status"] in ("failed", "error"):
+            details = "; ".join(str(row) for row in mutation_report.get("errors", [])[:5])
+            result["errors"].append(f"mutation testing failed: {details or 'threshold not met'}")
     result["ok"] = not result["errors"]
     return result
 

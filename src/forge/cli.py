@@ -1072,6 +1072,18 @@ def cmd_security(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": report["ok"], **report}
 
 
+def cmd_mutation(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    stage = args.stage or project["current_stage"]
+    report = toolchain.mutation_scan(project, stage)
+    if args.record:
+        entries = toolchain.record_mutation(project, stage, report)
+        save_project(project)
+        checkpoint(project)
+        report["evidence"] = entries
+    return {"ok": report["ok"], **report}
+
+
 def cmd_supply_chain(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
     stage = args.stage or "release"
@@ -1126,6 +1138,7 @@ def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
                 "command": "forge context <project> --action find --query <symbol>",
             },
             {"label": "Run deterministic security gates", "command": "forge security <project>"},
+            {"label": "Measure mutation score", "command": "forge mutation <project>"},
             {"label": "Open the desktop inspector", "command": "forge desktop --project <project>"},
             {"label": "Explore lifecycle", "command": "forge doctor --json"},
             {"label": "Repository intelligence", "command": "forge repo --summary --json"},
@@ -1587,6 +1600,13 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--iac", action="store_true")
     x.add_argument("--record", action="store_true")
     x.set_defaults(func=cmd_security)
+
+    x = sub.add_parser("mutation")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--stage")
+    x.add_argument("--record", action="store_true")
+    x.set_defaults(func=cmd_mutation)
 
     x = sub.add_parser("supply-chain")
     x.add_argument("project", nargs="?")

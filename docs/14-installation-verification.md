@@ -49,7 +49,7 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 98 passed |
+| `python -m pytest` | 110 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Package build | wheel and sdist |

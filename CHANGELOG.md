@@ -18,6 +18,14 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Mutation testing: `src/forge/mutation.py` and `forge mutation` measure whether tests catch
+  deterministic AST-seeded faults in critical Python modules declared in `mutation.json`. The
+  baseline runs first, comparison/boolean/arithmetic/negation/boolean-constant mutants run in an
+  isolated copy, and the score fails below the configured threshold (default 75%). The report is
+  written to `.forge/mutation/report.json`, `--record` stores `mutation` evidence, telemetry reports
+  the latest score, and the verifier, gate and advanced gate enforce the result. No rules means a
+  clean skip; an invalid rule file, unmatched module, missing test command or failing baseline is an
+  error.
 - Architecture invariants: `src/forge/context.py` builds a deterministic import graph and
   `forge invariant` evaluates declared module boundaries, allow-lists and acyclic dependencies.
   High-risk gates and independent verification fail on a violation, and `--record` stores the

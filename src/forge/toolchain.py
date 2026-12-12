@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import context, policy
+from . import context, mutation, policy
 from . import security as security_engine
 from .core import ForgeError, file_digest, now, redact
 from .delivery import record_evidence
@@ -337,6 +337,44 @@ def security_gate(
     result["findings"] = report.get("findings") or []
     result["evidence"] = entries
     return result
+
+
+def mutation_scan(project: dict[str, Any], stage: str) -> dict[str, Any]:
+    return mutation.check(project)
+
+
+def record_mutation(
+    project: dict[str, Any], stage: str, report: dict[str, Any]
+) -> list[dict[str, Any]]:
+    state = ensure_stage_state(project, stage)
+    state["evidence"] = [row for row in state.get("evidence", []) if row.get("kind") != "mutation"]
+    state["last_mutation"] = {
+        "ok": report.get("ok"),
+        "status": report.get("status"),
+        "score": report.get("score"),
+        "threshold": report.get("threshold"),
+        "killed": report.get("killed"),
+        "survived": report.get("survived"),
+        "total": report.get("total"),
+        "modules": report.get("critical_modules"),
+        "at": now(),
+    }
+    if report.get("status") == "skipped":
+        return []
+    entry = record_evidence(
+        project,
+        stage,
+        {
+            "command": "forge mutation",
+            "cwd": project["root"],
+            "exit_code": 0 if report.get("ok") else 1,
+            "stdout": json.dumps(report, indent=2)[:8000],
+            "stderr": "; ".join(report.get("errors") or [])[:4000],
+            "kind": "mutation",
+            "duration_ms": report.get("duration_ms", 0),
+        },
+    )
+    return [entry]
 
 
 def browser_check(

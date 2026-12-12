@@ -264,6 +264,7 @@ def validate_result(
     security: dict[str, Any] | None = None,
     browser: dict[str, Any] | None = None,
     architecture: dict[str, Any] | None = None,
+    mutation: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     errors: list[str] = []
     verdict = str(result.get("verdict", "")).lower()
@@ -306,6 +307,18 @@ def validate_result(
         if architecture.get("errors"):
             details = "; ".join(filter(None, [details, *architecture["errors"][:5]]))
         errors.append(f"architecture invariants failed: {details or 'rule violation'}")
+    if mutation and (mutation.get("ok") is False or mutation.get("status") in ("failed", "error")):
+        details = "; ".join(str(row) for row in (mutation.get("errors") or [])[:5])
+        score = mutation.get("score")
+        threshold = mutation.get("threshold")
+        if (
+            mutation.get("status") == "failed"
+            and score is not None
+            and threshold is not None
+            and not mutation.get("errors")
+        ):
+            details = f"score {float(score):.2%} below {float(threshold):.0%}; {details}"
+        errors.append(f"mutation testing failed: {details or 'threshold not met'}")
     return {
         "ok": not errors,
         "errors": errors,
@@ -332,5 +345,16 @@ def validate_result(
             "violations": len((architecture or {}).get("violations") or []),
             "cycles": len((architecture or {}).get("cycles") or []),
             "errors": (architecture or {}).get("errors") or [],
+        },
+        "mutation": {
+            "status": (mutation or {}).get("status", "skipped"),
+            "ok": bool((mutation or {}).get("ok", True)),
+            "score": (mutation or {}).get("score"),
+            "threshold": (mutation or {}).get("threshold"),
+            "killed": (mutation or {}).get("killed", 0),
+            "survived": (mutation or {}).get("survived", 0),
+            "total": (mutation or {}).get("total", 0),
+            "modules": (mutation or {}).get("critical_modules") or [],
+            "errors": (mutation or {}).get("errors") or [],
         },
     }

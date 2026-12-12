@@ -353,7 +353,34 @@ configuration, non-source, unknown or missing-test inputs. The task green phase 
 through `toolchain.run_tests`, while graph completion runs the full suite once as integration
 evidence. `forge validate --changed` exposes the same path for manual checks.
 
-## 4.13 Failure handling
+## 4.13 Mutation testing
+
+`src/forge/mutation.py` measures whether the tests catch deliberate logic faults in declared
+critical Python modules. A project opts in with `mutation.json` at the root or under `.forge/`:
+
+```json
+{
+  "critical_modules": ["src/billing/pricing.py", "src/auth/*.py"],
+  "threshold": 0.75,
+  "max_mutants": 50,
+  "test_command": ["python", "-m", "pytest", "-q"]
+}
+```
+
+Forge copies the project to a temporary workspace, runs the baseline test command, then applies
+deterministic AST mutants one at a time: comparisons, boolean operators, arithmetic operators,
+negations and boolean constants. A mutant is killed when the test command exits non-zero or times
+out. The score is killed divided by total, and the run fails when it is below the configured
+threshold. The reported file is `.forge/mutation/report.json`; `forge mutation --record` stores it
+as `mutation` evidence.
+
+The check is skipped when no rules are declared. A declared but invalid configuration, an unmatched
+critical module, a missing test command or a failing baseline is an error, not a silent pass.
+`verification.validate_result`, `delivery.gate` and `evidence.verify_gate` enforce the report, and
+telemetry records the latest score instead of `not_recorded`. This closes F-17 for Python modules;
+other stacks remain unsupported explicitly.
+
+## 4.14 Failure handling
 
 - Atomic write: temp file, flush, rename.
 - Event append: single writer, fsync, hash chain.
@@ -362,6 +389,6 @@ evidence. `forge validate --changed` exposes the same path for manual checks.
 - Corrupt index: rebuild from event log.
 - Corrupt event log: stop, surface integrity error, never silently truncate.
 
-## 4.14 Deployment
+## 4.15 Deployment
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately. No server is required. A local web view can be added later without changing the domain model.

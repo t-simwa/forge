@@ -75,8 +75,8 @@ forge run "Biashara" --action reject --step <step-id> --reason "Needs rework"
 
 The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
 publish, deploy, evidence, gate and advance in order. Verification also runs a real browser journey
-when the app can be started and checks declared architecture invariants. No step executes without
-approval.
+when the app can be started, checks declared architecture invariants and enforces mutation thresholds
+for critical modules. No step executes without approval.
 
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
@@ -86,8 +86,9 @@ The diff is a preview and may include changes unrelated to the step.
 
 Each run records a trace ID, attempts, tokens, cost, model and tool spans, and errors. Inspect them
 with `forge telemetry` or the inspector's Telemetry tab. Metrics cover step success, first-pass
-verification, rework, approval latency and reversal, and cost and time per stage. Manual runs and
-executors that do not emit token or cost fields are marked `captured: false`, never estimated.
+verification, rework, approval latency and reversal, cost and time per stage, and the latest mutation
+score when mutation evidence exists. Manual runs and executors that do not emit token or cost fields
+are marked `captured: false`, never estimated.
 
 Executor settings:
 
@@ -115,6 +116,7 @@ forge invariant "Biashara" --stage build --record
 forge context "Biashara" --action find --query <symbol>
 forge context "Biashara" --action impact --changed <path>
 forge context "Biashara" --action handoff --write
+forge mutation "Biashara" --stage build --record
 forge supply-chain "Biashara" --stage release --record
 forge browser "Biashara" --stage build --record
 ```
@@ -333,6 +335,35 @@ Agent, autonomy and verification prompts receive the compact brief. Each step wo
 a changed file into the affected test files; task green phases use it, and the full suite runs once
 at integration. `forge validate --changed <path>` runs the same selection manually, while `--full`
 forces the complete suite.
+
+### Mutation testing
+
+Mutation testing checks whether the tests actually catch faulty logic in the modules that matter
+most. Declare those modules in `mutation.json` at the project root or under `.forge/`:
+
+```json
+{
+  "critical_modules": ["src/billing/pricing.py", "src/auth/*.py"],
+  "threshold": 0.75,
+  "max_mutants": 50,
+  "test_command": ["python", "-m", "pytest", "-q"]
+}
+```
+
+```powershell
+forge --json mutation "Biashara" --stage build
+forge --json mutation "Biashara" --stage build --record
+```
+
+Forge copies the project, runs the baseline tests, then applies one deterministic AST mutant at a
+time: comparisons, boolean and arithmetic operators, negations and boolean constants. A mutant is
+killed when the test command fails or times out. The score is killed divided by total and must meet
+`threshold`; the default is 75%. The report is written to `.forge/mutation/report.json`, and
+`--record` stores a `mutation` evidence row.
+
+No rules means a clean skip. An invalid rule file, an unmatched module, a missing test command or a
+failing baseline is an error. The verifier, gate and advanced gate recheck the report, and telemetry
+shows the latest score. Python is supported; other stacks are rejected explicitly.
 
 Advance:
 

@@ -632,6 +632,32 @@ def _not_recorded(reason: str) -> dict[str, Any]:
     return {"value": None, "status": "not_recorded", "reason": reason}
 
 
+def _mutation_score(project: dict[str, Any]) -> dict[str, Any]:
+    from . import mutation
+
+    report = mutation.latest(project)
+    if not report:
+        return _not_recorded("requires mutation-testing evidence")
+    if report.get("status") == "skipped":
+        return _not_recorded(str(report.get("reason") or "mutation rules are not declared"))
+    if report.get("status") == "error":
+        return {
+            "value": None,
+            "status": "error",
+            "reason": "; ".join(str(row) for row in (report.get("errors") or [])[:5]),
+        }
+    return {
+        "value": report.get("score"),
+        "status": "recorded",
+        "threshold": report.get("threshold"),
+        "killed": report.get("killed"),
+        "survived": report.get("survived"),
+        "total": report.get("total"),
+        "passed": bool(report.get("ok")),
+        "modules": report.get("critical_modules") or [],
+    }
+
+
 def _stage_totals(runs: list[dict[str, Any]]) -> dict[str, Any]:
     rows: dict[str, dict[str, Any]] = {}
     for run in runs:
@@ -717,7 +743,7 @@ def metrics(project: dict[str, Any]) -> dict[str, Any]:
         ),
         "escaped_defects": _not_recorded("requires post-release defect data"),
         "spec_coverage": _not_recorded("requires requirement-to-test mapping"),
-        "mutation_score": _not_recorded("requires mutation-testing evidence"),
+        "mutation_score": _mutation_score(project),
         "total": {
             "runs": len(runs),
             "attempts": len(attempts),

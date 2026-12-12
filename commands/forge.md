@@ -262,6 +262,35 @@ Task green phases use `test-plan` to run affected tests; `forge validate <projec
 --changed <path>` runs the same selection manually, and `--full` forces the full suite. Graph
 completion always runs the full suite once as integration evidence.
 
+## Step 6d — Mutation testing
+
+Measure whether the tests catch deliberate logic faults in critical Python modules. Declare them in
+`mutation.json` at the project root or under `.forge/`:
+
+```json
+{
+  "critical_modules": ["src/billing/pricing.py", "src/auth/*.py"],
+  "threshold": 0.75,
+  "max_mutants": 50,
+  "test_command": ["python", "-m", "pytest", "-q"]
+}
+```
+
+```powershell
+forge --json mutation <project> --stage build
+forge --json mutation <project> --stage build --record
+```
+
+Forge copies the project to a temporary workspace, runs the baseline tests, applies deterministic
+AST mutants one at a time (comparisons, boolean and arithmetic operators, negations and boolean
+constants), and treats a non-zero or timed-out test run as a killed mutant. The score is killed
+divided by total; the run fails below `threshold`. The report is written to
+`.forge/mutation/report.json` and `--record` stores it as `mutation` evidence.
+
+No rules means a clean skip. An invalid rule file, an unmatched critical module, a missing test
+command or a failing baseline is an error. The verifier, gate and advanced gate recheck the result,
+and telemetry reports the latest score. Python is supported; other stacks are rejected explicitly.
+
 ## Step 7 — Repository, CI and release
 
 The `repository` step creates a private GitHub repository, pushes the baseline and applies:

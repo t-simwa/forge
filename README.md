@@ -208,6 +208,7 @@ public publishing and cloud deployment.
 | `forge invariant` | Build the code graph and check architecture boundaries, allow-lists and cycles |
 | `forge context` | Query symbols, docs, dependencies, decisions, impact, test plans and handoff; `index --write` persists them |
 | `forge security` | Run secret, SAST, SCA, licence and IaC gates; record JSON/SARIF evidence |
+| `forge mutation` | Measure the mutation score of declared critical Python modules and enforce the threshold |
 | `forge supply-chain` | Generate, record or verify the SBOM, JUnit, coverage and provenance attestation |
 | `forge browser` | Run a headless journey and record trace, console, accessibility and screenshot evidence |
 | `forge desktop` | Open the native desktop inspector |
@@ -257,6 +258,7 @@ metrics. The Kilo todo list is not used for Forge stages.
   project.json
   events.jsonl          hash-chained append-only history
   telemetry.jsonl       run, attempt, model and tool spans
+  mutation/report.json  latest mutation score and survivors
   state/checkpoints/
   stages/<stage>/
   spec/

@@ -29,13 +29,13 @@ Forge computes the next step for the current stage:
 | `questions` | Agent/user researches recommendations; the user answers. |
 | `implementation` | Task graph executes each task in an isolated worktree through red, green, review, commit and merge. |
 | `artifacts` | Agent writes every required artifact; Forge validates, versions and approves. |
-| `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; a real browser journey runs when an app is detected, and declared architecture invariants are checked against the code graph. Critical findings, a failed journey or an invariant violation block. |
+| `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; a real browser journey runs when an app is detected, declared architecture invariants are checked against the code graph, and mutation testing runs for declared critical modules. Critical findings, a failed journey, an invariant violation or a mutation score below threshold block. |
 | `repository` | Git init, private GitHub repo bootstrap, PR-only ruleset, secret scanning and Dependabot. |
 | `ci` | Stack-aware workflow, Dockerfile and ignore files; commit on a review branch, open a pull request and wait for approval plus green `verify`. |
 | `supply-chain` | Generate and record the CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the current commit; verify artifact hashes. |
 | `publish` | Require current supply-chain evidence, open and merge a reviewed release pull request, fast-forward `main`, tag the merged commit, push the tag and create the GitHub release with the evidence assets attached. |
 | `deploy` | Local Docker build when Docker is available; otherwise explicit skip evidence. |
-| `evidence` | Stack validation and deterministic security gates, or artifact audit for documentation stages. |
+| `evidence` | Stack validation, deterministic security gates and mutation testing for declared critical modules, or an artifact audit for documentation stages. |
 | `gate` | Gate passes only with approved artifacts and evidence. |
 | `advance` | Stage complete; checkpoint and move to the next stage. |
 
@@ -86,8 +86,9 @@ hash-chained `events.jsonl` and the project state (`runs`, `attempts`).
 | `forge migrate <project> --dry-run` | Preview the schema 4 defaults, missing keys and backup path |
 
 Metrics are computed from real telemetry: step success, first-pass verification, rework, approval
-latency, approval reversal, cost per stage and time per stage. Escaped defects, spec coverage and
-mutation score report `not_recorded` until their evidence exists. Manual runs and executors that do
+latency, approval reversal, cost per stage and time per stage. Mutation score is recorded from
+`.forge/mutation/report.json` when mutation evidence exists; escaped defects and spec coverage remain
+`not_recorded` until their evidence exists. Manual runs and executors that do
 not emit token or cost fields record `captured: false`; Forge never estimates them.
 
 The web inspector's Telemetry tab renders the same summary and calls `GET /api/telemetry`.
@@ -165,6 +166,7 @@ forge validate <project> --stage build --changed <path>
 forge context <project> --action docs --query <topic>
 forge context <project> --action handoff --write
 forge security <project> --stage build --record
+forge mutation <project> --stage build --record
 forge supply-chain <project> --stage release --record
 forge supply-chain <project> --stage release --verify
 forge browser <project> --stage build --record
@@ -275,6 +277,11 @@ forge policy <project> --kind research
   `architecture-invariants.json`; denied edges, allow-list violations, cycles or malformed rules fail
   `forge invariant` and the build-onward gate. The report is written to
   `.forge/architecture/report.json` and can be recorded as evidence with `--record`.
+- Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
+  the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
+  share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
+  be recorded as `mutation` evidence with `forge mutation --record`, and are rechecked by the gate,
+  advanced gate and verifier. No rules means a clean skip.
 
 ## GitHub and CI
 
@@ -327,7 +334,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 98 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 110 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

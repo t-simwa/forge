@@ -295,6 +295,14 @@ def _security_evidence(
     return report, entries
 
 
+def _mutation_evidence(
+    project: dict[str, Any], stage: Stage
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    report = toolchain.mutation_scan(project, stage.id)
+    entries = toolchain.record_mutation(project, stage.id, report)
+    return report, entries
+
+
 def _condition_done(project: dict[str, Any], step: dict[str, Any]) -> bool:
     stage = step["stage"]
     state = ensure_stage_state(project, stage)
@@ -863,8 +871,13 @@ def _execute_verification(
     architecture_entries: list[dict[str, Any]] = []
     if architecture_report.get("status") != "skipped":
         architecture_entries.append(context.record(project, stage.id, architecture_report))
+    mutation_report, mutation_entries = _mutation_evidence(project, stage)
     checked = verification.validate_result(
-        result, security_report, browser_report, architecture_report
+        result,
+        security_report,
+        browser_report,
+        architecture_report,
+        mutation_report,
     )
     state["verification"] = {
         "verdict": checked["verdict"],
@@ -872,6 +885,7 @@ def _execute_verification(
         "findings": checked["findings"],
         "security": checked["security"],
         "architecture": checked["architecture"],
+        "mutation": checked["mutation"],
         "browser": browser_report,
         "reviewer": result.get("reviewer", "independent-verifier"),
         "reviewed_at": result.get("reviewed_at", now()),
@@ -903,8 +917,15 @@ def _execute_verification(
         "verification": result,
         "security": security_report,
         "architecture": architecture_report,
+        "mutation": mutation_report,
         "browser": browser_report,
-        "evidence": [evidence_entry, *security_entries, *browser_entries, *architecture_entries],
+        "evidence": [
+            evidence_entry,
+            *security_entries,
+            *browser_entries,
+            *architecture_entries,
+            *mutation_entries,
+        ],
     }
 
 
@@ -1064,12 +1085,20 @@ def _execute_evidence(
                     ),
                     "security",
                 )
+            mutation_report, mutation_entries = _mutation_evidence(project, stage)
+            if not mutation_report.get("ok"):
+                raise ForgeError(
+                    "mutation gate failed: "
+                    + "; ".join(str(row) for row in (mutation_report.get("errors") or [])[:5]),
+                    "mutation",
+                )
             entry = _validate_artifacts(project, stage)
             return {
                 "ok": True,
-                "evidence": [entry, *security_entries],
+                "evidence": [entry, *security_entries, *mutation_entries],
                 "security": security_report,
-                "note": "No runnable validation commands; artifact audit and security scan recorded.",
+                "mutation": mutation_report,
+                "note": "No runnable validation commands; artifact audit, security scan and mutation report recorded.",
             }
         raise ForgeError(
             f"evidence validation failed: {', '.join(report.get('failed', []))}",
@@ -1086,11 +1115,19 @@ def _execute_evidence(
             ),
             "security",
         )
+    mutation_report, mutation_entries = _mutation_evidence(project, stage)
+    if not mutation_report.get("ok"):
+        raise ForgeError(
+            "mutation gate failed: "
+            + "; ".join(str(row) for row in (mutation_report.get("errors") or [])[:5]),
+            "mutation",
+        )
     return {
         "ok": True,
         "validation": report,
         "security": security_report,
-        "evidence": [*entries, *security_entries],
+        "mutation": mutation_report,
+        "evidence": [*entries, *security_entries, *mutation_entries],
     }
 
 
