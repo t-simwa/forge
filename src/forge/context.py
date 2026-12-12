@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import ast
+import contextlib
 import fnmatch
 import json
 import posixpath
 import re
+import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
-from .core import ForgeError, now, read_json, write_json
+from .core import ForgeError, atomic_write, now, read_json, write_json
 
 IGNORE = {
     ".git",
@@ -40,6 +43,52 @@ ROOT_PREFIXES = {"src", "lib", "app", "pkg"}
 CHECK_STAGES = {"build", "verification", "production", "release", "operate"}
 RULES_FILE = "architecture-invariants.json"
 SCHEMA_VERSION = 1
+DOC_SUFFIXES = {".md", ".markdown", ".rst", ".txt", ".html", ".htm"}
+DOC_IGNORE = set(IGNORE) | {"site-packages", ".idea", ".vscode"}
+MAX_DOC_BYTES = 1_000_000
+CONTEXT_SCHEMA_VERSION = 1
+STOPWORDS = {
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "by",
+    "for",
+    "from",
+    "in",
+    "is",
+    "it",
+    "of",
+    "on",
+    "or",
+    "that",
+    "the",
+    "this",
+    "to",
+    "with",
+}
+JS_SYMBOL_PATTERNS = [
+    (re.compile(r"\b(?:export\s+)?(?:default\s+)?class\s+([A-Za-z_$][\w$]*)"), "class"),
+    (
+        re.compile(r"\b(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)"),
+        "function",
+    ),
+    (
+        re.compile(
+            r"\b(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*"
+            r"(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>"
+        ),
+        "function",
+    ),
+    (
+        re.compile(r"\b(?:export\s+)?(?:interface|type|enum)\s+([A-Za-z_$][\w$]*)"),
+        "type",
+    ),
+]
+GO_SYMBOL_PATTERN = re.compile(r"^\s*(?:func|type)\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)", re.MULTILINE)
 JS_PATTERN = re.compile(r"(?:from\s*|require\s*\(\s*)['\"]([^'\"]+)['\"]", re.MULTILINE)
 GO_PATTERN = re.compile(r'import\s*(?:\((.*?)\)|"([^"]+)")', re.DOTALL)
 
@@ -477,3 +526,866 @@ def record(project: dict[str, Any], stage: str, report: dict[str, Any]) -> dict[
             "kind": "architecture",
         },
     )
+
+
+def _doc_files(root: Path) -> list[Path]:
+    result: list[Path] = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in DOC_SUFFIXES:
+            continue
+        try:
+            parts = path.relative_to(root).parts
+        except ValueError:
+            continue
+        if any(part in DOC_IGNORE for part in parts):
+            if ".forge" not in parts:
+                continue
+            index = parts.index(".forge")
+            if len(parts) <= index + 2 or parts[index + 1] not in {"artifacts", "docs"}:
+                continue
+        if path.stat().st_size > MAX_DOC_BYTES:
+            continue
+        result.append(path)
+    result.sort(key=lambda path: (".forge" in path.relative_to(root).parts, _rel(path, root)))
+    return result
+
+
+def _plain(text: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"^\s{0,3}#{1,6}\s*", "", text, flags=re.MULTILINE)
+    text = re.sub(r"[`*_>#|]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _headings(text: str, suffix: str) -> list[str]:
+    if suffix in {".html", ".htm"}:
+        values = re.findall(r"<h[1-6][^>]*>(.*?)</h[1-6]>", text, re.IGNORECASE | re.DOTALL)
+    elif suffix in {".md", ".markdown"}:
+        values = re.findall(r"^\s{0,3}#{1,6}\s+(.+?)\s*$", text, re.MULTILINE)
+    else:
+        values = []
+    result: list[str] = []
+    for value in values:
+        cleaned = _plain(value)
+        if cleaned and cleaned not in result:
+            result.append(cleaned[:160])
+    return result[:40]
+
+
+def _doc_title(path: Path, text: str, headings: list[str]) -> str:
+    if path.suffix.lower() in {".html", ".htm"}:
+        match = re.search(r"<title[^>]*>(.*?)</title>", text, re.IGNORECASE | re.DOTALL)
+        if match and _plain(match.group(1)):
+            return _plain(match.group(1))[:160]
+    if headings:
+        return headings[0]
+    return path.stem.replace("-", " ").replace("_", " ").strip()[:160]
+
+
+def _doc_index(project: dict[str, Any]) -> list[dict[str, Any]]:
+    root = Path(project["root"])
+    result: list[dict[str, Any]] = []
+    for path in _doc_files(root):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        suffix = path.suffix.lower()
+        headings = _headings(text, suffix)
+        rel = _rel(path, root)
+        result.append(
+            {
+                "path": rel,
+                "title": _doc_title(path, text, headings),
+                "headings": headings,
+                "summary": _plain(text)[:800],
+                "kind": suffix.lstrip("."),
+            }
+        )
+    return result
+
+
+def _terms(query: str) -> list[str]:
+    values = [item.lower() for item in re.findall(r"[A-Za-z0-9_]+", query)]
+    terms = [item for item in values if item not in STOPWORDS]
+    return terms or values
+
+
+def _doc_matches(path: Path, terms: list[str], limit: int = 4) -> list[dict[str, Any]]:
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    result: list[dict[str, Any]] = []
+    for number, line in enumerate(lines, start=1):
+        lowered = line.lower()
+        if any(term in lowered for term in terms):
+            result.append({"line": number, "text": line.strip()[:300]})
+            if len(result) >= limit:
+                break
+    return result
+
+
+def docs(project: dict[str, Any], query: str = "", limit: int = 25) -> dict[str, Any]:
+    terms = _terms(query) if query else []
+    rows: list[tuple[int, dict[str, Any]]] = []
+    for row in _doc_index(project):
+        score = 0
+        if terms:
+            title = str(row["title"]).lower()
+            headings = " ".join(row["headings"]).lower()
+            summary = str(row["summary"]).lower()
+            score += 3 * sum(title.count(term) for term in terms)
+            score += 2 * sum(headings.count(term) for term in terms)
+            score += sum(summary.count(term) for term in terms)
+            if not score:
+                continue
+        item = dict(row)
+        if terms:
+            item["matches"] = _doc_matches(Path(project["root"]) / row["path"], terms)
+        rows.append((score, item))
+    rows.sort(key=lambda pair: (-pair[0], pair[1]["path"]))
+    selected = [row for _, row in rows[: max(0, limit)]]
+    return {"query": query, "count": len(rows), "docs": selected}
+
+
+def _python_symbols(rel: str, text: str) -> list[dict[str, Any]]:
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    lines = text.splitlines()
+    result: list[dict[str, Any]] = []
+
+    def walk(body: list[ast.stmt], prefix: str, in_class: bool) -> None:
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                qualified = f"{prefix}.{node.name}" if prefix else node.name
+                if isinstance(node, ast.ClassDef):
+                    kind = "class"
+                elif in_class:
+                    kind = "method"
+                else:
+                    kind = "function"
+                raw = lines[node.lineno - 1].strip() if node.lineno <= len(lines) else ""
+                result.append(
+                    {
+                        "file": rel,
+                        "line": node.lineno,
+                        "name": node.name,
+                        "qualified": qualified,
+                        "kind": kind,
+                        "signature": raw[:300],
+                        "doc": (ast.get_docstring(node) or "").strip()[:300],
+                    }
+                )
+                walk(node.body, qualified, isinstance(node, ast.ClassDef))
+
+    walk(tree.body, "", False)
+    return result
+
+
+def _js_symbols(rel: str, text: str) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    seen: set[tuple[str, int]] = set()
+    for pattern, kind in JS_SYMBOL_PATTERNS:
+        for match in pattern.finditer(text):
+            line = text.count("\n", 0, match.start()) + 1
+            name = match.group(1)
+            if (name, line) in seen:
+                continue
+            seen.add((name, line))
+            result.append(
+                {
+                    "file": rel,
+                    "line": line,
+                    "name": name,
+                    "qualified": name,
+                    "kind": kind,
+                    "signature": text.splitlines()[line - 1].strip()[:300],
+                    "doc": "",
+                }
+            )
+    return result
+
+
+def _go_symbols(rel: str, text: str) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    for match in GO_SYMBOL_PATTERN.finditer(text):
+        line = text.count("\n", 0, match.start()) + 1
+        raw = text.splitlines()[line - 1].strip()
+        result.append(
+            {
+                "file": rel,
+                "line": line,
+                "name": match.group(1),
+                "qualified": match.group(1),
+                "kind": "type" if raw.startswith("type") else "function",
+                "signature": raw[:300],
+                "doc": "",
+            }
+        )
+    return result
+
+
+def _symbols_for_file(path: Path, root: Path) -> list[dict[str, Any]]:
+    text = path.read_text(encoding="utf-8", errors="replace")
+    rel = _rel(path, root)
+    if path.suffix == ".py":
+        return _python_symbols(rel, text)
+    if path.suffix in {".ts", ".tsx", ".js", ".jsx"}:
+        return _js_symbols(rel, text)
+    if path.suffix == ".go":
+        return _go_symbols(rel, text)
+    return []
+
+
+def _all_symbols(project: dict[str, Any]) -> list[dict[str, Any]]:
+    root = Path(project["root"])
+    result: list[dict[str, Any]] = []
+    for path in _source_files(root):
+        try:
+            result.extend(_symbols_for_file(path, root))
+        except OSError:
+            continue
+    result.sort(key=lambda row: (row["file"], row["line"], row["qualified"]))
+    return result
+
+
+def _symbol_score(row: dict[str, Any], query: str) -> int:
+    name = str(row["name"]).lower()
+    qualified = str(row["qualified"]).lower()
+    needle = query.lower()
+    if name == needle or qualified == needle:
+        return 0
+    if name.startswith(needle) or qualified.startswith(needle):
+        return 1
+    if needle in qualified:
+        return 2
+    return 3
+
+
+def find_symbol(project: dict[str, Any], query: str, limit: int = 20) -> dict[str, Any]:
+    needle = query.strip().lower()
+    if not needle:
+        raise ForgeError("symbol query is required", "context_query")
+    rows = [row for row in _all_symbols(project) if _symbol_score(row, needle) < 3]
+    rows.sort(key=lambda row: (_symbol_score(row, needle), row["file"], row["line"]))
+    return {"query": query, "count": len(rows), "symbols": rows[: max(0, limit)]}
+
+
+def _dependency(name: str, spec: str, manager: str, source: str) -> dict[str, str]:
+    return {"name": name, "spec": spec or "*", "manager": manager, "source": source}
+
+
+def _requirement(value: str) -> tuple[str, str] | None:
+    value = value.split(";", 1)[0].strip()
+    if not value or value.startswith(("#", "-", "git+", "http:", "https:")):
+        return None
+    match = re.match(r"^([A-Za-z0-9_.-]+)\s*(.*)$", value)
+    if not match:
+        return None
+    return match.group(1), match.group(2).strip() or "*"
+
+
+def _dependencies(project: dict[str, Any]) -> list[dict[str, str]]:
+    root = Path(project["root"])
+    rows: list[dict[str, str]] = []
+    pyproject = root / "pyproject.toml"
+    if pyproject.exists():
+        try:
+            data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            data = {}
+        project_table = data.get("project") if isinstance(data, dict) else None
+        dependencies = (
+            project_table.get("dependencies") if isinstance(project_table, dict) else None
+        )
+        if isinstance(dependencies, list):
+            for value in dependencies:
+                parsed = _requirement(str(value))
+                if parsed:
+                    rows.append(_dependency(parsed[0], parsed[1], "pip", "pyproject.toml"))
+    requirements = root / "requirements.txt"
+    if requirements.exists():
+        try:
+            lines = requirements.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            lines = []
+        for line in lines:
+            parsed = _requirement(line)
+            if parsed:
+                rows.append(_dependency(parsed[0], parsed[1], "pip", "requirements.txt"))
+    package = root / "package.json"
+    if package.exists():
+        try:
+            data = json.loads(package.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            data = {}
+        if isinstance(data, dict):
+            for section in (
+                "dependencies",
+                "devDependencies",
+                "peerDependencies",
+                "optionalDependencies",
+            ):
+                values = data.get(section)
+                if not isinstance(values, dict):
+                    continue
+                for name, spec in values.items():
+                    rows.append(_dependency(str(name), str(spec), "npm", "package.json"))
+    go_mod = root / "go.mod"
+    if go_mod.exists():
+        try:
+            text = go_mod.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        for match in re.finditer(r"^\s*([\w./-]+)\s+(v[\w.\-+]+)", text, re.MULTILINE):
+            rows.append(_dependency(match.group(1), match.group(2), "go", "go.mod"))
+    cargo = root / "Cargo.toml"
+    if cargo.exists():
+        try:
+            data = tomllib.loads(cargo.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            data = {}
+        if isinstance(data, dict):
+            for section in ("dependencies", "dev-dependencies", "build-dependencies"):
+                values = data.get(section)
+                if not isinstance(values, dict):
+                    continue
+                for name, spec in values.items():
+                    rendered = spec if isinstance(spec, str) else json.dumps(spec, sort_keys=True)
+                    rows.append(_dependency(str(name), rendered, "cargo", "Cargo.toml"))
+    unique: dict[tuple[str, str, str, str], dict[str, str]] = {}
+    for row in rows:
+        unique[(row["manager"], row["name"], row["spec"], row["source"])] = row
+    return [unique[key] for key in sorted(unique)]
+
+
+def _decision_rows(project: dict[str, Any]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for index, value in enumerate(project.get("decisions") or []):
+        if not isinstance(value, dict):
+            continue
+        row = {
+            "id": str(value.get("id") or f"decision-{index + 1}"),
+            "type": str(value.get("type") or "decision"),
+            "stage": value.get("stage"),
+            "at": value.get("at") or value.get("recorded_at"),
+            "summary": str(value.get("summary") or value.get("title") or ""),
+        }
+        if row["type"] == "recommendations":
+            questions = value.get("questions") or []
+            selected = value.get("selected") or value.get("answers") or []
+            row["questions"] = questions
+            row["selected"] = selected
+            row["summary"] = f"{len(questions)} recommendation question(s)"
+        elif row["type"] == "research_budget":
+            row["summary"] = (
+                f"research budget {value.get('status') or value.get('action') or ''}".strip()
+            )
+        elif not row["summary"]:
+            row["summary"] = row["type"]
+        rows.append(row)
+    for value in project.get("repo_decisions") or []:
+        if not isinstance(value, dict):
+            continue
+        rows.append(
+            {
+                "id": str(value.get("id") or "repo-decision"),
+                "type": "repository",
+                "stage": value.get("stage"),
+                "at": value.get("at"),
+                "summary": str(value.get("summary") or value.get("decision") or ""),
+                "path": value.get("path"),
+            }
+        )
+    root = Path(project["root"])
+    for path in sorted((root / "docs" / "decisions").glob("*")):
+        if not path.is_file() or path.suffix.lower() not in {".md", ".markdown"}:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        headings = _headings(text, path.suffix.lower())
+        rows.append(
+            {
+                "id": _rel(path, root),
+                "type": "adr",
+                "stage": None,
+                "at": None,
+                "summary": _doc_title(path, text, headings),
+                "excerpt": _plain(text)[:800],
+                "path": _rel(path, root),
+                "headings": headings,
+            }
+        )
+    rows.sort(key=lambda row: str(row.get("at") or ""), reverse=True)
+    return rows
+
+
+def decisions(project: dict[str, Any], query: str = "", limit: int = 20) -> dict[str, Any]:
+    rows = _decision_rows(project)
+    if query:
+        terms = _terms(query)
+        rows = [
+            row
+            for row in rows
+            if any(term in json.dumps(row, ensure_ascii=False).lower() for term in terms)
+        ]
+    return {"query": query, "count": len(rows), "decisions": rows[: max(0, limit)]}
+
+
+def index(project: dict[str, Any], write: bool = False) -> dict[str, Any]:
+    graph = build_graph(project)
+    symbols = _all_symbols(project)
+    docs_index = _doc_index(project)
+    dependencies = _dependencies(project)
+    decision_rows = _decision_rows(project)
+    data = {
+        "schema_version": CONTEXT_SCHEMA_VERSION,
+        "generated_at": now(),
+        "project": project.get("id"),
+        "root": project["root"],
+        "graph": {
+            "nodes": graph["nodes"],
+            "edges": graph["edges"],
+            "external": graph["external"],
+            "unresolved": graph["unresolved"],
+        },
+        "symbols": symbols,
+        "docs": docs_index,
+        "dependencies": dependencies,
+        "decisions": decision_rows,
+        "stats": {
+            "files": len(graph["nodes"]),
+            "edges": len(graph["edges"]),
+            "symbols": len(symbols),
+            "docs": len(docs_index),
+            "dependencies": len(dependencies),
+            "decisions": len(decision_rows),
+        },
+    }
+    result = {"ok": True, **data}
+    if write:
+        path = Path(project["root"]) / ".forge" / "context" / "index.json"
+        write_json(path, data)
+        result["path"] = str(path)
+    return result
+
+
+def _resolve_files(
+    root: Path, files: set[str], targets: list[str]
+) -> tuple[list[str], list[dict[str, Any]], list[str]]:
+    resolved: set[str] = set()
+    symbols: list[dict[str, Any]] = []
+    missing: list[str] = []
+    symbol_rows: list[dict[str, Any]] | None = None
+    for target in targets:
+        value = target.strip().replace("\\", "/")
+        if not value:
+            continue
+        path = Path(value)
+        if path.is_absolute():
+            with contextlib.suppress(ValueError):
+                value = path.resolve().relative_to(root.resolve()).as_posix()
+        value = posixpath.normpath(value)
+        if value in files:
+            resolved.add(value)
+            continue
+        matches = sorted(
+            candidate
+            for candidate in files
+            if candidate == value
+            or candidate.endswith("/" + value)
+            or value.endswith("/" + candidate)
+        )
+        if matches:
+            resolved.add(matches[0])
+            continue
+        if "::" in value:
+            file_part, symbol_part = value.split("::", 1)
+            file_matches = sorted(
+                candidate
+                for candidate in files
+                if candidate == file_part or candidate.endswith("/" + file_part)
+            )
+            if file_matches:
+                resolved.add(file_matches[0])
+                symbols.append({"target": target, "name": symbol_part, "file": file_matches[0]})
+                continue
+        if symbol_rows is None:
+            symbol_rows = _all_symbols({"root": str(root)})
+        found = [row for row in symbol_rows if _symbol_score(row, value) < 3]
+        if found:
+            for row in found:
+                resolved.add(str(row["file"]))
+                symbols.append({"target": target, **row})
+            continue
+        missing.append(target)
+    return sorted(resolved), symbols, missing
+
+
+def impact(
+    project: dict[str, Any],
+    targets: list[str] | None = None,
+    changed: list[str] | None = None,
+    depth: int = 3,
+) -> dict[str, Any]:
+    root = Path(project["root"]).resolve()
+    graph = build_graph(project)
+    files = {str(row["id"]) for row in graph["nodes"]}
+    combined = [*(targets or []), *(changed or [])]
+    starts, symbols, missing = _resolve_files(root, files, combined)
+    limit = max(0, min(int(depth), 12))
+    reverse: dict[str, list[str]] = {}
+    for edge in graph["edges"]:
+        target = str(edge["to"])
+        source = str(edge["from"])
+        if target in files and source in files:
+            reverse.setdefault(target, []).append(source)
+    for values in reverse.values():
+        values.sort()
+    affected: dict[str, int] = dict.fromkeys(starts, 0)
+    queue = [(start, 0) for start in starts]
+    while queue:
+        node, distance = queue.pop(0)
+        if distance >= limit:
+            continue
+        for parent in reverse.get(node, []):
+            if parent not in affected:
+                affected[parent] = distance + 1
+                queue.append((parent, distance + 1))
+    rows = [{"path": path, "depth": affected[path]} for path in sorted(affected)]
+    direct = sorted({parent for start in starts for parent in reverse.get(start, [])})
+    tests = []
+    for row in rows:
+        path = str(row["path"])
+        if any(hint in path.lower() for hint in ("test", "spec", "__tests__")):
+            tests.append(path)
+    return {
+        "ok": not missing,
+        "targets": starts,
+        "symbols": symbols,
+        "missing": missing,
+        "affected": rows,
+        "direct": direct,
+        "tests": tests,
+        "depth": limit,
+        "files": len(files),
+        "edges": len(graph["edges"]),
+    }
+
+
+def _changed_files(project: dict[str, Any]) -> list[str]:
+    root = Path(project["root"])
+    if not (root / ".git").exists():
+        return []
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if result.returncode != 0:
+        return []
+    paths: list[str] = []
+    for line in result.stdout.splitlines():
+        value = line[3:].strip() if len(line) > 3 else ""
+        if not value:
+            continue
+        if " -> " in value:
+            value = value.split(" -> ", 1)[1]
+        value = value.replace("\\", "/").strip('"')
+        if value:
+            paths.append(value)
+    return sorted(set(paths))
+
+
+def _artifact_rows(project: dict[str, Any], limit: int = 20) -> list[dict[str, Any]]:
+    path = Path(project["root"]) / ".forge" / "artifact-registry.json"
+    data = read_json(path, {})
+    rows = data.get("artifacts") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return []
+    result: list[dict[str, Any]] = []
+    for row in rows[-limit:]:
+        if not isinstance(row, dict):
+            continue
+        result.append(
+            {
+                "stage": row.get("stage"),
+                "key": row.get("key"),
+                "version": row.get("version"),
+                "status": row.get("status"),
+                "path": row.get("path"),
+            }
+        )
+    return result
+
+
+def _step_row(project: dict[str, Any], step_id: str | None) -> dict[str, Any] | None:
+    autonomy_state = project.get("autonomy") or {}
+    steps = autonomy_state.get("steps") or []
+    if not isinstance(steps, list):
+        return None
+    if step_id:
+        return next((row for row in steps if row.get("id") == step_id), None)
+    for row in steps:
+        if isinstance(row, dict) and row.get("status") not in {"complete", "done"}:
+            return row
+    return None
+
+
+def handoff(
+    project: dict[str, Any],
+    step_id: str | None = None,
+    changed: list[str] | None = None,
+    write: bool = True,
+) -> dict[str, Any]:
+    root = Path(project["root"])
+    step = _step_row(project, step_id)
+    files = list(changed) if changed is not None else _changed_files(project)
+    graph = build_graph(project)
+    docs_rows = _doc_index(project)[:20]
+    decision_rows = _decision_rows(project)[:20]
+    dependency_rows = _dependencies(project)[:40]
+    stage = project.get("current_stage")
+    state = (project.get("stages") or {}).get(stage, {}) if isinstance(stage, str) else {}
+    evidence = state.get("evidence") if isinstance(state, dict) else None
+    data = {
+        "schema_version": CONTEXT_SCHEMA_VERSION,
+        "generated_at": now(),
+        "project": {
+            "id": project.get("id"),
+            "name": project.get("name"),
+            "root": project["root"],
+            "stage": stage,
+            "profile": project.get("profile"),
+        },
+        "step": step,
+        "changed": files,
+        "graph": {
+            "files": len(graph["nodes"]),
+            "edges": len(graph["edges"]),
+            "external": graph["external"][:40],
+            "unresolved": graph["unresolved"][:40],
+        },
+        "symbols": _all_symbols(project)[:80],
+        "docs": docs_rows,
+        "decisions": decision_rows,
+        "dependencies": dependency_rows,
+        "artifacts": _artifact_rows(project),
+        "evidence": {
+            "count": len(evidence) if isinstance(evidence, list) else 0,
+        },
+        "queries": [
+            f"forge context --path {root} --action find --query <symbol>",
+            f"forge context --path {root} --action impact --changed <path>",
+            f"forge context --path {root} --action docs --query <topic>",
+            f"forge context --path {root} --action decision --query <topic>",
+        ],
+    }
+    markdown = render_handoff(data)
+    result: dict[str, Any] = {
+        "ok": True,
+        "path": None,
+        "json_path": None,
+        "markdown": markdown,
+        "data": data,
+    }
+    if write:
+        directory = root / ".forge" / "context"
+        directory.mkdir(parents=True, exist_ok=True)
+        json_path = directory / "handoff.json"
+        write_json(json_path, data)
+        markdown_path = directory / "handoff.md"
+        atomic_write(markdown_path, markdown)
+        result["path"] = str(markdown_path)
+        result["json_path"] = str(json_path)
+    return result
+
+
+def brief(
+    project: dict[str, Any],
+    stage: str | None = None,
+    step_id: str | None = None,
+    changed: list[str] | None = None,
+    limit: int = 12,
+) -> dict[str, Any]:
+    graph = build_graph(project)
+    step = _step_row(project, step_id)
+    current = stage or project.get("current_stage")
+    state = (project.get("stages") or {}).get(current, {}) if isinstance(current, str) else {}
+    evidence = state.get("evidence") if isinstance(state, dict) else None
+    return {
+        "project": project.get("name"),
+        "stage": current,
+        "step": step,
+        "changed": changed if changed is not None else _changed_files(project),
+        "graph": {
+            "files": len(graph["nodes"]),
+            "edges": len(graph["edges"]),
+            "external": graph["external"][:limit],
+            "unresolved": graph["unresolved"][:limit],
+        },
+        "symbols": _all_symbols(project)[: max(0, limit)],
+        "docs": _doc_index(project)[: max(0, limit)],
+        "decisions": _decision_rows(project)[: max(0, limit)],
+        "dependencies": _dependencies(project)[: max(0, limit)],
+        "artifacts": _artifact_rows(project, limit),
+        "evidence": {"count": len(evidence) if isinstance(evidence, list) else 0},
+        "queries": [
+            f"forge context --path {project['root']} --action find --query <symbol>",
+            f"forge context --path {project['root']} --action impact --changed <path>",
+            f"forge context --path {project['root']} --action docs --query <topic>",
+            f"forge context --path {project['root']} --action decision --query <topic>",
+        ],
+    }
+
+
+def _table(rows: list[dict[str, Any]], columns: list[tuple[str, str]]) -> list[str]:
+    if not rows:
+        return ["_None recorded._"]
+    lines = [
+        "| " + " | ".join(label for _, label in columns) + " |",
+        "| " + " | ".join("---" for _ in columns) + " |",
+    ]
+    for row in rows:
+        values = []
+        for key, _ in columns:
+            value = row.get(key)
+            text = "" if value is None else str(value)
+            values.append(text.replace("|", "\\|")[:180])
+        lines.append("| " + " | ".join(values) + " |")
+    return lines
+
+
+def render_handoff(data: dict[str, Any]) -> str:
+    project = data.get("project") or {}
+    lines = [
+        f"# Forge handoff: {project.get('name') or project.get('id')}",
+        "",
+        f"Generated: {data.get('generated_at')}",
+        f"Stage: {project.get('stage')}",
+        f"Profile: {project.get('profile')}",
+        f"Root: {project.get('root')}",
+        "",
+    ]
+    step = data.get("step") or {}
+    if step:
+        lines += [
+            "## Current step",
+            "",
+            f"- {step.get('id')}: {step.get('title')} ({step.get('kind')})",
+            f"- Status: {step.get('status')}",
+            "",
+        ]
+    statements = [
+        f"{data['graph']['files']} source files",
+        f"{data['graph']['edges']} dependency edges",
+        f"{len(data.get('symbols') or [])} indexed symbols",
+        f"{len(data.get('docs') or [])} docs",
+        f"{len(data.get('decisions') or [])} decisions",
+        f"{len(data.get('dependencies') or [])} dependencies",
+    ]
+    lines += ["## Indexed context", "", "- " + "\n- ".join(statements), ""]
+    lines += ["## Changed files", ""]
+    changed = data.get("changed") or []
+    lines += [f"- {path}" for path in changed] if changed else ["_None._"]
+    lines += ["", "## Symbols", ""]
+    lines += _table(
+        data.get("symbols") or [],
+        [("file", "File"), ("line", "Line"), ("qualified", "Symbol"), ("kind", "Kind")],
+    )
+    lines += ["", "## Docs", ""]
+    lines += _table(
+        data.get("docs") or [], [("path", "Path"), ("title", "Title"), ("kind", "Kind")]
+    )
+    lines += ["", "## Decisions", ""]
+    lines += _table(
+        data.get("decisions") or [],
+        [("at", "At"), ("type", "Type"), ("stage", "Stage"), ("summary", "Summary")],
+    )
+    lines += ["", "## Dependencies", ""]
+    lines += _table(
+        data.get("dependencies") or [],
+        [("manager", "Manager"), ("name", "Name"), ("spec", "Spec")],
+    )
+    lines += ["", "## Artifacts", ""]
+    lines += _table(
+        data.get("artifacts") or [],
+        [("stage", "Stage"), ("key", "Key"), ("version", "Version"), ("status", "Status")],
+    )
+    lines += [
+        "",
+        "## Evidence",
+        "",
+        f"- Recorded entries: {data.get('evidence', {}).get('count', 0)}",
+        "",
+    ]
+    lines += [
+        "## Query instead of reading the whole repo",
+        "",
+        *[f"- `{command}`" for command in data.get("queries") or []],
+        "",
+        "Use `find` for symbols, `impact` before edits, `docs` for documentation,",
+        "`decision` for recorded choices and `index` for a full machine-readable snapshot.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def render_brief(data: dict[str, Any], max_chars: int = 12000) -> str:
+    lines = [
+        "### Context plane",
+        "",
+        "Use these queries instead of reading the whole repository:",
+    ]
+    lines += [f"- `{command}`" for command in data.get("queries") or []]
+    lines += ["", *render_handoff_body(data), ""]
+    text = "\n".join(lines)
+    if len(text) > max_chars:
+        text = text[: max_chars - 40] + "\n\n_Context brief truncated._\n"
+    return text
+
+
+def render_handoff_body(data: dict[str, Any]) -> list[str]:
+    lines = [
+        f"Stage `{data.get('stage')}` has "
+        f"{data.get('graph', {}).get('files', 0)} files and "
+        f"{data.get('graph', {}).get('edges', 0)} edges.",
+    ]
+    changed = data.get("changed") or []
+    if changed:
+        lines += ["", "Changed files: " + ", ".join(f"`{path}`" for path in changed[:20])]
+    decisions = data.get("decisions") or []
+    if decisions:
+        lines += ["", "Recorded decisions:"]
+        lines += [
+            f"- {row.get('type')}: {str(row.get('summary') or '')[:180]}" for row in decisions[:8]
+        ]
+    docs_rows = data.get("docs") or []
+    if docs_rows:
+        lines += ["", "Docs: " + ", ".join(f"`{row.get('path')}`" for row in docs_rows[:12])]
+    symbols = data.get("symbols") or []
+    if symbols:
+        lines += ["", "Symbols:"]
+        lines += [
+            f"- `{row.get('qualified')}` ({row.get('kind')}) in `{row.get('file')}:{row.get('line')}`"
+            for row in symbols[:12]
+        ]
+    dependencies = data.get("dependencies") or []
+    if dependencies:
+        lines += [
+            "",
+            "Dependencies: "
+            + ", ".join(f"`{row.get('name')}` {row.get('spec')}" for row in dependencies[:12]),
+        ]
+    return lines

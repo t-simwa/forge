@@ -92,6 +92,9 @@ forge github &quot;Biashara&quot; --action status
 forge github &quot;Biashara&quot; --action setup --dry-run
 forge validate &quot;Biashara&quot; --stage build --record
 forge invariant &quot;Biashara&quot; --stage build --record
+forge context &quot;Biashara&quot; --action find --query &lt;symbol&gt;
+forge context &quot;Biashara&quot; --action impact --changed &lt;path&gt;
+forge context &quot;Biashara&quot; --action handoff --write
 forge supply-chain &quot;Biashara&quot; --stage release --record
 forge browser &quot;Biashara&quot; --stage build --record
 </code></pre>
@@ -252,6 +255,26 @@ forge --json invariant &quot;Biashara&quot; --stage build --record
 <code>.forge/architecture/report.json</code>. Any denied edge, allow-list violation, cycle or malformed rule
 file exits <code>2</code>. From build onward, <code>forge gate</code> and <code>evidence.verify_gate</code> recheck the rules, and
 independent verification refuses a verifier pass while the deterministic report fails.</p>
+<h3>Context plane</h3>
+<p>Forge indexes the repository so an agent can answer structural questions without reading every
+file:</p>
+<pre><code class="language-powershell">forge --json context &quot;Biashara&quot; --action graph
+forge --json context &quot;Biashara&quot; --action find --query &lt;symbol&gt;
+forge --json context &quot;Biashara&quot; --action impact --changed &lt;path&gt;
+forge --json context &quot;Biashara&quot; --action docs --query &lt;topic&gt;
+forge --json context &quot;Biashara&quot; --action decision --query &lt;topic&gt;
+forge --json context &quot;Biashara&quot; --action brief
+forge --json context &quot;Biashara&quot; --action index --write
+forge --json context &quot;Biashara&quot; --action handoff --write
+</code></pre>
+<p><code>find</code> returns symbols with file, line, kind and signature. <code>impact</code> starts from a changed file or
+symbol and walks reverse import edges into dependent files and tests. <code>docs</code>, <code>decision</code> and <code>brief</code>
+expose the documentation index, recorded decisions and a compact project brief. <code>index</code> and
+<code>handoff</code> write <code>.forge/context/index.json</code>, <code>handoff.json</code> and <code>handoff.md</code>; query commands are
+read-only until you pass <code>--write</code>.</p>
+<p>Agent, autonomy and verification prompts receive the compact brief. Each step workspace also gets a
+<code>context-handoff.md</code> copy, and the policy allows read-only <code>forge context</code> queries. Task-level test
+selection remains a later capability; use <code>impact</code> now to see which tests are in the blast radius.</p>
 <p>Advance:</p>
 <pre><code class="language-powershell">forge stage &quot;Biashara&quot; --stage requirements --action next
 </code></pre>

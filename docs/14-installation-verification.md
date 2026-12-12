@@ -39,6 +39,7 @@ forge --json repo --refresh  snapshot written
 forge --json docs             md, html and pdf generated
 forge --json verify           hash chain valid
 forge --json run --action next  research step presented
+forge --json context --action graph  graph indexed
 forge --json stack --action detect  stack detected
 ```
 
@@ -48,7 +49,7 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 90 passed |
+| `python -m pytest` | 93 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Package build | wheel and sdist |

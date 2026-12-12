@@ -112,6 +112,9 @@ forge github "Biashara" --action status
 forge github "Biashara" --action setup --dry-run
 forge validate "Biashara" --stage build --record
 forge invariant "Biashara" --stage build --record
+forge context "Biashara" --action find --query <symbol>
+forge context "Biashara" --action impact --changed <path>
+forge context "Biashara" --action handoff --write
 forge supply-chain "Biashara" --stage release --record
 forge browser "Biashara" --stage build --record
 ```
@@ -299,6 +302,32 @@ The command builds a deterministic Python, JS/TS and Go import graph and writes
 `.forge/architecture/report.json`. Any denied edge, allow-list violation, cycle or malformed rule
 file exits `2`. From build onward, `forge gate` and `evidence.verify_gate` recheck the rules, and
 independent verification refuses a verifier pass while the deterministic report fails.
+
+### Context plane
+
+Forge indexes the repository so an agent can answer structural questions without reading every
+file:
+
+```powershell
+forge --json context "Biashara" --action graph
+forge --json context "Biashara" --action find --query <symbol>
+forge --json context "Biashara" --action impact --changed <path>
+forge --json context "Biashara" --action docs --query <topic>
+forge --json context "Biashara" --action decision --query <topic>
+forge --json context "Biashara" --action brief
+forge --json context "Biashara" --action index --write
+forge --json context "Biashara" --action handoff --write
+```
+
+`find` returns symbols with file, line, kind and signature. `impact` starts from a changed file or
+symbol and walks reverse import edges into dependent files and tests. `docs`, `decision` and `brief`
+expose the documentation index, recorded decisions and a compact project brief. `index` and
+`handoff` write `.forge/context/index.json`, `handoff.json` and `handoff.md`; query commands are
+read-only until you pass `--write`.
+
+Agent, autonomy and verification prompts receive the compact brief. Each step workspace also gets a
+`context-handoff.md` copy, and the policy allows read-only `forge context` queries. Task-level test
+selection remains a later capability; use `impact` now to see which tests are in the blast radius.
 
 Advance:
 

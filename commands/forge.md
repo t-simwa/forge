@@ -231,6 +231,30 @@ A violation or malformed rule file exits `2`. From build onward the report is ch
 gate and by `evidence.verify_gate`, so a direct gate action cannot bypass it. The report is written
 to `.forge/architecture/report.json`; `--record` adds it as architecture evidence.
 
+## Step 6c — Context plane
+
+Query the repository instead of re-reading it:
+
+```powershell
+forge --json context <project> --action graph
+forge --json context <project> --action find --query <symbol>
+forge --json context <project> --action impact --changed <path>
+forge --json context <project> --action docs --query <topic>
+forge --json context <project> --action decision --query <topic>
+forge --json context <project> --action brief
+forge --json context <project> --action index --write
+forge --json context <project> --action handoff --write
+```
+
+`find` returns symbols with file, line, qualified name and signature. `impact` resolves changed
+files or symbols and walks reverse import edges into dependent files and tests. `docs`, `decision`,
+`index` and `brief` expose the documentation index, recorded decisions, dependency manifests and a
+compact project brief. `handoff` writes `.forge/context/handoff.md` and `.json`.
+
+Agent, autonomy and verification prompts include the compact brief. Every step workspace receives a
+`context-handoff.md` copy, and the agent policy permits read-only `forge context` queries. Query
+commands never write; only `--write` creates the index or handoff files.
+
 ## Step 7 — Repository, CI and release
 
 The `repository` step creates a private GitHub repository, pushes the baseline and applies:

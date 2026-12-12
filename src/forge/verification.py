@@ -185,6 +185,16 @@ def prompt(
             "",
             json.dumps(packet, indent=2, ensure_ascii=False)[:80000],
             "",
+            context_engine.render_brief(
+                context_engine.brief(
+                    project,
+                    stage=packet.get("stage"),
+                    step_id=step.get("id"),
+                    limit=12,
+                ),
+                max_chars=12000,
+            ),
+            "",
             "## Required JSON",
             "",
             json.dumps(

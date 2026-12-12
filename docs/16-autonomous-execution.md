@@ -155,12 +155,40 @@ forge github <project> --action setup --dry-run
 forge github <project> --action sync
 forge validate <project> --stage build --record
 forge invariant <project> --stage build --record
+forge context <project> --action find --query <symbol>
+forge context <project> --action impact --changed <path>
+forge context <project> --action docs --query <topic>
+forge context <project> --action handoff --write
 forge security <project> --stage build --record
 forge supply-chain <project> --stage release --record
 forge supply-chain <project> --stage release --verify
 forge browser <project> --stage build --record
 forge desktop --project <project>
 ```
+
+## Context plane
+
+Every agent step gets a compact context brief instead of the whole repository. The brief is built
+from the import graph, symbol index, docs index, recorded decisions, dependency manifests, artifacts,
+changed files and evidence, and it ends with the exact queries the agent may run.
+
+```powershell
+forge context <project> --action graph
+forge context <project> --action find --query <symbol>
+forge context <project> --action impact --changed <path>
+forge context <project> --action docs --query <topic>
+forge context <project> --action decision --query <topic>
+forge context <project> --action brief
+forge context <project> --action index --write
+forge context <project> --action handoff --write
+```
+
+`find` returns symbols with file, line, qualified name, kind, signature and docstring. `impact`
+resolves files or symbols and walks reverse import edges into dependent files and tests. `docs` and
+`decision` search the documentation index and recorded decisions. `handoff` writes
+`.forge/context/handoff.md` and `.json`; every step workspace also receives a `context-handoff.md`
+copy. Query commands are read-only and are allowed by the agent command policy. Only `--write`
+creates index or handoff files.
 
 ## Executor protocol
 
@@ -290,7 +318,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 90 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 93 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

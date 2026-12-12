@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from conftest import Forge
-from forge import verification
+from forge import agent, policy, verification
 
 
 def write_rules(root: Path, data: dict) -> None:
@@ -125,3 +125,95 @@ def test_verification_rejects_architecture_violations() -> None:
     assert result["ok"] is False
     assert "architecture invariants failed" in result["errors"][0]
     assert result["architecture"]["violations"] == 1
+
+
+def test_context_plane_indexes_docs_symbols_decisions_and_impact(
+    forge: Forge, project: tuple[dict, Path]
+) -> None:
+    _, root = project
+    (root / "src" / "payments").mkdir(parents=True)
+    (root / "src" / "payments" / "service.py").write_text(
+        '"""Payment ledger."""\n\n'
+        "class Ledger:\n"
+        '    """Posts entries."""\n\n'
+        "    def post(self, amount: int) -> int:\n"
+        "        return amount\n\n\n"
+        "def settle(value: int) -> int:\n"
+        "    return Ledger().post(value)\n",
+        encoding="utf-8",
+    )
+    (root / "src" / "app.py").write_text(
+        "from .payments.service import settle\n\n\ndef main():\n    return settle(3)\n",
+        encoding="utf-8",
+    )
+    (root / "tests").mkdir()
+    (root / "tests" / "test_app.py").write_text(
+        "from src.app import main\n\n\ndef test_main():\n    assert main() == 3\n",
+        encoding="utf-8",
+    )
+    (root / "README.md").write_text(
+        "# Demo API\n\n## Context plane\n\nThe context plane indexes docs and symbols.\n",
+        encoding="utf-8",
+    )
+    (root / "docs" / "decisions").mkdir(parents=True)
+    (root / "docs" / "decisions" / "ADR-001-runtime.md").write_text(
+        "# Runtime choice\n\n## Decision\n\nUse Postgres for the ledger.\n", encoding="utf-8"
+    )
+    (root / "requirements.txt").write_text("fastapi==0.115.0\n", encoding="utf-8")
+
+    found = forge.run("context", "--path", str(root), "--action", "find", "--query", "Ledger")
+    assert found["count"] >= 1
+    assert found["symbols"][0]["kind"] == "class"
+    assert found["symbols"][0]["file"] == "src/payments/service.py"
+
+    docs_result = forge.run(
+        "context", "--path", str(root), "--action", "docs", "--query", "context plane"
+    )
+    assert docs_result["docs"][0]["path"] == "README.md"
+
+    decisions_result = forge.run(
+        "context", "--path", str(root), "--action", "decision", "--query", "postgres"
+    )
+    assert any(row["type"] == "adr" for row in decisions_result["decisions"])
+
+    index_result = forge.run("context", "--path", str(root), "--action", "index", "--write")
+    assert index_result["stats"]["symbols"] >= 2
+    assert any(row["name"] == "fastapi" for row in index_result["dependencies"])
+    assert Path(index_result["path"]).exists()
+
+    impact_result = forge.run(
+        "context",
+        "--path",
+        str(root),
+        "--action",
+        "impact",
+        "--changed",
+        "src/payments/service.py",
+    )
+    affected = {row["path"] for row in impact_result["affected"]}
+    assert "src/app.py" in affected
+    assert "tests/test_app.py" in set(impact_result["tests"])
+
+    handoff_result = forge.run("context", "--path", str(root), "--action", "handoff", "--write")
+    text = Path(handoff_result["path"]).read_text(encoding="utf-8")
+    assert "Ledger" in text
+    assert "Runtime choice" in text
+    assert "README.md" in text
+
+
+def test_agent_prompt_writes_context_handoff(project: tuple[dict, Path]) -> None:
+    _, root = project
+    data = json.loads((root / ".forge" / "project.json").read_text(encoding="utf-8"))
+    path = agent.write_prompt(data, "context-step", "# Test prompt\n")
+    text = path.read_text(encoding="utf-8")
+    assert "Context handoff" in text
+    assert (path.parent / "context-handoff.md").exists()
+
+
+def test_policy_allows_context_queries(project: tuple[dict, Path]) -> None:
+    _, root = project
+    data = json.loads((root / ".forge" / "project.json").read_text(encoding="utf-8"))
+    decision = policy.check_command(
+        data, ["forge", "context", "--path", str(root), "--action", "find"], policy.READ_ONLY
+    )
+    assert decision["allowed"] is True

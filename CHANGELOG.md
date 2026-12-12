@@ -22,6 +22,13 @@ All notable changes to this project are documented here. The format follows Keep
   `forge invariant` evaluates declared module boundaries, allow-lists and acyclic dependencies.
   High-risk gates and independent verification fail on a violation, and `--record` stores the
   report as architecture evidence.
+- Context plane: `forge context` now indexes Python, JS/TS and Go symbols, documentation, dependency
+  manifests, recorded decisions, artifacts and changed files. `find`, `impact`, `docs`, `decision`,
+  `index`, `brief` and `handoff` answer repository questions without reading the whole tree; impact
+  walks reverse import edges into dependent files and tests, and handoff writes
+  `.forge/context/handoff.md`/`.json`. Agent, autonomy and verification prompts receive a compact
+  context brief, every step workspace gets a handoff copy, and the agent policy allows the read-only
+  `forge context` and `forge invariant` queries.
 - Experience and service-design stage: the lifecycle now has seventeen stages, with gate `G2.5`
   after users and before feasibility. The required `experience-design.md` artifact validates the
   primary journey, information architecture, empty/loading/error/recovery states, WCAG and keyboard

@@ -162,6 +162,8 @@ COMMAND_ALLOW_PREFIXES = [
     "where",
     "which",
     "test",
+    "forge context",
+    "forge invariant",
 ]
 
 READ_ONLY_PREFIXES = [
@@ -197,6 +199,8 @@ READ_ONLY_PREFIXES = [
     "gh auth status",
     "gh api",
     "gh release view",
+    "forge context",
+    "forge invariant",
 ]
 
 

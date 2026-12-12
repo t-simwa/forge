@@ -1014,6 +1014,35 @@ def cmd_invariant(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": bool(report.get("ok")), **report}
 
 
+def cmd_context(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    action = args.action
+    if action == "graph":
+        return {"ok": True, **context.build_graph(project)}
+    if action == "find":
+        return context.find_symbol(project, args.query or "", args.limit)
+    if action == "docs":
+        return context.docs(project, args.query or "", args.limit)
+    if action == "decision":
+        return context.decisions(project, args.query or "", args.limit)
+    if action == "impact":
+        return context.impact(
+            project,
+            targets=list(args.target or []),
+            changed=list(args.changed or []),
+            depth=args.depth,
+        )
+    if action == "handoff":
+        return context.handoff(
+            project, step_id=args.step, changed=list(args.changed or []) or None, write=args.write
+        )
+    if action == "brief":
+        return {"ok": True, **context.brief(project, step_id=args.step)}
+    if action == "index":
+        return context.index(project, write=args.write)
+    raise ForgeError(f"unknown context action: {action}", "context_action")
+
+
 def cmd_security(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
     stage = args.stage or project["current_stage"]
@@ -1079,6 +1108,10 @@ def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
             {"label": "Resume a product", "command": "forge projects --json"},
             {"label": "Approve the next step", "command": "forge run <project> --action next"},
             {"label": "Check architecture invariants", "command": "forge invariant <project>"},
+            {
+                "label": "Query project context",
+                "command": "forge context <project> --action find --query <symbol>",
+            },
             {"label": "Run deterministic security gates", "command": "forge security <project>"},
             {"label": "Open the desktop inspector", "command": "forge desktop --project <project>"},
             {"label": "Explore lifecycle", "command": "forge doctor --json"},
@@ -1494,6 +1527,23 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--record", action="store_true")
     x.set_defaults(func=cmd_invariant)
 
+    x = sub.add_parser("context")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument(
+        "--action",
+        default="graph",
+        choices=["graph", "find", "impact", "docs", "decision", "handoff", "brief", "index"],
+    )
+    x.add_argument("--query")
+    x.add_argument("--target", action="append")
+    x.add_argument("--changed", action="append")
+    x.add_argument("--step")
+    x.add_argument("--depth", type=int, default=3)
+    x.add_argument("--limit", type=int, default=20)
+    x.add_argument("--write", action="store_true")
+    x.set_defaults(func=cmd_context)
+
     x = sub.add_parser("security")
     x.add_argument("project", nargs="?")
     x.add_argument("--path")
@@ -1601,6 +1651,8 @@ def main() -> int:
         ):
             return 2
         if args.func is cmd_invariant and not result.get("ok"):
+            return 2
+        if args.func is cmd_context and args.action == "impact" and not result.get("ok"):
             return 2
         return 0
 

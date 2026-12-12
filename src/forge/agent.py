@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -49,6 +50,18 @@ def workspace(project: dict[str, Any], step_id: str) -> Path:
 
 def write_prompt(project: dict[str, Any], step_id: str, prompt: str) -> Path:
     path = workspace(project, step_id) / "prompt.md"
+    handoff_path = path.parent / "context-handoff.md"
+    with contextlib.suppress(ForgeError, OSError):
+        from . import context as context_engine
+
+        handoff = context_engine.handoff(project, step_id=step_id, write=True)
+        handoff_path.write_text(handoff["markdown"], encoding="utf-8")
+        prompt = (
+            prompt
+            + "\n\n## Context handoff\n\n"
+            + f"Read `{handoff_path}` before exploring. It indexes symbols, docs, decisions, "
+            + "dependencies, artifacts and changed files.\n"
+        )
     path.write_text(prompt, encoding="utf-8")
     return path
 

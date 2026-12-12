@@ -221,6 +221,7 @@ forge task <project> --wave <n> [--task <id>]
 forge gate <project> --stage <stage> --action open|pass|conditional|fail|waive
 forge evidence <project> --stage <stage> --file <json>
 forge docs <project> [--format html,pdf]
+forge context <project> --action graph|find|impact|docs|decision|brief|index|handoff
 forge repo <project> --query <capability>
 forge export <project> --output <zip>
 forge import <zip> --root <path>
@@ -323,7 +324,33 @@ actions for build, verification, production, release and operate when invariants
 `evidence.verify_gate` rechecks before a high-risk advance, and `verification.validate_result`
 blocks a verifier `pass` when the deterministic architecture report fails.
 
-## 4.12 Failure handling
+## 4.12 Context plane
+
+`src/forge/context.py` is also the project context plane. It builds the import graph on demand and
+adds:
+
+- a symbol index for Python AST declarations and lightweight JS/TS and Go declarations, including
+  file, line, qualified name, kind, signature and docstring;
+- a documentation index for Markdown, RST, text and HTML, including headings and a searchable summary;
+- dependency manifests from `pyproject.toml`, `requirements.txt`, `package.json`, `go.mod` and
+  `Cargo.toml`;
+- recorded recommendations, research budgets, repository decisions and ADRs under `docs/decisions/`;
+- artifact, evidence, changed-file and step summaries;
+- reverse impact analysis that starts from a changed file or symbol and follows dependent importers
+  to affected files and tests.
+
+The narrow query interface is `find_symbol`, `impact`, `docs`, `decisions`, `handoff` and `brief`,
+exposed as `forge context`. Queries are read-only; `--write` creates
+`.forge/context/index.json`, `handoff.json` and `handoff.md`. The handoff contains the stage, current
+step, graph counts, changed files, symbols, docs, decisions, dependencies, artifacts and evidence.
+Autonomy and verification prompts receive a compact brief, and every agent step workspace gets a
+`context-handoff.md` copy. The agent command policy allows read-only `forge context` and
+`forge invariant` queries.
+
+Task-level test-impact selection remains a separate F-16 capability; F-15 supplies the graph and
+impact primitives but does not replace test planning.
+
+## 4.13 Failure handling
 
 - Atomic write: temp file, flush, rename.
 - Event append: single writer, fsync, hash chain.
@@ -332,6 +359,6 @@ blocks a verifier `pass` when the deterministic architecture report fails.
 - Corrupt index: rebuild from event log.
 - Corrupt event log: stop, surface integrity error, never silently truncate.
 
-## 4.13 Deployment
+## 4.14 Deployment
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately. No server is required. A local web view can be added later without changing the domain model.

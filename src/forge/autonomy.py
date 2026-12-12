@@ -432,6 +432,16 @@ def _public_steps(auto: dict[str, Any]) -> list[dict[str, Any]]:
     return [{k: step.get(k) for k in keys} for step in auto["steps"]]
 
 
+def _context_text(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage, limit: int = 12
+) -> str:
+    try:
+        brief = context.brief(project, stage=stage.id, step_id=step.get("id"), limit=limit)
+        return context.render_brief(brief, max_chars=14000)
+    except ForgeError:
+        return "### Context plane\n\n_Context index unavailable for this project._"
+
+
 def _artifact_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> str:
     root = agent.sandbox_root(project, step["id"])
     workspace = agent.workspace(project, step["id"])
@@ -490,6 +500,8 @@ def _artifact_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage
         "",
         json.dumps(ensure_stage_state(project, stage.id).get("answers", {}), indent=2)[:12000],
         "",
+        _context_text(project, step, stage),
+        "",
     ]
     return "\n".join(lines)
 
@@ -513,6 +525,8 @@ def _research_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage
             "3. Cross-check critical claims against a second source.",
             "4. Record source URL, title, publish date when available, excerpt, retrieved time and confidence.",
             "5. State contradictions and gaps honestly.",
+            "",
+            _context_text(project, step, stage, limit=8),
             "",
             "## Required output",
             "",
@@ -573,6 +587,8 @@ def _implementation_prompt(project: dict[str, Any], step: dict[str, Any], stage:
             "## Requirements",
             "",
             json.dumps(project.get("spec", {}), indent=2)[:16000],
+            "",
+            _context_text(project, step, stage),
             "",
             "## Definition of done",
             "",
