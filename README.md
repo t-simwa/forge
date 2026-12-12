@@ -209,6 +209,7 @@ public publishing and cloud deployment.
 | `forge context` | Query symbols, docs, dependencies, decisions, impact, test plans and handoff; `index --write` persists them |
 | `forge security` | Run secret, SAST, SCA, licence and IaC gates; record JSON/SARIF evidence |
 | `forge mutation` | Measure the mutation score of declared critical Python modules and enforce the threshold |
+| `forge contract` | Validate OpenAPI/AsyncAPI specifications and compare them with a running service |
 | `forge supply-chain` | Generate, record or verify the SBOM, JUnit, coverage and provenance attestation |
 | `forge browser` | Run a headless journey and record trace, console, accessibility and screenshot evidence |
 | `forge desktop` | Open the native desktop inspector |
@@ -259,6 +260,7 @@ metrics. The Kilo todo list is not used for Forge stages.
   events.jsonl          hash-chained append-only history
   telemetry.jsonl       run, attempt, model and tool spans
   mutation/report.json  latest mutation score and survivors
+  contract/report.json  latest contract validation, drift and probe results
   state/checkpoints/
   stages/<stage>/
   spec/
@@ -280,7 +282,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 98 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding and independent verification |
+| Unit and integration tests | 124 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing and contract testing |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

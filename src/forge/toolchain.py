@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import context, mutation, policy
+from . import context, contract, mutation, policy
 from . import security as security_engine
 from .core import ForgeError, file_digest, now, redact
 from .delivery import record_evidence
@@ -375,6 +375,33 @@ def record_mutation(
         },
     )
     return [entry]
+
+
+def contract_scan(
+    project: dict[str, Any],
+    stage: str,
+    spec: str | list[str] | None = None,
+    url: str | None = None,
+    start_command: list[str] | str | None = None,
+    spec_url: str | None = None,
+    static_only: bool | None = None,
+    timeout: int | None = None,
+) -> dict[str, Any]:
+    return contract.check(
+        project,
+        spec=spec,
+        url=url,
+        start_command=start_command,
+        spec_url=spec_url,
+        static_only=static_only,
+        timeout=timeout,
+    )
+
+
+def record_contract(
+    project: dict[str, Any], stage: str, report: dict[str, Any]
+) -> list[dict[str, Any]]:
+    return contract.record(project, stage, report)
 
 
 def browser_check(

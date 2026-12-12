@@ -18,6 +18,17 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Contract testing: `src/forge/contract.py` and `forge contract` validate OpenAPI 3.x and AsyncAPI
+  2.x/3.x specifications, discover generated specs from the artifact registry, compare declared
+  operations and channels with a running service, and probe unauthenticated parameter-free GET
+  operations against their declared status and JSON schema. The opt-in `contract.json` at the root
+  or under `.forge/` starts the service with a policy-checked command, waits for readiness and
+  fetches the live spec, while `static_only` supports offline validation. The report is written to
+  `.forge/contract/report.json`, `--record` stores `contract` evidence, telemetry reports the
+  latest status, and the verifier, gate and advanced gate enforce the result. No rules means a
+  clean skip; an invalid spec, unreachable service, missing runtime URL for OpenAPI, operation
+  drift or probe failure is an error. AsyncAPI without a live endpoint validates statically and
+  marks runtime as skipped.
 - Mutation testing: `src/forge/mutation.py` and `forge mutation` measure whether tests catch
   deterministic AST-seeded faults in critical Python modules declared in `mutation.json`. The
   baseline runs first, comparison/boolean/arithmetic/negation/boolean-constant mutants run in an

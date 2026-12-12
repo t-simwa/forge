@@ -291,6 +291,47 @@ No rules means a clean skip. An invalid rule file, an unmatched critical module,
 command or a failing baseline is an error. The verifier, gate and advanced gate recheck the result,
 and telemetry reports the latest score. Python is supported; other stacks are rejected explicitly.
 
+## Step 6e â€” Contract testing
+
+Validate OpenAPI 3.x or AsyncAPI 2.x/3.x specifications and, when a service is available, compare
+them with the running implementation. Declare contracts in `contract.json` at the project root or
+under `.forge/`, or let Forge discover a generated `openapi`/`asyncapi` artifact:
+
+```json
+{
+  "spec": "openapi.json",
+  "url": "http://127.0.0.1:8000",
+  "start_command": ["python", "-m", "uvicorn", "app:app", "--port", "8000"],
+  "spec_url": "/openapi.json",
+  "static_only": false,
+  "probe": true,
+  "timeout": 45,
+  "max_probes": 20
+}
+```
+
+`spec` accepts one path or a list; entries may also be objects with `path`, `kind`, `url`,
+`spec_url`, `static_only` and `probe`. Without `spec`, Forge checks registered `openapi` and
+`asyncapi` artifacts and common filenames in the root, `api/`, `docs/`, `spec/` and `contract/`.
+
+```powershell
+forge --json contract <project> --stage build
+forge --json contract <project> --stage build --record
+forge contract <project> --spec api/openapi.yaml --static-only
+```
+
+The structural check requires OpenAPI `info`, `paths`, declared operations, responses and
+resolvable references; AsyncAPI requires channels with publish/subscribe messages. A live run
+starts the policy-checked service, waits for readiness, fetches the spec, reports missing or extra
+operations/channels, and probes unauthenticated parameter-free GET operations against their
+declared status and JSON schema. The report is written to `.forge/contract/report.json` and
+`--record` stores it as `contract` evidence. AsyncAPI without a live endpoint validates statically;
+OpenAPI requires a runtime URL unless `static_only` is set.
+
+No rules means a clean skip. An invalid spec, unreachable service, operation drift or failed probe
+is an error. The verifier, gate and advanced gate recheck the result, and telemetry reports the
+latest status.
+
 ## Step 7 — Repository, CI and release
 
 The `repository` step creates a private GitHub repository, pushes the baseline and applies:

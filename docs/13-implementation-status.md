@@ -57,7 +57,8 @@ Date: 2026-12-12
 | Task-graph TDD | Implemented | `src/forge/tasks.py`; red, green, affected-test validation, review, commit and merge in isolated worktrees; full suite once at integration |
 | Context plane | Implemented | `src/forge/context.py`, `forge context`; symbol/docs/dependency/decision indexes, reverse impact, test-plan selection, brief and handoff artifacts |
 | Mutation testing | Implemented | `src/forge/mutation.py`, `forge mutation`; AST-seeded mutants for declared critical Python modules, threshold enforcement, report and evidence |
-| Test suite | Implemented | 110 tests including full lifecycle, task graph, affected-test selection and integration, mutation testing and mutation evidence, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
+| Contract testing | Implemented | `src/forge/contract.py`, `forge contract`; OpenAPI 3.x/AsyncAPI 2.x/3.x structural validation, live spec comparison, response probes, report and evidence |
+| Test suite | Implemented | 124 tests including full lifecycle, task graph, affected-test selection and integration, mutation and contract testing, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
@@ -83,7 +84,7 @@ Date: 2026-12-12
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 110 passed |
+| `python -m pytest` | 124 passed |
 | Full 17-stage synthetic lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |

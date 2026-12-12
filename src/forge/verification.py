@@ -265,6 +265,7 @@ def validate_result(
     browser: dict[str, Any] | None = None,
     architecture: dict[str, Any] | None = None,
     mutation: dict[str, Any] | None = None,
+    contract: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     errors: list[str] = []
     verdict = str(result.get("verdict", "")).lower()
@@ -319,6 +320,9 @@ def validate_result(
         ):
             details = f"score {float(score):.2%} below {float(threshold):.0%}; {details}"
         errors.append(f"mutation testing failed: {details or 'threshold not met'}")
+    if contract and (contract.get("ok") is False or contract.get("status") in ("failed", "error")):
+        details = "; ".join(str(row) for row in (contract.get("errors") or [])[:5])
+        errors.append(f"contract testing failed: {details or 'runtime drift'}")
     return {
         "ok": not errors,
         "errors": errors,
@@ -356,5 +360,12 @@ def validate_result(
             "total": (mutation or {}).get("total", 0),
             "modules": (mutation or {}).get("critical_modules") or [],
             "errors": (mutation or {}).get("errors") or [],
+        },
+        "contract": {
+            "status": (contract or {}).get("status", "skipped"),
+            "ok": bool((contract or {}).get("ok", True)),
+            "specs": len((contract or {}).get("specs") or []),
+            "runtime": (contract or {}).get("runtime", {}).get("status", "skipped"),
+            "errors": (contract or {}).get("errors") or [],
         },
     }

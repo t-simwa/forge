@@ -75,8 +75,9 @@ forge run "Biashara" --action reject --step <step-id> --reason "Needs rework"
 
 The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
 publish, deploy, evidence, gate and advance in order. Verification also runs a real browser journey
-when the app can be started, checks declared architecture invariants and enforces mutation thresholds
-for critical modules. No step executes without approval.
+when the app can be started, checks declared architecture invariants, validates API contracts
+against the running service and enforces mutation thresholds for critical modules. No step executes
+without approval.
 
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
@@ -86,9 +87,10 @@ The diff is a preview and may include changes unrelated to the step.
 
 Each run records a trace ID, attempts, tokens, cost, model and tool spans, and errors. Inspect them
 with `forge telemetry` or the inspector's Telemetry tab. Metrics cover step success, first-pass
-verification, rework, approval latency and reversal, cost and time per stage, and the latest mutation
-score when mutation evidence exists. Manual runs and executors that do not emit token or cost fields
-are marked `captured: false`, never estimated.
+verification, rework, approval latency and reversal, cost and time per stage, the latest mutation
+score when mutation evidence exists and the latest contract status when contract evidence exists.
+Manual runs and executors that do not emit token or cost fields are marked `captured: false`, never
+estimated.
 
 Executor settings:
 
@@ -117,6 +119,7 @@ forge context "Biashara" --action find --query <symbol>
 forge context "Biashara" --action impact --changed <path>
 forge context "Biashara" --action handoff --write
 forge mutation "Biashara" --stage build --record
+forge contract "Biashara" --stage build --record
 forge supply-chain "Biashara" --stage release --record
 forge browser "Biashara" --stage build --record
 ```
@@ -364,6 +367,43 @@ killed when the test command fails or times out. The score is killed divided by 
 No rules means a clean skip. An invalid rule file, an unmatched module, a missing test command or a
 failing baseline is an error. The verifier, gate and advanced gate recheck the report, and telemetry
 shows the latest score. Python is supported; other stacks are rejected explicitly.
+
+### Contract testing
+
+Contract testing validates the API specification and checks it against the running service. Declare
+OpenAPI 3.x or AsyncAPI 2.x/3.x files in `contract.json` at the project root or under `.forge/`:
+
+```json
+{
+  "spec": ["api/openapi.yaml", "api/asyncapi.yaml"],
+  "url": "http://127.0.0.1:8000",
+  "start_command": ["python", "-m", "uvicorn", "app:app", "--port", "8000"],
+  "spec_url": "/openapi.json",
+  "static_only": false,
+  "probe": true,
+  "timeout": 45,
+  "max_probes": 20
+}
+```
+
+```powershell
+forge --json contract "Biashara" --stage build
+forge --json contract "Biashara" --stage build --record
+forge contract "Biashara" --spec api/openapi.yaml --static-only
+```
+
+Without `spec`, Forge discovers registered `openapi`/`asyncapi` artifacts and common spec files in
+the root, `api/`, `docs/`, `spec/` and `contract/`. The structural check requires valid OpenAPI
+`info`, `paths`, operations, responses and references, or AsyncAPI channels with messages. A live
+run starts the policy-checked service, waits for readiness, fetches the live spec, reports missing
+operations or channels as errors and extra ones as warnings, then probes unauthenticated
+parameter-free GET operations against their declared status and JSON schema. The report is written
+to `.forge/contract/report.json`, and `--record` stores a `contract` evidence row.
+
+No rules means a clean skip. An invalid spec, unreachable service, operation drift or failed probe
+is an error. AsyncAPI without a live endpoint validates statically; OpenAPI requires a runtime URL
+unless `static_only` is set. The verifier, gate and advanced gate recheck the result, and telemetry
+shows the latest status.
 
 Advance:
 

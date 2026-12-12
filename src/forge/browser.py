@@ -86,6 +86,10 @@ def _ready(url: str, timeout: int) -> tuple[bool, str]:
                 if response.status < 500:
                     return True, ""
                 last = f"HTTP {response.status}"
+        except urllib.error.HTTPError as exc:
+            if exc.code < 500:
+                return True, ""
+            last = f"HTTP {exc.code}"
         except (urllib.error.URLError, OSError) as exc:
             last = str(exc)
         time.sleep(0.5)

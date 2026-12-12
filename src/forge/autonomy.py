@@ -303,6 +303,14 @@ def _mutation_evidence(
     return report, entries
 
 
+def _contract_evidence(
+    project: dict[str, Any], stage: Stage
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    report = toolchain.contract_scan(project, stage.id)
+    entries = toolchain.record_contract(project, stage.id, report)
+    return report, entries
+
+
 def _condition_done(project: dict[str, Any], step: dict[str, Any]) -> bool:
     stage = step["stage"]
     state = ensure_stage_state(project, stage)
@@ -872,12 +880,14 @@ def _execute_verification(
     if architecture_report.get("status") != "skipped":
         architecture_entries.append(context.record(project, stage.id, architecture_report))
     mutation_report, mutation_entries = _mutation_evidence(project, stage)
+    contract_report, contract_entries = _contract_evidence(project, stage)
     checked = verification.validate_result(
         result,
         security_report,
         browser_report,
         architecture_report,
         mutation_report,
+        contract_report,
     )
     state["verification"] = {
         "verdict": checked["verdict"],
@@ -886,6 +896,7 @@ def _execute_verification(
         "security": checked["security"],
         "architecture": checked["architecture"],
         "mutation": checked["mutation"],
+        "contract": checked["contract"],
         "browser": browser_report,
         "reviewer": result.get("reviewer", "independent-verifier"),
         "reviewed_at": result.get("reviewed_at", now()),
@@ -918,6 +929,7 @@ def _execute_verification(
         "security": security_report,
         "architecture": architecture_report,
         "mutation": mutation_report,
+        "contract": contract_report,
         "browser": browser_report,
         "evidence": [
             evidence_entry,
@@ -925,6 +937,7 @@ def _execute_verification(
             *browser_entries,
             *architecture_entries,
             *mutation_entries,
+            *contract_entries,
         ],
     }
 
@@ -1092,13 +1105,26 @@ def _execute_evidence(
                     + "; ".join(str(row) for row in (mutation_report.get("errors") or [])[:5]),
                     "mutation",
                 )
+            contract_report, contract_entries = _contract_evidence(project, stage)
+            if not contract_report.get("ok"):
+                raise ForgeError(
+                    "contract gate failed: "
+                    + "; ".join(str(row) for row in (contract_report.get("errors") or [])[:5]),
+                    "contract",
+                )
             entry = _validate_artifacts(project, stage)
             return {
                 "ok": True,
-                "evidence": [entry, *security_entries, *mutation_entries],
+                "evidence": [
+                    entry,
+                    *security_entries,
+                    *mutation_entries,
+                    *contract_entries,
+                ],
                 "security": security_report,
                 "mutation": mutation_report,
-                "note": "No runnable validation commands; artifact audit, security scan and mutation report recorded.",
+                "contract": contract_report,
+                "note": "No runnable validation commands; artifact audit, security scan, mutation report and contract report recorded.",
             }
         raise ForgeError(
             f"evidence validation failed: {', '.join(report.get('failed', []))}",
@@ -1122,12 +1148,25 @@ def _execute_evidence(
             + "; ".join(str(row) for row in (mutation_report.get("errors") or [])[:5]),
             "mutation",
         )
+    contract_report, contract_entries = _contract_evidence(project, stage)
+    if not contract_report.get("ok"):
+        raise ForgeError(
+            "contract gate failed: "
+            + "; ".join(str(row) for row in (contract_report.get("errors") or [])[:5]),
+            "contract",
+        )
     return {
         "ok": True,
         "validation": report,
         "security": security_report,
         "mutation": mutation_report,
-        "evidence": [*entries, *security_entries, *mutation_entries],
+        "contract": contract_report,
+        "evidence": [
+            *entries,
+            *security_entries,
+            *mutation_entries,
+            *contract_entries,
+        ],
     }
 
 

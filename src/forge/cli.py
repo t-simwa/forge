@@ -12,6 +12,7 @@ from . import (
     browser,
     card,
     context,
+    contract,
     desktop,
     github,
     policy,
@@ -1084,6 +1085,26 @@ def cmd_mutation(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": report["ok"], **report}
 
 
+def cmd_contract(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    stage = args.stage or project["current_stage"]
+    report = contract.check(
+        project,
+        spec=args.spec,
+        url=args.url,
+        start_command=args.start_command,
+        spec_url=args.spec_url,
+        static_only=True if args.static_only else None,
+        timeout=args.timeout,
+    )
+    if args.record:
+        entries = contract.record(project, stage, report)
+        save_project(project)
+        checkpoint(project)
+        report["evidence"] = entries
+    return {"ok": report["ok"], **report}
+
+
 def cmd_supply_chain(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
     stage = args.stage or "release"
@@ -1139,6 +1160,7 @@ def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
             },
             {"label": "Run deterministic security gates", "command": "forge security <project>"},
             {"label": "Measure mutation score", "command": "forge mutation <project>"},
+            {"label": "Validate API contracts", "command": "forge contract <project>"},
             {"label": "Open the desktop inspector", "command": "forge desktop --project <project>"},
             {"label": "Explore lifecycle", "command": "forge doctor --json"},
             {"label": "Repository intelligence", "command": "forge repo --summary --json"},
@@ -1607,6 +1629,19 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--stage")
     x.add_argument("--record", action="store_true")
     x.set_defaults(func=cmd_mutation)
+
+    x = sub.add_parser("contract")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--stage")
+    x.add_argument("--spec", action="append")
+    x.add_argument("--url")
+    x.add_argument("--start-command")
+    x.add_argument("--spec-url")
+    x.add_argument("--static-only", action="store_true")
+    x.add_argument("--timeout", type=int)
+    x.add_argument("--record", action="store_true")
+    x.set_defaults(func=cmd_contract)
 
     x = sub.add_parser("supply-chain")
     x.add_argument("project", nargs="?")

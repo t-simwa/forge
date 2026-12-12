@@ -658,6 +658,24 @@ def _mutation_score(project: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _contract_status(project: dict[str, Any]) -> dict[str, Any]:
+    from . import contract
+
+    report = contract.latest(project)
+    if not report:
+        return _not_recorded("requires contract-testing evidence")
+    if report.get("status") == "skipped":
+        return _not_recorded(str(report.get("reason") or "contract rules are not declared"))
+    return {
+        "status": "recorded",
+        "passed": bool(report.get("ok")),
+        "report_status": report.get("status"),
+        "specs": len(report.get("specs") or []),
+        "runtime": (report.get("runtime") or {}).get("status"),
+        "errors": report.get("errors") or [],
+    }
+
+
 def _stage_totals(runs: list[dict[str, Any]]) -> dict[str, Any]:
     rows: dict[str, dict[str, Any]] = {}
     for run in runs:
@@ -744,6 +762,7 @@ def metrics(project: dict[str, Any]) -> dict[str, Any]:
         "escaped_defects": _not_recorded("requires post-release defect data"),
         "spec_coverage": _not_recorded("requires requirement-to-test mapping"),
         "mutation_score": _mutation_score(project),
+        "contract_status": _contract_status(project),
         "total": {
             "runs": len(runs),
             "attempts": len(attempts),

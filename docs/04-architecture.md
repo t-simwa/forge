@@ -380,7 +380,38 @@ critical module, a missing test command or a failing baseline is an error, not a
 telemetry records the latest score instead of `not_recorded`. This closes F-17 for Python modules;
 other stacks remain unsupported explicitly.
 
-## 4.14 Failure handling
+## 4.14 Contract testing
+
+`src/forge/contract.py` validates OpenAPI 3.x and AsyncAPI 2.x/3.x specifications and compares them
+with the running service. A project opts in with `contract.json` at the root or under `.forge/`, or
+lets Forge discover registered `openapi`/`asyncapi` artifacts and common spec filenames:
+
+```json
+{
+  "spec": ["api/openapi.yaml", "api/asyncapi.yaml"],
+  "url": "http://127.0.0.1:8000",
+  "start_command": ["python", "-m", "uvicorn", "app:app", "--port", "8000"],
+  "spec_url": "/openapi.json",
+  "static_only": false,
+  "probe": true,
+  "timeout": 45,
+  "max_probes": 20
+}
+```
+
+The structural pass requires OpenAPI `info`, `paths`, operations, responses and resolvable local
+references; AsyncAPI requires channels with publish/subscribe messages. A live pass starts the
+policy-checked service, waits for readiness, fetches the live spec, reports missing operations or
+channels as errors and extra ones as warnings, and probes unauthenticated parameter-free GET
+operations against their declared status ranges and a JSON-schema subset. Reports are written to
+`.forge/contract/report.json`; `forge contract --record` stores `contract` evidence.
+
+No rules means a clean skip. An invalid spec, unreachable service, missing runtime URL for OpenAPI,
+operation drift or a failed probe is an error. AsyncAPI without a live endpoint validates
+statically and marks runtime as skipped. `verification.validate_result`, `delivery.gate` and
+`evidence.verify_gate` enforce the result, and telemetry records the latest status. This closes F-18.
+
+## 4.15 Failure handling
 
 - Atomic write: temp file, flush, rename.
 - Event append: single writer, fsync, hash chain.
@@ -389,6 +420,6 @@ other stacks remain unsupported explicitly.
 - Corrupt index: rebuild from event log.
 - Corrupt event log: stop, surface integrity error, never silently truncate.
 
-## 4.15 Deployment
+## 4.16 Deployment
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately. No server is required. A local web view can be added later without changing the domain model.
