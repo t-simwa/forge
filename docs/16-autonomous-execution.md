@@ -29,7 +29,7 @@ Forge computes the next step for the current stage:
 | `questions` | Agent/user researches recommendations; the user answers. |
 | `implementation` | Task graph executes each task in an isolated worktree through red, green, review, commit and merge. |
 | `artifacts` | Agent writes every required artifact; Forge validates, versions and approves. |
-| `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; a real browser journey runs when an app is detected and records trace, console and accessibility evidence. Critical findings or a failed journey block. |
+| `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; a real browser journey runs when an app is detected, and declared architecture invariants are checked against the code graph. Critical findings, a failed journey or an invariant violation block. |
 | `repository` | Git init, private GitHub repo bootstrap, PR-only ruleset, secret scanning and Dependabot. |
 | `ci` | Stack-aware workflow, Dockerfile and ignore files; commit on a review branch, open a pull request and wait for approval plus green `verify`. |
 | `supply-chain` | Generate and record the CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the current commit; verify artifact hashes. |
@@ -154,6 +154,7 @@ forge github <project> --action status
 forge github <project> --action setup --dry-run
 forge github <project> --action sync
 forge validate <project> --stage build --record
+forge invariant <project> --stage build --record
 forge security <project> --stage build --record
 forge supply-chain <project> --stage release --record
 forge supply-chain <project> --stage release --verify
@@ -233,6 +234,10 @@ forge policy <project> --kind research
   `--journey`. The journey is declarative JSON with a smoke default; trace, console log, accessibility
   snapshot and screenshots land in `.forge/browser/<stage>/`. A failed journey blocks the gate, and a
   project with no runnable app records a clean skip.
+- Architecture invariants are checked against a deterministic import graph. Rules live in
+  `architecture-invariants.json`; denied edges, allow-list violations, cycles or malformed rules fail
+  `forge invariant` and the build-onward gate. The report is written to
+  `.forge/architecture/report.json` and can be recorded as evidence with `--record`.
 
 ## GitHub and CI
 
@@ -285,7 +290,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 86 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 90 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

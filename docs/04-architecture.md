@@ -285,7 +285,45 @@ Integration modes:
 - Project lock prevents concurrent writers.
 - Export and import verify hashes before merging.
 
-## 4.11 Failure handling
+## 4.11 Architecture invariants
+
+`src/forge/context.py` builds a deterministic import graph from Python syntax trees and lightweight
+JS/TS and Go import parsing. It maps source paths to module names, resolves relative imports and
+records internal edges and external imports. The graph is generated on demand, so it cannot become a
+stale cached view of the repository.
+
+Projects declare rules in `architecture-invariants.json` at the project root (or under `.forge/`):
+
+```json
+{
+  "modules": {
+    "api": ["src/api/*"],
+    "domain": ["src/domain/*"],
+    "infra": ["src/infra/*"]
+  },
+  "rules": [
+    {
+      "id": "domain-is-pure",
+      "from": ["domain"],
+      "deny": ["api", "infra"],
+      "reason": "Domain logic must not depend on transport or persistence"
+    }
+  ],
+  "forbid_cycles": true
+}
+```
+
+`forge invariant` reports `status`, file and edge counts, denied edges, allow-list violations,
+cycles and any rule errors; the report is written to `.forge/architecture/report.json`. A malformed
+rule file or any violation sets `status=fail` and exits `2`. `--record` stores the report as
+architecture evidence.
+
+The check is enforced independently of the reviewer. `delivery.gate` fails `pass` and `conditional`
+actions for build, verification, production, release and operate when invariants fail.
+`evidence.verify_gate` rechecks before a high-risk advance, and `verification.validate_result`
+blocks a verifier `pass` when the deterministic architecture report fails.
+
+## 4.12 Failure handling
 
 - Atomic write: temp file, flush, rename.
 - Event append: single writer, fsync, hash chain.
@@ -294,6 +332,6 @@ Integration modes:
 - Corrupt index: rebuild from event log.
 - Corrupt event log: stop, surface integrity error, never silently truncate.
 
-## 4.12 Deployment
+## 4.13 Deployment
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately. No server is required. A local web view can be added later without changing the domain model.

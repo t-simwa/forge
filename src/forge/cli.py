@@ -11,6 +11,7 @@ from . import (
     autonomy,
     browser,
     card,
+    context,
     desktop,
     github,
     policy,
@@ -1001,6 +1002,18 @@ def cmd_validate(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": report["ok"], **report}
 
 
+def cmd_invariant(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    stage = args.stage or project["current_stage"]
+    report = context.check(project, rules_file=args.rules)
+    if args.record and report.get("status") != "skipped":
+        entry = context.record(project, stage, report)
+        save_project(project)
+        checkpoint(project)
+        report["evidence"] = entry
+    return {"ok": bool(report.get("ok")), **report}
+
+
 def cmd_security(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
     stage = args.stage or project["current_stage"]
@@ -1065,6 +1078,7 @@ def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
             {"label": "Start a product", "command": "forge idea <name> --text <idea>"},
             {"label": "Resume a product", "command": "forge projects --json"},
             {"label": "Approve the next step", "command": "forge run <project> --action next"},
+            {"label": "Check architecture invariants", "command": "forge invariant <project>"},
             {"label": "Run deterministic security gates", "command": "forge security <project>"},
             {"label": "Open the desktop inspector", "command": "forge desktop --project <project>"},
             {"label": "Explore lifecycle", "command": "forge doctor --json"},
@@ -1472,6 +1486,14 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--record", action="store_true")
     x.set_defaults(func=cmd_validate)
 
+    x = sub.add_parser("invariant")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--stage")
+    x.add_argument("--rules")
+    x.add_argument("--record", action="store_true")
+    x.set_defaults(func=cmd_invariant)
+
     x = sub.add_parser("security")
     x.add_argument("project", nargs="?")
     x.add_argument("--path")
@@ -1577,6 +1599,8 @@ def main() -> int:
             and not result.get("ok")
             and not args.allow_regression
         ):
+            return 2
+        if args.func is cmd_invariant and not result.get("ok"):
             return 2
         return 0
 

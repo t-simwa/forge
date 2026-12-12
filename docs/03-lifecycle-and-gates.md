@@ -215,6 +215,8 @@ Rules:
 3. A waiver expires and creates a follow-up task.
 4. Downstream gates are invalidated when an upstream decision changes materially.
 5. A gate record includes inputs, evidence, decision, approver, timestamp and hash.
+6. From build onward, declared architecture boundaries, allow-lists and acyclic rules are checked
+   against the code graph; a violation or malformed rule file fails the gate.
 
 ## 3.4 Stage navigator
 

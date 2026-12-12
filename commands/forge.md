@@ -118,7 +118,7 @@ Runbook step order:
 2. `questions` — research-backed decisions.
 3. `implementation` — task-graph TDD in isolated worktrees: red, green, review, commit and merge.
 4. `artifacts` — every required artifact.
-5. `verification` — a separate read-only review; critical findings block.
+5. `verification` — a separate read-only review; critical findings and architecture invariant violations block.
 6. `repository` — private GitHub repo and protections (plan stage).
 7. `ci` — stack-aware CI and security baseline (build stage).
 8. `publish` — verified release (release stage).
@@ -201,6 +201,35 @@ Required artifacts:
 | Operate | Operations review |
 
 Use research, code, tests and configuration evidence. Never approve a fabricated draft.
+
+## Step 6b — Architecture invariants
+
+Declare boundaries in `architecture-invariants.json` at the project root:
+
+```json
+{
+  "modules": {
+    "api": ["src/api/*"],
+    "domain": ["src/domain/*"],
+    "infra": ["src/infra/*"]
+  },
+  "rules": [
+    {"id": "domain-is-pure", "from": ["domain"], "deny": ["api", "infra"]}
+  ],
+  "forbid_cycles": true
+}
+```
+
+Check and record:
+
+```powershell
+forge --json invariant <project> --stage build
+forge --json invariant <project> --stage build --record
+```
+
+A violation or malformed rule file exits `2`. From build onward the report is checked again by the
+gate and by `evidence.verify_gate`, so a direct gate action cannot bypass it. The report is written
+to `.forge/architecture/report.json`; `--record` adds it as architecture evidence.
 
 ## Step 7 — Repository, CI and release
 

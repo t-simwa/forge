@@ -18,6 +18,10 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Architecture invariants: `src/forge/context.py` builds a deterministic import graph and
+  `forge invariant` evaluates declared module boundaries, allow-lists and acyclic dependencies.
+  High-risk gates and independent verification fail on a violation, and `--record` stores the
+  report as architecture evidence.
 - Experience and service-design stage: the lifecycle now has seventeen stages, with gate `G2.5`
   after users and before feasibility. The required `experience-design.md` artifact validates the
   primary journey, information architecture, empty/loading/error/recovery states, WCAG and keyboard

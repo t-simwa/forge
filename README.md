@@ -44,6 +44,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Security gates** | Deterministic secret, SAST, dependency, licence and IaC scans in JSON and SARIF; high or critical findings block. |
 | **Supply-chain evidence** | Generates a CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the release commit, verifies their hashes and attaches them to the GitHub release; optional cosign signing. |
 | **Browser verification** | Runs a headless journey against Vite, Next, Node, Django or static apps and records trace, console, accessibility and screenshot evidence; a failed journey blocks verification. |
+| **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
 | **Delivery waves** | Reviewable task contracts with validation commands and stop conditions. |
 | **Project dossier** | Markdown, HTML and PDF generated from state, sources, decisions and evidence. |
@@ -138,6 +139,7 @@ forge run "Acme Books" --action status
 forge run "Acme Books" --action reject --step <step-id> --reason "not acceptable"
 forge run "Acme Books" --action settings --executor manual
 forge validate "Acme Books" --stage build --record
+forge invariant "Acme Books" --stage build --record
 forge security "Acme Books" --stage build --record
 forge supply-chain "Acme Books" --stage release --record
 forge supply-chain "Acme Books" --stage release --verify
@@ -197,6 +199,7 @@ public publishing and cloud deployment.
 | `forge stack` | Detect the stack or write the CI/Docker baseline |
 | `forge github` | Check, create, sync or publish the private repository |
 | `forge validate` | Run the stack-aware validation commands |
+| `forge invariant` | Build the code graph and check architecture boundaries, allow-lists and cycles |
 | `forge security` | Run secret, SAST, SCA, licence and IaC gates; record JSON/SARIF evidence |
 | `forge supply-chain` | Generate, record or verify the SBOM, JUnit, coverage and provenance attestation |
 | `forge browser` | Run a headless journey and record trace, console, accessibility and screenshot evidence |
@@ -268,7 +271,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 86 passing, including the full 17-stage lifecycle, experience/service-design validation, task-graph TDD, evidence binding and independent verification |
+| Unit and integration tests | 90 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, task-graph TDD, evidence binding and independent verification |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

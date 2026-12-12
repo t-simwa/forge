@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from . import agent, browser, card, github, stacks, telemetry, toolchain, verification
+from . import agent, browser, card, context, github, stacks, telemetry, toolchain, verification
 from . import evidence as evidence_store
 from . import security as security_engine
 from . import tasks as task_engine
@@ -843,12 +843,19 @@ def _execute_verification(
     browser_entries: list[dict[str, Any]] = []
     if browser_report.get("status") != "skipped":
         browser_entries.append(browser.record(project, stage.id, browser_report))
-    checked = verification.validate_result(result, security_report, browser_report)
+    architecture_report = context.check(project)
+    architecture_entries: list[dict[str, Any]] = []
+    if architecture_report.get("status") != "skipped":
+        architecture_entries.append(context.record(project, stage.id, architecture_report))
+    checked = verification.validate_result(
+        result, security_report, browser_report, architecture_report
+    )
     state["verification"] = {
         "verdict": checked["verdict"],
         "critical": checked["critical"],
         "findings": checked["findings"],
         "security": checked["security"],
+        "architecture": checked["architecture"],
         "browser": browser_report,
         "reviewer": result.get("reviewer", "independent-verifier"),
         "reviewed_at": result.get("reviewed_at", now()),
@@ -879,8 +886,9 @@ def _execute_verification(
         "ok": True,
         "verification": result,
         "security": security_report,
+        "architecture": architecture_report,
         "browser": browser_report,
-        "evidence": [evidence_entry, *security_entries, *browser_entries],
+        "evidence": [evidence_entry, *security_entries, *browser_entries, *architecture_entries],
     }
 
 

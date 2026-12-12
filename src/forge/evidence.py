@@ -313,6 +313,19 @@ def verify_gate(project: dict[str, Any], stage: str) -> dict[str, Any]:
         supply = supply_chain.verify(project, stage)
         result["supply_chain"] = supply
         result["errors"].extend(supply["errors"])
+    if stage in HIGH_RISK_STAGES:
+        from . import context
+
+        architecture = context.check(project)
+        result["architecture"] = architecture
+        if not architecture["ok"]:
+            result["errors"].append(
+                "architecture invariants failed: "
+                + "; ".join(
+                    f"{row.get('rule', 'invariant')} {row.get('from', '?')} -> {row.get('to', '?')}"
+                    for row in (architecture.get("violations") or [])[:5]
+                )
+            )
     result["ok"] = not result["errors"]
     return result
 

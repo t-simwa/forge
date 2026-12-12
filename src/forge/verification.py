@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from . import context as context_engine
 from . import evidence as evidence_store
 from . import security as security_engine
 from .core import ForgeError, now, read_json, write_json
@@ -143,6 +144,7 @@ def review_packet(project: dict[str, Any], stage: str, step_id: str) -> dict[str
         },
         "evidence": state.get("evidence", []),
         "security": security_engine.scan(project, stage, write=True),
+        "architecture": context_engine.check(project),
         "files": _files(root, SOURCE_SUFFIXES),
         "tests": [
             path
@@ -251,6 +253,7 @@ def validate_result(
     result: dict[str, Any],
     security: dict[str, Any] | None = None,
     browser: dict[str, Any] | None = None,
+    architecture: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     errors: list[str] = []
     verdict = str(result.get("verdict", "")).lower()
@@ -284,6 +287,15 @@ def validate_result(
     if browser and browser.get("status") == "failed":
         details = "; ".join(str(row) for row in (browser.get("errors") or [])[:5])
         errors.append(f"browser verification failed: {details or 'journey did not pass'}")
+    if architecture and (architecture.get("ok") is False or architecture.get("status") == "fail"):
+        violations = architecture.get("violations") or []
+        details = "; ".join(
+            f"{row.get('rule', 'invariant')} {row.get('from', '?')} -> {row.get('to', '?')}"
+            for row in violations[:5]
+        )
+        if architecture.get("errors"):
+            details = "; ".join(filter(None, [details, *architecture["errors"][:5]]))
+        errors.append(f"architecture invariants failed: {details or 'rule violation'}")
     return {
         "ok": not errors,
         "errors": errors,
@@ -303,5 +315,12 @@ def validate_result(
             "counts": (security or {}).get("counts"),
             "blocking": len(vulnerable),
             "reports": (security or {}).get("reports"),
+        },
+        "architecture": {
+            "status": (architecture or {}).get("status", "skipped"),
+            "ok": bool((architecture or {}).get("ok", True)),
+            "violations": len((architecture or {}).get("violations") or []),
+            "cycles": len((architecture or {}).get("cycles") or []),
+            "errors": (architecture or {}).get("errors") or [],
         },
     }

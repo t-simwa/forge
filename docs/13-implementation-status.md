@@ -33,6 +33,7 @@ Date: 2026-12-12
 | Stage artifact contracts | Implemented | `src/forge/artifacts.py`; experience design requires journey, states, accessibility, usability evidence and service handoffs |
 | Artifact registry and versions | Implemented | `.forge/artifact-registry.json` |
 | Hard gate artifact enforcement | Implemented | `delivery.gate` |
+| Architecture invariants | Implemented | `src/forge/context.py`, `forge invariant`; deterministic Python/JS/TS/Go import graph, declared boundaries, allow-lists and cycle checks; violations block high-risk gates and independent verification |
 | Artifact UI tab | Implemented | `/api/artifacts`, `/artifact/<id>` |
 | State migrations | Implemented | schema 4 in `src/forge/migrations.py`, `forge migrate --dry-run`, versioned backup |
 | Derived live todos | Implemented | `status_view()` in `src/forge/ui.py` |
@@ -53,7 +54,7 @@ Date: 2026-12-12
 | Hash-bound evidence packets | Implemented | `src/forge/evidence.py`; gates and step approvals bound to candidate, artifacts and expiry |
 | Independent verifier | Implemented | `src/forge/verification.py`; read-only review copy, separate run, critical findings block |
 | Task-graph TDD | Implemented | `src/forge/tasks.py`; red, green, review, commit and merge in isolated worktrees |
-| Test suite | Implemented | 86 tests including full lifecycle, task graph, autonomous runbook, telemetry, golden evaluation, evidence binding, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
+| Test suite | Implemented | 90 tests including full lifecycle, task graph, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
@@ -79,7 +80,7 @@ Date: 2026-12-12
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 86 passed |
+| `python -m pytest` | 90 passed |
 | Full 17-stage synthetic lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |

@@ -75,7 +75,8 @@ forge run "Biashara" --action reject --step <step-id> --reason "Needs rework"
 
 The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
 publish, deploy, evidence, gate and advance in order. Verification also runs a real browser journey
-when the app can be started. No step executes without approval.
+when the app can be started and checks declared architecture invariants. No step executes without
+approval.
 
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
@@ -110,6 +111,7 @@ forge stack "Biashara" --action baseline
 forge github "Biashara" --action status
 forge github "Biashara" --action setup --dry-run
 forge validate "Biashara" --stage build --record
+forge invariant "Biashara" --stage build --record
 forge supply-chain "Biashara" --stage release --record
 forge browser "Biashara" --stage build --record
 ```
@@ -261,6 +263,42 @@ app records a clean skip rather than a false pass.
 
 Set `FORGE_BROWSER_CHANNEL` to choose the browser channel (default `msedge`, then `chrome`, then
 Playwright Chromium).
+
+### Architecture invariants
+
+Declare module boundaries at the project root in `architecture-invariants.json`:
+
+```json
+{
+  "modules": {
+    "api": ["src/api/*"],
+    "domain": ["src/domain/*"],
+    "infra": ["src/infra/*"]
+  },
+  "rules": [
+    {
+      "id": "domain-is-pure",
+      "from": ["domain"],
+      "deny": ["api", "infra"],
+      "reason": "Domain logic must not depend on transport or persistence"
+    }
+  ],
+  "forbid_cycles": true
+}
+```
+
+`modules` maps a readable name to path globs. A rule either `deny`s matches or uses `allow` as an
+exclusive list. `forbid_cycles` rejects circular internal imports. Check and record:
+
+```powershell
+forge --json invariant "Biashara" --stage build
+forge --json invariant "Biashara" --stage build --record
+```
+
+The command builds a deterministic Python, JS/TS and Go import graph and writes
+`.forge/architecture/report.json`. Any denied edge, allow-list violation, cycle or malformed rule
+file exits `2`. From build onward, `forge gate` and `evidence.verify_gate` recheck the rules, and
+independent verification refuses a verifier pass while the deterministic report fails.
 
 Advance:
 

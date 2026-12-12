@@ -66,7 +66,8 @@ forge run &quot;Biashara&quot; --action reject --step &lt;step-id&gt; --reason &
 </code></pre>
 <p>The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
 publish, deploy, evidence, gate and advance in order. Verification also runs a real browser journey
-when the app can be started. No step executes without approval.</p>
+when the app can be started and checks declared architecture invariants. No step executes without
+approval.</p>
 <p><code>forge run next</code> prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 <code>forge review diff</code> shows the real working-tree patch and <code>forge review evidence</code> shows the artifact,
@@ -90,6 +91,7 @@ forge stack &quot;Biashara&quot; --action baseline
 forge github &quot;Biashara&quot; --action status
 forge github &quot;Biashara&quot; --action setup --dry-run
 forge validate &quot;Biashara&quot; --stage build --record
+forge invariant &quot;Biashara&quot; --stage build --record
 forge supply-chain &quot;Biashara&quot; --stage release --record
 forge browser &quot;Biashara&quot; --stage build --record
 </code></pre>
@@ -222,6 +224,34 @@ and <code>wait_ms</code>. Artifacts are written to <code>.forge/browser/&lt;stag
 app records a clean skip rather than a false pass.</p>
 <p>Set <code>FORGE_BROWSER_CHANNEL</code> to choose the browser channel (default <code>msedge</code>, then <code>chrome</code>, then
 Playwright Chromium).</p>
+<h3>Architecture invariants</h3>
+<p>Declare module boundaries at the project root in <code>architecture-invariants.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;modules&quot;: {
+    &quot;api&quot;: [&quot;src/api/*&quot;],
+    &quot;domain&quot;: [&quot;src/domain/*&quot;],
+    &quot;infra&quot;: [&quot;src/infra/*&quot;]
+  },
+  &quot;rules&quot;: [
+    {
+      &quot;id&quot;: &quot;domain-is-pure&quot;,
+      &quot;from&quot;: [&quot;domain&quot;],
+      &quot;deny&quot;: [&quot;api&quot;, &quot;infra&quot;],
+      &quot;reason&quot;: &quot;Domain logic must not depend on transport or persistence&quot;
+    }
+  ],
+  &quot;forbid_cycles&quot;: true
+}
+</code></pre>
+<p><code>modules</code> maps a readable name to path globs. A rule either <code>deny</code>s matches or uses <code>allow</code> as an
+exclusive list. <code>forbid_cycles</code> rejects circular internal imports. Check and record:</p>
+<pre><code class="language-powershell">forge --json invariant &quot;Biashara&quot; --stage build
+forge --json invariant &quot;Biashara&quot; --stage build --record
+</code></pre>
+<p>The command builds a deterministic Python, JS/TS and Go import graph and writes
+<code>.forge/architecture/report.json</code>. Any denied edge, allow-list violation, cycle or malformed rule
+file exits <code>2</code>. From build onward, <code>forge gate</code> and <code>evidence.verify_gate</code> recheck the rules, and
+independent verification refuses a verifier pass while the deterministic report fails.</p>
 <p>Advance:</p>
 <pre><code class="language-powershell">forge stage &quot;Biashara&quot; --stage requirements --action next
 </code></pre>
