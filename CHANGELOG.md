@@ -16,6 +16,16 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Golden evaluation harness: `forge eval list|run|report|gate` executes five self-contained projects
+  (API tenancy, full-stack journey, brownfield change, security fix, accessible UI) against hidden
+  acceptance tests, maps tests to requirement coverage, runs secret/SAST review on the candidate,
+  checks required artifacts, records repeated-run variance and writes a cost-quality Pareto report
+  under `.forge/eval/`.
+- Strict evaluation baselines gate hidden-test count, pass rate, requirement coverage, artifact
+  quality, review severity and duration; `--allow-regression` reports without a non-zero exit and
+  repeated failures become regression candidates.
+- `--workspace` evaluates a real Forge-generated project against one golden case, and `--project`
+  attaches that project's telemetry cost, tokens and human interventions to the report.
 - Run telemetry: every run, attempt, model step and tool call is recorded in `.forge/telemetry.jsonl`
   with a trace ID, duration, tokens, cost, outcome and error; run/attempt lifecycle is mirrored into
   the hash-chained event log and project state.

@@ -62,6 +62,7 @@ ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+norecursedirs = [".*", "build", "dist", "node_modules", "venv", "tests/golden"]
 addopts = "-ra"
 pythonpath = ["src"]
 

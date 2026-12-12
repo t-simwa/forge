@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Northwind tasks</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header>
+      <nav aria-label="Primary">
+        <button id="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu">
+          Menu
+        </button>
+        <ul id="nav-menu" aria-hidden="true">
+          <li><a href="#tasks">Tasks</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main id="main">
+      <h1>Tasks</h1>
+      <img src="logo.svg" alt="Northwind logo" />
+      <form action="/tasks" method="post">
+        <label for="title">Task title</label>
+        <input id="title" name="title" type="text" required />
+        <button type="submit">Add task</button>
+      </form>
+      <section id="tasks" aria-labelledby="tasks-heading">
+        <h2 id="tasks-heading">Open tasks</h2>
+        <p>No open tasks yet.</p>
+      </section>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

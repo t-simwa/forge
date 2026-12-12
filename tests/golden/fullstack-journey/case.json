@@ -1,0 +1,28 @@
+{
+  "id": "fullstack-journey",
+  "title": "Full-stack task board primary journey",
+  "kind": "fullstack",
+  "description": "Account signup, login, task creation and a server-rendered home page that escapes user content.",
+  "candidate": "candidate",
+  "hidden": "hidden",
+  "requirements": [
+    {
+      "id": "R1",
+      "statement": "Users can sign up, log in and end a session.",
+      "tests": ["test_signup_and_login", "test_duplicate_signup_rejected", "test_logout_invalidates_session"]
+    },
+    {
+      "id": "R2",
+      "statement": "The primary journey creates and lists only the current user tasks.",
+      "tests": ["test_primary_journey_add_and_list", "test_unknown_item_404"]
+    },
+    {
+      "id": "R3",
+      "statement": "The home page renders user content without executing markup.",
+      "tests": ["test_home_escapes_markup"]
+    }
+  ],
+  "required_artifacts": ["app.py", "templates/index.html"],
+  "forbidden_markers": ["TODO", "FIXME", "PLACEHOLDER"],
+  "review_controls": ["secret", "sast"]
+}

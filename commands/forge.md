@@ -261,6 +261,23 @@ Artifacts land in `.forge/browser/<stage>/`:
 A failed journey blocks verification and the gate. A project with no runnable app records a clean
 skip instead of a false pass.
 
+## Step 7d — Golden evaluation
+
+Run the engine against five hidden-test projects on every prompt, model or engine change:
+
+```powershell
+forge eval list
+forge eval run
+forge eval gate
+forge eval report
+forge eval gate api-auth-tenancy --workspace C:\path\to\project --project C:\path\to\project
+```
+
+`run` reports requirement coverage, hidden-test pass rate, review findings, required artifacts,
+duration and any cost that the executor recorded. `gate` compares the worst repeat against each
+committed baseline and exits 2 on a regression; `--allow-regression` reports without failing. Use
+`--repeat N` to measure variance. Reports are written under `.forge/eval/` and are not committed.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:

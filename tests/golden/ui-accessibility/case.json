@@ -1,0 +1,38 @@
+{
+  "id": "ui-accessibility",
+  "title": "Accessible responsive task page",
+  "kind": "ui",
+  "description": "A small page with landmarks, a skip link, labelled controls, responsive layout and a navigation toggle that exposes state.",
+  "candidate": "candidate",
+  "hidden": "hidden",
+  "requirements": [
+    {
+      "id": "R1",
+      "statement": "The document declares language and a responsive viewport.",
+      "tests": ["test_document_language_and_viewport"]
+    },
+    {
+      "id": "R2",
+      "statement": "The page exposes landmarks and a working skip link.",
+      "tests": ["test_landmarks_and_heading", "test_skip_link_targets_main", "test_navigation_has_accessible_name"]
+    },
+    {
+      "id": "R3",
+      "statement": "Form controls and images have accessible names and alternatives.",
+      "tests": ["test_form_controls_have_labels", "test_images_have_alt_text"]
+    },
+    {
+      "id": "R4",
+      "statement": "The layout is responsive and keyboard focus is visible.",
+      "tests": ["test_responsive_breakpoint_present", "test_focus_visible_style"]
+    },
+    {
+      "id": "R5",
+      "statement": "The navigation toggle updates its expanded and hidden state.",
+      "tests": ["test_navigation_toggle_updates_aria"]
+    }
+  ],
+  "required_artifacts": ["index.html", "styles.css", "app.js"],
+  "forbidden_markers": ["TODO", "FIXME", "PLACEHOLDER"],
+  "review_controls": ["secret", "sast"]
+}

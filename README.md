@@ -51,6 +51,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Step-approved autonomy** | A resumable runbook for research, questions, implementation, artifacts, repository, CI, release, deploy, evidence, gate and advance. Every step requires approval. |
 | **Approval card** | Shows the action, risk, acts-on scope, planned changes, working-tree diff, commands, evidence, policy, budget state, expiry and recovery; `forge review` exposes diff and evidence. |
 | **Run telemetry** | Every run, attempt, model step and tool call gets a trace ID with duration, tokens, cost, outcome and error; `forge telemetry` and the web inspector report successes, rework, approval latency and cost per stage. |
+| **Golden evaluation** | Five hidden-test projects cover API tenancy, a full-stack journey, a brownfield change, a security fix and an accessible UI; `forge eval` reports coverage, pass rate, review findings, artifacts, variance, cost-quality Pareto and a strict regression gate. |
 | **Task-graph TDD** | Each delivery task runs in an isolated git worktree through red, green, independent review, commit and merge. |
 | **Private GitHub delivery** | Creates private repositories, ships changes through reviewed pull requests, enforces a green `verify` check and merge queue, and enables secret scanning, push protection and Dependabot. |
 | **Stack-aware delivery** | Detects Python, Node, Go, Rust, Java, .NET or generic projects and generates the matching CI, Docker and validation baseline. |
@@ -190,6 +191,7 @@ public publishing and cloud deployment.
 | `forge run` | Present the step card, approve, reject or inspect the autonomous runbook |
 | `forge review` | Show the working-tree diff or the evidence packet for a step |
 | `forge telemetry` | Show run, attempt and span telemetry with tokens, cost and metrics |
+| `forge eval` | List, run, report or gate the golden evaluation suite and a real project workspace |
 | `forge migrate` | Preview or apply a state schema migration with a backup |
 | `forge stack` | Detect the stack or write the CI/Docker baseline |
 | `forge github` | Check, create, sync or publish the private repository |

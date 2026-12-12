@@ -86,6 +86,29 @@ not emit token or cost fields record `captured: false`; Forge never estimates th
 
 The web inspector's Telemetry tab renders the same summary and calls `GET /api/telemetry`.
 
+## Golden evaluation
+
+`forge eval` keeps five representative projects under `tests/golden/`: an authenticated multi-tenant
+API, a full-stack primary journey, a brownfield order-pricing change, a security fix for document
+access and an accessible responsive UI. Each case separates the visible `candidate/` from the
+`hidden/` acceptance tests, which are copied in only at evaluation time.
+
+| Command | Purpose |
+|---|---|
+| `forge eval list` | Show the cases, kinds and baselines |
+| `forge eval run` | Run candidates and write a report under `.forge/eval/` |
+| `forge eval gate` | Run and compare worst-repeat metrics with committed baselines; exit 2 on regression |
+| `forge eval report` | Read the latest report |
+| `forge eval gate <case> --workspace <path> --project <path>` | Evaluate a real project and attach its telemetry cost and interventions |
+
+The report records hidden-test pass rate, requirement coverage, review findings from secret/SAST
+controls, required-artifact quality, duration, cost when captured, human interventions and
+`not_recorded` mutation score and escaped defects. `--repeat N` adds mean, min, max and standard
+deviation. The gate checks hidden-test count, pass rate, requirement coverage, artifact quality,
+critical/high/medium/low review findings and duration; `--allow-regression` reports without a failing
+exit. Repeated failures are emitted as regression candidates. Mutation score, escaped defects and
+trajectory evaluation remain `not_recorded`; G-09 owns trajectory and state grading.
+
 ## Task graph and TDD
 
 The build implementation is not one large prompt. Forge loads the approved delivery tasks and
@@ -114,6 +137,7 @@ forge review diff <project> --step <step-id>
 forge review evidence <project> --step <step-id>
 forge policy <project> --step <step-id>
 forge telemetry <project> --cost --traces
+forge eval gate
 forge migrate <project> --dry-run
 ```
 
@@ -255,7 +279,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 76 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 81 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

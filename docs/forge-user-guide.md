@@ -358,6 +358,26 @@ The **Artifacts** tab in the Run Inspector opens every artifact in the browser, 
 The **Telemetry** tab shows recent runs and attempts, token and cost totals, cost by stage, and the
 recorded metrics from `/api/telemetry`.
 
+## 13b. Golden evaluation
+
+`forge eval` tests Forge itself against five representative projects: an authenticated multi-tenant
+API, a full-stack journey, a brownfield pricing change, a security fix for document access and an
+accessible responsive UI. Hidden acceptance tests are kept out of the implementer's view.
+
+```powershell
+forge eval list
+forge eval run
+forge eval gate
+forge eval report
+forge eval gate api-auth-tenancy --workspace C:\path\to\project --project C:\path\to\project
+```
+
+`run` reports requirement coverage, hidden-test pass rate, review findings, required artifacts,
+duration and captured cost. `gate` compares the worst repeat with committed baselines and exits 2 on
+regression; `--allow-regression` reports without failing. Use `--repeat N` for variance. Reports land
+under `.forge/eval/` and are not committed. Mutation score and escaped defects are marked
+`not_recorded` until data exists.
+
 ## 14. Web and desktop inspectors
 
 Start the local web inspector once per session:

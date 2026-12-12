@@ -280,6 +280,21 @@ forge artifact &quot;Biashara&quot; --action approve --artifact &lt;artifact-id&
 <p>The <strong>Artifacts</strong> tab in the Run Inspector opens every artifact in the browser, including HTML, PDF, SVG, PNG, JSON, CSV and Markdown.</p>
 <p>The <strong>Telemetry</strong> tab shows recent runs and attempts, token and cost totals, cost by stage, and the
 recorded metrics from <code>/api/telemetry</code>.</p>
+<h2>13b. Golden evaluation</h2>
+<p><code>forge eval</code> tests Forge itself against five representative projects: an authenticated multi-tenant
+API, a full-stack journey, a brownfield pricing change, a security fix for document access and an
+accessible responsive UI. Hidden acceptance tests are kept out of the implementer's view.</p>
+<pre><code class="language-powershell">forge eval list
+forge eval run
+forge eval gate
+forge eval report
+forge eval gate api-auth-tenancy --workspace C:\path\to\project --project C:\path\to\project
+</code></pre>
+<p><code>run</code> reports requirement coverage, hidden-test pass rate, review findings, required artifacts,
+duration and captured cost. <code>gate</code> compares the worst repeat with committed baselines and exits 2 on
+regression; <code>--allow-regression</code> reports without failing. Use <code>--repeat N</code> for variance. Reports land
+under <code>.forge/eval/</code> and are not committed. Mutation score and escaped defects are marked
+<code>not_recorded</code> until data exists.</p>
 <h2>14. Web and desktop inspectors</h2>
 <p>Start the local web inspector once per session:</p>
 <pre><code class="language-powershell">forge serve --project &quot;Biashara&quot;

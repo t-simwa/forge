@@ -1,0 +1,28 @@
+{
+  "id": "brownfield-change",
+  "title": "Brownfield order pricing change",
+  "kind": "brownfield",
+  "description": "Add a SAVE10 promotion to an existing order calculator without changing tier discounts, shipping, or tax behavior.",
+  "candidate": "candidate",
+  "hidden": "hidden",
+  "requirements": [
+    {
+      "id": "R1",
+      "statement": "Existing tier, shipping and tax behavior is unchanged.",
+      "tests": ["test_existing_tier_discount_unchanged", "test_free_shipping_threshold_unchanged", "test_tax_exemption_unchanged"]
+    },
+    {
+      "id": "R2",
+      "statement": "SAVE10 applies above a minimum subtotal and invalid codes are ignored.",
+      "tests": ["test_promo_applies_ten_percent", "test_promo_invalid_code_ignored", "test_promo_requires_minimum"]
+    },
+    {
+      "id": "R3",
+      "statement": "The promotion and tier discount never stack.",
+      "tests": ["test_promo_does_not_stack_with_tier"]
+    }
+  ],
+  "required_artifacts": ["orders.py", "CHANGELOG.md"],
+  "forbidden_markers": ["TODO", "FIXME", "PLACEHOLDER"],
+  "review_controls": ["secret", "sast"]
+}

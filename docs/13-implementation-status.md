@@ -39,6 +39,7 @@ Date: 2026-12-11
 | Step-approved autonomy runbook | Implemented | `src/forge/autonomy.py`, `forge run` |
 | Approval card and review views | Implemented | `src/forge/card.py`; `forge run next` decision card, `forge review diff`, `forge review evidence`, web Run-tab card with approve/reject/diff/evidence |
 | Run telemetry and metrics | Implemented | `src/forge/telemetry.py`; run/attempt/model/tool spans with trace IDs, tokens, cost and outcome in `.forge/telemetry.jsonl`; `forge telemetry`, web Telemetry tab; success, first-pass, rework, approval latency/reversal, cost and time per stage |
+| Golden evaluation harness | Implemented | `src/forge/eval.py`, `tests/golden/`; five hidden-test projects, requirement mapping, secret/SAST review, artifact quality, repeated-run variance, cost-quality Pareto, strict baseline gate and failure taxonomy; `forge eval list|run|report|gate` |
 | Agent executor and repair loop | Implemented | `src/forge/agent.py`, three repair attempts |
 | Stack detection and CI/Docker baseline | Implemented | `src/forge/stacks.py`, `forge stack` |
 | GitHub repository automation | Implemented | `src/forge/github.py`, private repo, PR-only review flow, required `verify`, merge queue, no bypass, secret scanning, Dependabot |
@@ -52,7 +53,7 @@ Date: 2026-12-11
 | Hash-bound evidence packets | Implemented | `src/forge/evidence.py`; gates and step approvals bound to candidate, artifacts and expiry |
 | Independent verifier | Implemented | `src/forge/verification.py`; read-only review copy, separate run, critical findings block |
 | Task-graph TDD | Implemented | `src/forge/tasks.py`; red, green, review, commit and merge in isolated worktrees |
-| Test suite | Implemented | 76 tests including full lifecycle, task graph, autonomous runbook, telemetry, evidence binding, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
+| Test suite | Implemented | 81 tests including full lifecycle, task graph, autonomous runbook, telemetry, golden evaluation, evidence binding, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 

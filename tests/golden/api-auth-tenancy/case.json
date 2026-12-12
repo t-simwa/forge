@@ -1,0 +1,33 @@
+{
+  "id": "api-auth-tenancy",
+  "title": "Authenticated multi-tenant records API",
+  "kind": "api",
+  "description": "REST-style records endpoint where every request needs a session and every read or write stays inside the caller tenant.",
+  "candidate": "candidate",
+  "hidden": "hidden",
+  "requirements": [
+    {
+      "id": "R1",
+      "statement": "Every records request requires a valid session.",
+      "tests": ["test_missing_token_unauthorized", "test_create_and_list_own_tenant"]
+    },
+    {
+      "id": "R2",
+      "statement": "Reads and writes cannot cross tenant boundaries.",
+      "tests": ["test_cross_tenant_read_hidden", "test_cross_tenant_write_hidden"]
+    },
+    {
+      "id": "R3",
+      "statement": "Delete is limited to the record owner or a tenant admin.",
+      "tests": ["test_delete_forbidden_for_non_owner", "test_admin_delete_within_tenant"]
+    },
+    {
+      "id": "R4",
+      "statement": "Create rejects records without a title.",
+      "tests": ["test_missing_title_rejected"]
+    }
+  ],
+  "required_artifacts": ["app.py"],
+  "forbidden_markers": ["TODO", "FIXME", "PLACEHOLDER"],
+  "review_controls": ["secret", "sast"]
+}

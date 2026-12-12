@@ -19,6 +19,7 @@ from . import (
     telemetry,
     toolchain,
 )
+from . import eval as eval_engine
 from . import evidence as evidence_store
 from .adapters import convert_document, health
 from .artifacts import (
@@ -862,6 +863,24 @@ def cmd_telemetry(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     )
 
 
+def cmd_eval(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    action = args.eval_action
+    if action == "list":
+        return eval_engine.list_cases(args.root)
+    if action == "report":
+        return eval_engine.latest(args.output)
+    result = eval_engine.run(
+        args.root,
+        selected=args.cases,
+        workspace=args.workspace,
+        project=args.project,
+        repeat=args.repeat,
+        output=args.output,
+        gate_mode=action == "gate",
+    )
+    return result
+
+
 def cmd_migrate(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     if args.path:
         root = Path(args.path)
@@ -1373,6 +1392,28 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--limit", type=int, default=50)
     x.set_defaults(func=cmd_telemetry)
 
+    x = sub.add_parser("eval")
+    eval_commands = x.add_subparsers(dest="eval_action", required=True)
+    y = eval_commands.add_parser("list")
+    y.add_argument("--root")
+    y.set_defaults(func=cmd_eval)
+
+    for action in ("run", "gate"):
+        y = eval_commands.add_parser(action)
+        y.add_argument("cases", nargs="*")
+        y.add_argument("--root")
+        y.add_argument("--workspace")
+        y.add_argument("--project")
+        y.add_argument("--repeat", type=int, default=1)
+        y.add_argument("--output")
+        if action == "gate":
+            y.add_argument("--allow-regression", action="store_true")
+        y.set_defaults(func=cmd_eval)
+
+    y = eval_commands.add_parser("report")
+    y.add_argument("--output")
+    y.set_defaults(func=cmd_eval)
+
     x = sub.add_parser("migrate")
     x.add_argument("project", nargs="?")
     x.add_argument("--path")
@@ -1522,9 +1563,21 @@ def main() -> int:
             text = renderer(result)
         if not args.json and args.func is cmd_telemetry:
             text = telemetry.render(result)
+        if not args.json and args.func is cmd_eval:
+            if args.eval_action == "list":
+                text = f"{result.get('count', 0)} golden cases under {result.get('root')}"
+            else:
+                text = eval_engine.render(result)
 
         emit(result, args.json, text)
 
+        if (
+            args.func is cmd_eval
+            and args.eval_action == "gate"
+            and not result.get("ok")
+            and not args.allow_regression
+        ):
+            return 2
         return 0
 
     except ForgeError as exc:
