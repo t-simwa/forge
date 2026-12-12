@@ -312,6 +312,8 @@ file:
 forge --json context "Biashara" --action graph
 forge --json context "Biashara" --action find --query <symbol>
 forge --json context "Biashara" --action impact --changed <path>
+forge --json context "Biashara" --action test-plan --changed <path>
+forge validate "Biashara" --stage build --changed <path>
 forge --json context "Biashara" --action docs --query <topic>
 forge --json context "Biashara" --action decision --query <topic>
 forge --json context "Biashara" --action brief
@@ -320,14 +322,17 @@ forge --json context "Biashara" --action handoff --write
 ```
 
 `find` returns symbols with file, line, kind and signature. `impact` starts from a changed file or
-symbol and walks reverse import edges into dependent files and tests. `docs`, `decision` and `brief`
-expose the documentation index, recorded decisions and a compact project brief. `index` and
-`handoff` write `.forge/context/index.json`, `handoff.json` and `handoff.md`; query commands are
-read-only until you pass `--write`.
+symbol and walks reverse import edges into dependent files and tests. `test-plan` selects only the
+affected tests, with a full-suite fallback for configuration, non-source, unknown or missing tests.
+`docs`, `decision` and `brief` expose the documentation index, recorded decisions and a compact
+project brief. `index` and `handoff` write `.forge/context/index.json`, `handoff.json` and
+`handoff.md`; query commands are read-only until you pass `--write`.
 
 Agent, autonomy and verification prompts receive the compact brief. Each step workspace also gets a
-`context-handoff.md` copy, and the policy allows read-only `forge context` queries. Task-level test
-selection remains a later capability; use `impact` now to see which tests are in the blast radius.
+`context-handoff.md` copy, and the policy allows read-only `forge context` queries. `test-plan` turns
+a changed file into the affected test files; task green phases use it, and the full suite runs once
+at integration. `forge validate --changed <path>` runs the same selection manually, while `--full`
+forces the complete suite.
 
 Advance:
 

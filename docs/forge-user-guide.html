@@ -7,7 +7,7 @@ main{max-width:1050px;margin:0 auto;padding:20px}h1,h2,h3{color:var(--navy)}h2{b
 code,pre{font-family:Consolas,monospace}code{background:#ece7db;padding:1px 4px;border-radius:3px}pre{background:#0f1b2c;color:#e8eef7;padding:11px;overflow:auto;border-left:4px solid var(--gold)}
 table{width:100%;border-collapse:collapse;background:#fffdf8;font-size:11px}th{background:var(--navy);color:#fff;text-align:left;padding:6px}td{border:1px solid var(--line);padding:5px}
 @media print{body{background:#fff;font-size:9.5px}header{padding:18px}main{max-width:none;padding:0 8px}table,pre{break-inside:avoid}}
-</style></head><body><header><h1>Forge User Guide</h1><p>Step-approved autonomous product engineering with research, evidence gates and private delivery.</p><p>Version 0.3.0 · 11 December 2026</p></header><main><h1>Forge user guide</h1>
+</style></head><body><header><h1>Forge User Guide</h1><p>Step-approved autonomous product engineering with research, evidence gates and private delivery.</p><p>Version 0.3.0 · 12 December 2026</p></header><main><h1>Forge user guide</h1>
 <h2>1. What Forge does</h2>
 <p>Forge drives a software product through seventeen stages, from intake to operations. At each stage it:</p>
 <ol>
@@ -261,6 +261,8 @@ file:</p>
 <pre><code class="language-powershell">forge --json context &quot;Biashara&quot; --action graph
 forge --json context &quot;Biashara&quot; --action find --query &lt;symbol&gt;
 forge --json context &quot;Biashara&quot; --action impact --changed &lt;path&gt;
+forge --json context &quot;Biashara&quot; --action test-plan --changed &lt;path&gt;
+forge validate &quot;Biashara&quot; --stage build --changed &lt;path&gt;
 forge --json context &quot;Biashara&quot; --action docs --query &lt;topic&gt;
 forge --json context &quot;Biashara&quot; --action decision --query &lt;topic&gt;
 forge --json context &quot;Biashara&quot; --action brief
@@ -268,13 +270,16 @@ forge --json context &quot;Biashara&quot; --action index --write
 forge --json context &quot;Biashara&quot; --action handoff --write
 </code></pre>
 <p><code>find</code> returns symbols with file, line, kind and signature. <code>impact</code> starts from a changed file or
-symbol and walks reverse import edges into dependent files and tests. <code>docs</code>, <code>decision</code> and <code>brief</code>
-expose the documentation index, recorded decisions and a compact project brief. <code>index</code> and
-<code>handoff</code> write <code>.forge/context/index.json</code>, <code>handoff.json</code> and <code>handoff.md</code>; query commands are
-read-only until you pass <code>--write</code>.</p>
+symbol and walks reverse import edges into dependent files and tests. <code>test-plan</code> selects only the
+affected tests, with a full-suite fallback for configuration, non-source, unknown or missing tests.
+<code>docs</code>, <code>decision</code> and <code>brief</code> expose the documentation index, recorded decisions and a compact
+project brief. <code>index</code> and <code>handoff</code> write <code>.forge/context/index.json</code>, <code>handoff.json</code> and
+<code>handoff.md</code>; query commands are read-only until you pass <code>--write</code>.</p>
 <p>Agent, autonomy and verification prompts receive the compact brief. Each step workspace also gets a
-<code>context-handoff.md</code> copy, and the policy allows read-only <code>forge context</code> queries. Task-level test
-selection remains a later capability; use <code>impact</code> now to see which tests are in the blast radius.</p>
+<code>context-handoff.md</code> copy, and the policy allows read-only <code>forge context</code> queries. <code>test-plan</code> turns
+a changed file into the affected test files; task green phases use it, and the full suite runs once
+at integration. <code>forge validate --changed &lt;path&gt;</code> runs the same selection manually, while <code>--full</code>
+forces the complete suite.</p>
 <p>Advance:</p>
 <pre><code class="language-powershell">forge stage &quot;Biashara&quot; --stage requirements --action next
 </code></pre>

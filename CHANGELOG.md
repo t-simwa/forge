@@ -29,6 +29,13 @@ All notable changes to this project are documented here. The format follows Keep
   `.forge/context/handoff.md`/`.json`. Agent, autonomy and verification prompts receive a compact
   context brief, every step workspace gets a handoff copy, and the agent policy allows the read-only
   `forge context` and `forge invariant` queries.
+- Test-impact selection: `context.test_plan` uses the code graph to map a task's changed files and
+  explicit test to affected tests, with a full-suite fallback for configuration, unknown, non-source
+  and missing-test inputs. Green-phase task execution runs the affected tests and records the
+  selection, while graph completion runs the full suite once as integration evidence. `forge context
+  --action test-plan` and `forge validate --changed` expose the same planning path. Tests cover only
+  affected tests running, configuration fallback, missing-test rejection, Python command scoping and
+  affected-test validation.
 - Experience and service-design stage: the lifecycle now has seventeen stages, with gate `G2.5`
   after users and before feasibility. The required `experience-design.md` artifact validates the
   primary journey, information architecture, empty/loading/error/recovery states, WCAG and keyboard

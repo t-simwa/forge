@@ -81,9 +81,9 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
     <div><b>Prepared for</b><br>Ted Simwa</div>
     <div><b>Version</b><br>1.1</div>
     <div><b>Scope</b><br>Architecture, autonomy, identity, evaluation, security, delivery, operations and Kilo UX</div>
-    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 12 December checkpoint: 93 tests, full local verify, golden evaluation, experience design, architecture invariants and the context plane</div>
+    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 12 December checkpoint: 98 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane and test-impact selection</div>
   </div>
-  <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit; 12 December adds golden evaluation, the experience/service-design stage, architecture invariants and the context plane.</div>
+  <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit; 12 December adds golden evaluation, the experience/service-design stage, architecture invariants, the context plane and task-level test-impact selection.</div>
 </section>
 <main>
 <section class="toc">
@@ -163,13 +163,13 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 </tr>
 <tr>
 <td>Implementation status</td>
-<td>F-01 through F-15 delivered. Trajectory evaluation, deployment proof and external observability remain open.</td>
+<td>F-01 through F-16 delivered. Trajectory evaluation, deployment proof and external observability remain open.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="sec-impl">Implementation status — 12 December 2026</h2>
 <p>This addendum records what has been implemented since the 9 December 2026 review. It preserves the original audit as the baseline and adds the checkpoint that matters for the decision: which P0 controls now exist, how they are enforced, and what is still open.</p>
-<blockquote><strong>Checkpoint.</strong> F-01 through F-15 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 93 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, and the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository. This is a material improvement, not a v1.0 declaration: trajectory evaluation, deployment proof and external observability export remain open.</blockquote>
+<blockquote><strong>Checkpoint.</strong> F-01 through F-16 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 98 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, and task green phases run only the affected tests while graph completion runs the full suite once. This is a material improvement, not a v1.0 declaration: trajectory evaluation, deployment proof and external observability export remain open.</blockquote>
 <h3>Checkpoint summary</h3>
 <table class="checkpoint">
 <thead>
@@ -287,6 +287,13 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <td><code>src/forge/context.py</code>, <code>cli.py</code>, <code>agent.py</code>, <code>autonomy.py</code>, <code>verification.py</code>, <code>policy.py</code>; symbol, docs, dependency, decision, impact, brief and handoff queries through <code>forge context</code>, compact prompt briefs and per-step handoff copies</td>
 <td><code>tests/test_context.py</code>; symbol and docs lookup, ADR decision search, dependency index, reverse impact into tests, handoff output, agent prompt copy and read-only policy allowance</td>
 </tr>
+<tr>
+<td>F-16</td>
+<td>Test-impact selection</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/context.py</code>, <code>toolchain.py</code>, <code>tasks.py</code>, <code>cli.py</code>; <code>test_plan</code> resolves changed files and explicit task tests into affected tests with a safe full-suite fallback, green phases run the selection, and graph completion runs the full suite as integration evidence</td>
+<td><code>tests/test_context.py</code>, <code>tests/test_task_graph.py</code>; affected-only selection, configuration fallback, missing-test rejection, Python command scoping, affected-test validation and full integration execution</td>
+</tr>
 </tbody>
 </table>
 <h3>F-01 — Gates are bound to evidence packets</h3>
@@ -338,19 +345,23 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <p><code>tests/test_context.py</code> covers clean graph resolution, a denied boundary edge, cycle detection, a direct gate blocked by a violation, and a verifier pass rejected by the architecture report. This closes the architecture-invariant part of F-14. F-15 now adds the rest of the context plane: symbol and documentation indexes, dependency versions, decision lookup, reverse impact analysis and a durable handoff.</p>
 <h3>F-15 â€” Context plane</h3>
 <p><code>src/forge/context.py</code> now indexes Python AST symbols and lightweight JS/TS and Go declarations with file, line, qualified name, kind, signature and docstring. It also indexes Markdown, RST, text and HTML documentation, dependency manifests from <code>pyproject.toml</code>, <code>requirements.txt</code>, <code>package.json</code>, <code>go.mod</code> and <code>Cargo.toml</code>, recorded recommendations and research budgets, repository decisions, ADRs under <code>docs/decisions/</code>, artifacts, evidence and changed files.</p>
-<p><code>forge context</code> exposes read-only <code>graph</code>, <code>find</code>, <code>impact</code>, <code>docs</code>, <code>decision</code> and <code>brief</code> queries. <code>impact</code> resolves a file or symbol, walks reverse import edges and reports affected files and tests; it does not replace the later task-level test selection in F-16. <code>index --write</code> and <code>handoff --write</code> produce <code>.forge/context/index.json</code>, <code>handoff.json</code> and <code>handoff.md</code>. Agent, autonomy and verification prompts receive a compact brief, every step workspace gets a <code>context-handoff.md</code> copy, and the policy permits the read-only queries without granting write commands.</p>
-<p><code>tests/test_context.py</code> covers symbol and documentation lookup, ADR decision search, dependency indexing, reverse impact into a dependent test, handoff output, the agent prompt copy and the read-only policy allowance. This closes the context-plane part of A-08; durable cross-session memory and task-level test selection remain open.</p>
+<p><code>forge context</code> exposes read-only <code>graph</code>, <code>find</code>, <code>impact</code>, <code>docs</code>, <code>decision</code> and <code>brief</code> queries. <code>impact</code> resolves a file or symbol, walks reverse import edges and reports affected files and tests; F-16 builds on this graph to select the tests a task actually needs. <code>index --write</code> and <code>handoff --write</code> produce <code>.forge/context/index.json</code>, <code>handoff.json</code> and <code>handoff.md</code>. Agent, autonomy and verification prompts receive a compact brief, every step workspace gets a <code>context-handoff.md</code> copy, and the policy permits the read-only queries without granting write commands.</p>
+<p><code>tests/test_context.py</code> covers symbol and documentation lookup, ADR decision search, dependency indexing, reverse impact into a dependent test, handoff output, the agent prompt copy and the read-only policy allowance. This closes the context-plane part of A-08; durable cross-session memory remains open, and F-16 closes task-level test selection.</p>
+<h3>F-16 â€” Task-level test-impact selection</h3>
+<p><code>context.test_plan</code> resolves changed source files and the task's explicit red test into the set of affected test files. It uses the same reverse import graph as <code>impact</code>, adds a changed test directly, and never guesses: test configuration, non-source, unknown and missing-test inputs fall back to the full suite with an explicit reason. <code>toolchain.test_command</code> scopes Python, Node and Go test commands to the selected files; unsupported stacks report a full-suite reason instead of silently narrowing.</p>
+<p>The task green phase runs the affected tests from the worktree and records a <code>tdd-selected</code> evidence row. After every task completes, graph completion runs the full suite once and records <code>integration-tests</code> evidence; a failed integration suite marks execution failed instead of complete. <code>forge context --action test-plan</code> and <code>forge validate --changed</code> expose the same selection for manual checks.</p>
+<p><code>tests/test_context.py</code> covers affected-only selection, configuration fallback, missing-test rejection and Python command scoping; <code>tests/test_task_graph.py</code> proves the green phase uses affected tests and graph completion runs the full suite. This closes F-16 and completes the narrow context interface described in section 7.10.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>
 <li><strong>Security and release evidence are part of the runbook.</strong> <code>toolchain.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>autonomy.py</code>, <code>delivery.py</code> and <code>cli.py</code> were updated so security and supply-chain evidence are stage gates, verifier inputs and recorded evidence sources rather than side commands.</li>
-<li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card, run telemetry, golden evaluation, the experience/service-design stage, architecture invariants, the context plane and the 93-test suite.</li>
+<li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card, run telemetry, golden evaluation, the experience/service-design stage, architecture invariants, the context plane, affected-test selection and the 98-test suite.</li>
 </ul>
 <h3>What this changes in the audit</h3>
 <p>The original findings remain the correct description of the 9 December baseline, but their status is now mixed:</p>
 <ul>
 <li><strong>Substantially addressed:</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-08, A-09, A-11 and A-14.</li>
-<li><strong>Partially addressed:</strong> A-07, A-10 and A-12. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, run/attempt/model/tool telemetry with cost and metrics is recorded locally, and the golden evaluation harness supplies a regression baseline. F-14 adds a code graph plus architecture invariants; F-15 adds symbol and documentation indexes, dependency versions, decision lookup, reverse impact analysis and a durable handoff. Durable cross-session memory, mutation, trajectory, external OpenTelemetry export and deployment proof remain open, and the attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
+<li><strong>Partially addressed:</strong> A-07, A-10 and A-12. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, run/attempt/model/tool telemetry with cost and metrics is recorded locally, and the golden evaluation harness supplies a regression baseline. F-14 adds a code graph plus architecture invariants; F-15 adds symbol and documentation indexes, dependency versions, decision lookup, reverse impact analysis and a durable handoff; F-16 adds affected-test selection and full-suite integration. Durable cross-session memory, mutation, trajectory, external OpenTelemetry export and deployment proof remain open, and the attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
 <li><strong>Still open:</strong> A-13 deployment proof, A-15 parallel workers, A-17 tool-led artifacts beyond security, A-18 brownfield, A-19 extensions and A-20 portfolio state.</li>
 </ul>
 <p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings and prove a release with real artifacts and commit-bound provenance. It still cannot demonstrate deployment and rollback or trajectory grading, but it now shows a full decision card for every step, records run, attempt, model and tool telemetry with cost, and gates against a five-project golden evaluation baseline, with an explicit experience and service-design stage before solution feasibility.</p>
@@ -365,7 +376,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <tbody>
 <tr>
 <td><code>python -m pytest -q</code></td>
-<td>93 passed</td>
+<td>98 passed</td>
 </tr>
 <tr>
 <td><code>python -m ruff check src tests</code></td>
@@ -2566,7 +2577,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <li>F-13 UX stage (delivered)</li>
 <li>F-14 architecture invariants (delivered)</li>
 <li>F-15 context plane (delivered)</li>
-<li>F-16 test selection</li>
+<li>F-16 test selection (delivered)</li>
 <li>F-17 mutation testing</li>
 <li>F-18 contract tests</li>
 <li>F-19 accessibility</li>

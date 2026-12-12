@@ -239,6 +239,7 @@ Query the repository instead of re-reading it:
 forge --json context <project> --action graph
 forge --json context <project> --action find --query <symbol>
 forge --json context <project> --action impact --changed <path>
+forge --json context <project> --action test-plan --changed <path>
 forge --json context <project> --action docs --query <topic>
 forge --json context <project> --action decision --query <topic>
 forge --json context <project> --action brief
@@ -247,13 +248,19 @@ forge --json context <project> --action handoff --write
 ```
 
 `find` returns symbols with file, line, qualified name and signature. `impact` resolves changed
-files or symbols and walks reverse import edges into dependent files and tests. `docs`, `decision`,
-`index` and `brief` expose the documentation index, recorded decisions, dependency manifests and a
-compact project brief. `handoff` writes `.forge/context/handoff.md` and `.json`.
+files or symbols and walks reverse import edges into dependent files and tests. `test-plan` turns
+that impact into the affected test files, or an explicit full-suite fallback for configuration,
+unknown, non-source or missing-test inputs. `docs`, `decision`, `index` and `brief` expose the
+documentation index, recorded decisions, dependency manifests and a compact project brief. `handoff`
+writes `.forge/context/handoff.md` and `.json`.
 
 Agent, autonomy and verification prompts include the compact brief. Every step workspace receives a
 `context-handoff.md` copy, and the agent policy permits read-only `forge context` queries. Query
 commands never write; only `--write` creates the index or handoff files.
+
+Task green phases use `test-plan` to run affected tests; `forge validate <project> --stage <stage>
+--changed <path>` runs the same selection manually, and `--full` forces the full suite. Graph
+completion always runs the full suite once as integration evidence.
 
 ## Step 7 — Repository, CI and release
 

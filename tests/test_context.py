@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from conftest import Forge
-from forge import agent, policy, verification
+from forge import agent, context, policy, toolchain, verification
 
 
 def write_rules(root: Path, data: dict) -> None:
@@ -217,3 +217,91 @@ def test_policy_allows_context_queries(project: tuple[dict, Path]) -> None:
         data, ["forge", "context", "--path", str(root), "--action", "find"], policy.READ_ONLY
     )
     assert decision["allowed"] is True
+
+
+def _context_fixture(root: Path) -> None:
+    (root / "src").mkdir(parents=True, exist_ok=True)
+    (root / "tests").mkdir(exist_ok=True)
+    (root / "src" / "service.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (root / "src" / "app.py").write_text(
+        "from . import service\n\n\ndef main():\n    return service.VALUE\n",
+        encoding="utf-8",
+    )
+    (root / "tests" / "test_app.py").write_text(
+        "from app import main\n\n\ndef test_main():\n    assert main() == 1\n",
+        encoding="utf-8",
+    )
+    (root / "tests" / "test_other.py").write_text(
+        "def test_other():\n    assert True\n",
+        encoding="utf-8",
+    )
+
+
+def test_test_plan_selects_only_affected_tests(project: tuple[dict, Path]) -> None:
+    data, root = project
+    _context_fixture(root)
+
+    plan = context.test_plan(data, changed=["src/service.py"])
+
+    assert plan["full"] is False
+    assert plan["strategy"] == "affected-tests"
+    assert plan["selected"] == ["tests/test_app.py"]
+    assert "tests/test_other.py" not in plan["selected"]
+
+
+def test_test_plan_falls_back_to_full_for_configuration(project: tuple[dict, Path]) -> None:
+    data, root = project
+    _context_fixture(root)
+
+    plan = context.test_plan(data, changed=["pyproject.toml"])
+
+    assert plan["full"] is True
+    assert plan["selected"] == []
+    assert "configuration" in plan["reason"]
+
+
+def test_test_plan_rejects_missing_explicit_test(project: tuple[dict, Path]) -> None:
+    data, root = project
+    _context_fixture(root)
+
+    plan = context.test_plan(data, changed=["src/service.py"], tests=["tests/missing.py"])
+
+    assert plan["ok"] is False
+    assert "missing.py" in plan["reason"]
+
+
+def test_toolchain_test_command_scopes_python_tests(project: tuple[dict, Path]) -> None:
+    _, root = project
+    _context_fixture(root)
+    (root / "pyproject.toml").write_text("[project]\nname = 'sample'\n", encoding="utf-8")
+
+    spec = toolchain.test_command(root, tests=["tests/test_app.py"])
+
+    assert spec["full"] is False
+    assert spec["command"][-1] == "tests/test_app.py"
+
+
+def test_toolchain_validate_uses_affected_tests(project: tuple[dict, Path], monkeypatch) -> None:
+    data, root = project
+    _context_fixture(root)
+    (root / "pyproject.toml").write_text("[project]\nname = 'sample'\n", encoding="utf-8")
+    calls: list[list[str]] = []
+
+    def fake_run(command, cwd, timeout=900, project=None, profile=None):
+        calls.append(list(command))
+        return {
+            "command": " ".join(command),
+            "exit_code": 0,
+            "stdout": "ok",
+            "stderr": "",
+            "duration_ms": 1,
+            "cwd": str(cwd),
+            "timestamp": "now",
+            "ok": True,
+        }
+
+    monkeypatch.setattr(toolchain, "run", fake_run)
+    report = toolchain.validate(data, "build", labels=("test",), changed=["src/service.py"])
+
+    assert report["selection"]["full"] is False
+    assert calls == [["python", "-m", "pytest", "-q", "tests/test_app.py"]]

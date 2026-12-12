@@ -88,6 +88,8 @@ def test_task_graph_runs_red_green_review_and_merges(
     assert task["status"] == "complete"
     assert task["commits"]
     assert task["merge_commit"]
+    assert task["tdd"]["green"]["selected"]["strategy"] == "affected-tests"
+    assert fourth["integration"]["skipped"] is False
     assert (root / "calc.py").exists()
     assert (root / "tests" / "test_calc.py").exists()
 

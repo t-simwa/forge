@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from . import agent, toolchain, verification
+from . import agent, context, toolchain, verification
 from .core import ForgeError, now, read_json
 from .delivery import plan, record_evidence
 from .lifecycle import ensure_stage_state
@@ -324,6 +324,52 @@ def _run_red(
     return None
 
 
+def _run_selected_tests(
+    project: dict[str, Any], step: dict[str, Any], task: dict[str, Any], worktree: Path
+) -> dict[str, Any]:
+    scoped = {**project, "root": str(worktree)}
+    changed = context.changed_files(scoped)
+    test_path = str(task["tdd"].get("test_path") or "")
+    tests = [test_path] if test_path else []
+    report = toolchain.run_tests(
+        project,
+        step["stage"],
+        changed=changed,
+        tests=tests,
+        root=worktree,
+    )
+    if report.get("skipped"):
+        return {"skipped": True, "reason": report.get("reason", "")}
+    if not report["ok"]:
+        raise ForgeError(
+            f"the affected tests failed: {report.get('stderr', '')[:1000]}",
+            "task_tdd_selected",
+        )
+    entry = record_evidence(
+        project,
+        step["stage"],
+        {
+            "command": report["command"],
+            "cwd": str(worktree),
+            "exit_code": report["exit_code"],
+            "stdout": report["stdout"],
+            "stderr": report["stderr"],
+            "kind": "tdd-selected",
+            "task": task["id"],
+            "duration_ms": report["duration_ms"],
+        },
+    )
+    selection = report.get("selection", {})
+    return {
+        "command": report["command"],
+        "strategy": selection.get("strategy"),
+        "full": selection.get("full"),
+        "selected": selection.get("selected", []),
+        "evidence": entry["id"],
+        "at": now(),
+    }
+
+
 def _run_green(
     project: dict[str, Any], step: dict[str, Any], task: dict[str, Any], worktree: Path
 ) -> dict[str, Any] | None:
@@ -348,6 +394,7 @@ def _run_green(
     run = toolchain.run(command, worktree, timeout=1800, project=project)
     if run["exit_code"] != 0:
         raise ForgeError(f"the green test failed: {run['stderr'][:1000]}", "task_tdd_green")
+    selected = _run_selected_tests(project, step, task, worktree)
     entry = record_evidence(
         project,
         step["stage"],
@@ -365,6 +412,7 @@ def _run_green(
     task["tdd"]["green"] = {
         "command": command,
         "files": data.get("files", []),
+        "selected": selected,
         "evidence": entry["id"],
         "at": now(),
     }
@@ -507,6 +555,54 @@ def run_task(
     return None
 
 
+def _run_integration(project: dict[str, Any], step: dict[str, Any], stage: str) -> dict[str, Any]:
+    if not context.test_files(project):
+        return {
+            "ok": True,
+            "skipped": True,
+            "reason": "no test files detected",
+            "at": now(),
+        }
+    report = toolchain.run_tests(project, stage, full=True, timeout=3600)
+    if report.get("skipped"):
+        return {
+            "ok": True,
+            "skipped": True,
+            "reason": report.get("reason", ""),
+            "at": now(),
+        }
+    if not report["ok"]:
+        return {
+            "ok": False,
+            "command": report["command"],
+            "exit_code": report["exit_code"],
+            "stdout": report["stdout"][-4000:],
+            "stderr": report["stderr"][-4000:],
+            "at": now(),
+        }
+    entry = record_evidence(
+        project,
+        step["stage"],
+        {
+            "command": report["command"],
+            "cwd": project["root"],
+            "exit_code": report["exit_code"],
+            "stdout": report["stdout"],
+            "stderr": report["stderr"],
+            "kind": "integration-tests",
+            "task": "integration",
+            "duration_ms": report["duration_ms"],
+        },
+    )
+    return {
+        "ok": True,
+        "skipped": False,
+        "command": report["command"],
+        "evidence": entry["id"],
+        "at": now(),
+    }
+
+
 def execute(project: dict[str, Any], step: dict[str, Any], stage: str) -> dict[str, Any]:
     _ensure_git(project)
     data = ensure_graph(project)
@@ -526,16 +622,31 @@ def execute(project: dict[str, Any], step: dict[str, Any], stage: str) -> dict[s
                 data["execution"]["status"] = "awaiting_execution"
                 return manual
             data["execution"]["phase"] = None
+    integration = _run_integration(project, step, stage)
+    data["execution"]["integration"] = integration
+    if not integration["ok"]:
+        data["execution"]["status"] = "failed"
+        data["execution"]["phase"] = "integration"
+        raise ForgeError(
+            f"the integration test suite failed: {integration.get('stderr', '')[:1000]}",
+            "task_integration",
+        )
     data["execution"]["status"] = "complete"
     state = ensure_stage_state(project, stage)
     state["task_graph"] = {
         "status": "complete",
         "tasks": len(tasks),
         "commits": [commit for task in tasks for commit in task.get("commits", [])],
+        "integration": {
+            "skipped": bool(integration.get("skipped")),
+            "command": integration.get("command"),
+            "evidence": integration.get("evidence"),
+        },
         "completed_at": now(),
     }
     return {
         "ok": True,
+        "integration": integration,
         "tasks": [
             {
                 "id": task["id"],

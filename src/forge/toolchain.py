@@ -9,12 +9,13 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import policy
+from . import context, policy
 from . import security as security_engine
 from .core import ForgeError, file_digest, now, redact
 from .delivery import record_evidence
 from .lifecycle import ensure_stage_state
 from .stacks import commands as stack_commands
+from .stacks import detect as detect_stack
 
 
 def _windows_command(command: list[str]) -> list[str]:
@@ -86,14 +87,131 @@ def available_commands(root: Path) -> list[dict[str, Any]]:
     return stack_commands(root)
 
 
+def test_command(root: Path, tests: list[str] | None = None, full: bool = False) -> dict[str, Any]:
+    stack = detect_stack(root)
+    item = next((row for row in available_commands(root) if row["label"] == "test"), None)
+    if not item:
+        return {
+            "command": [],
+            "available": False,
+            "full": True,
+            "tests": [],
+            "reason": "no test command is defined for this stack",
+        }
+    selected = [str(value).replace("\\", "/") for value in tests or []]
+    if full or not selected:
+        return {
+            "command": list(item["command"]),
+            "available": bool(item.get("available")),
+            "full": True,
+            "tests": [],
+            "reason": "full suite",
+        }
+    command = list(item["command"])
+    if stack.id in ("python", "generic") or stack.id == "node":
+        command.extend(selected)
+    elif stack.id == "go":
+        directories = sorted({f"./{Path(value).parent.as_posix()}" for value in selected})
+        directories = ["." if value == "./." else value for value in directories]
+        command = ["go", "test", *directories]
+    else:
+        return {
+            "command": command,
+            "available": bool(item.get("available")),
+            "full": True,
+            "tests": [],
+            "reason": f"selected tests are not supported for {stack.id}",
+        }
+    return {
+        "command": command,
+        "available": bool(item.get("available")),
+        "full": False,
+        "tests": selected,
+        "reason": "affected tests",
+    }
+
+
+def _full_selection(selection: dict[str, Any], reason: str) -> dict[str, Any]:
+    return {
+        **selection,
+        "ok": True,
+        "full": True,
+        "strategy": "full-suite",
+        "selected": [],
+        "reason": reason,
+    }
+
+
+def run_tests(
+    project: dict[str, Any],
+    stage: str,
+    changed: list[str] | None = None,
+    tests: list[str] | None = None,
+    full: bool = False,
+    timeout: int = 1800,
+    root: Path | None = None,
+) -> dict[str, Any]:
+    target = Path(root or project["root"])
+    scoped = {**project, "root": str(target)}
+    plan = context.test_plan(scoped, changed=changed, tests=tests)
+    if full:
+        plan = _full_selection(plan, "integration full suite")
+    if not plan["ok"]:
+        raise ForgeError(str(plan["reason"]), "test_selection")
+    spec = test_command(target, tests=plan["selected"], full=plan["full"])
+    if spec["full"] and not plan["full"]:
+        plan = _full_selection(plan, spec["reason"])
+    if not spec["available"] or not spec["command"]:
+        return {
+            "ok": True,
+            "skipped": True,
+            "reason": spec["reason"],
+            "selection": plan,
+            "stage": stage,
+        }
+    result = run(spec["command"], target, timeout=timeout, project=scoped)
+    result["selection"] = plan
+    result["stage"] = stage
+    return result
+
+
 def validate(
-    project: dict[str, Any], stage: str, labels: tuple[str, ...] | None = None
+    project: dict[str, Any],
+    stage: str,
+    labels: tuple[str, ...] | None = None,
+    changed: list[str] | None = None,
+    tests: list[str] | None = None,
+    full: bool = False,
 ) -> dict[str, Any]:
     root = Path(project["root"])
+    selection = None
+    if changed is not None or tests is not None or full:
+        selection = context.test_plan(project, changed=changed, tests=tests)
+        if full:
+            selection = _full_selection(selection, "full suite")
+        if not selection["ok"]:
+            return {
+                "ok": False,
+                "commands": [],
+                "ran": 0,
+                "failed": [selection["reason"]],
+                "selection": selection,
+                "timestamp": now(),
+            }
     rows = []
     for item in available_commands(root):
         if labels and item["label"] not in labels:
             continue
+        if selection and item["label"] == "test":
+            spec = test_command(root, tests=selection["selected"], full=selection["full"])
+            if spec["full"] and not selection["full"]:
+                selection = _full_selection(selection, spec["reason"])
+            item = {
+                **item,
+                "command": spec["command"],
+                "available": spec["available"],
+                "selection": selection,
+            }
         if not item.get("available"):
             rows.append({**item, "ok": False, "skipped": True})
             continue
@@ -107,6 +225,7 @@ def validate(
         "commands": rows,
         "ran": len(selected),
         "failed": [row["command"] for row in selected if not row["ok"]],
+        "selection": selection,
         "timestamp": now(),
     }
 

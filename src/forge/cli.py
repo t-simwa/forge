@@ -991,7 +991,13 @@ def cmd_desktop(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
 def cmd_validate(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
-    report = toolchain.validate(project, args.stage or project["current_stage"])
+    report = toolchain.validate(
+        project,
+        args.stage or project["current_stage"],
+        changed=list(args.changed or []) or None,
+        tests=list(args.test or []) or None,
+        full=args.full,
+    )
     if args.record:
         entries = toolchain.record_validation(
             project, args.stage or project["current_stage"], report
@@ -1030,6 +1036,13 @@ def cmd_context(args: argparse.Namespace, config: Config) -> dict[str, Any]:
             project,
             targets=list(args.target or []),
             changed=list(args.changed or []),
+            depth=args.depth,
+        )
+    if action == "test-plan":
+        return context.test_plan(
+            project,
+            changed=list(args.changed or []) or None,
+            tests=list(args.test or []) or None,
             depth=args.depth,
         )
     if action == "handoff":
@@ -1516,6 +1529,9 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("project", nargs="?")
     x.add_argument("--path")
     x.add_argument("--stage")
+    x.add_argument("--changed", action="append")
+    x.add_argument("--test", action="append")
+    x.add_argument("--full", action="store_true")
     x.add_argument("--record", action="store_true")
     x.set_defaults(func=cmd_validate)
 
@@ -1533,11 +1549,22 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument(
         "--action",
         default="graph",
-        choices=["graph", "find", "impact", "docs", "decision", "handoff", "brief", "index"],
+        choices=[
+            "graph",
+            "find",
+            "impact",
+            "test-plan",
+            "docs",
+            "decision",
+            "handoff",
+            "brief",
+            "index",
+        ],
     )
     x.add_argument("--query")
     x.add_argument("--target", action="append")
     x.add_argument("--changed", action="append")
+    x.add_argument("--test", action="append")
     x.add_argument("--step")
     x.add_argument("--depth", type=int, default=3)
     x.add_argument("--limit", type=int, default=20)

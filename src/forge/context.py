@@ -70,6 +70,40 @@ STOPWORDS = {
     "to",
     "with",
 }
+TEST_DIRS = {
+    "test",
+    "tests",
+    "spec",
+    "specs",
+    "e2e",
+    "integration",
+    "integration_tests",
+    "__tests__",
+}
+TEST_CONFIG_NAMES = {
+    "pyproject.toml",
+    "setup.cfg",
+    "setup.py",
+    "requirements.txt",
+    "package.json",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "go.mod",
+    "go.sum",
+    "cargo.toml",
+    "cargo.lock",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "tox.ini",
+    "pytest.ini",
+    "conftest.py",
+    "jest.config.js",
+    "jest.config.ts",
+    "vitest.config.js",
+    "vitest.config.ts",
+}
 JS_SYMBOL_PATTERNS = [
     (re.compile(r"\b(?:export\s+)?(?:default\s+)?class\s+([A-Za-z_$][\w$]*)"), "class"),
     (
@@ -105,6 +139,25 @@ def _source_files(root: Path) -> list[Path]:
         and path.suffix in SOURCE_SUFFIXES
         and not any(part in IGNORE for part in path.relative_to(root).parts)
     ]
+
+
+def _is_test_path(rel: str) -> bool:
+    path = Path(rel)
+    parts = [part.lower() for part in path.parts]
+    if any(part in TEST_DIRS for part in parts[:-1]):
+        return True
+    name = path.name.lower()
+    stem = path.stem.lower()
+    if stem == "test" or stem.startswith("test_") or stem.endswith("_test"):
+        return True
+    if stem.startswith("spec_") or ".test." in name or ".spec." in name:
+        return True
+    return any(name.endswith(suffix) for suffix in ("test.java", "tests.cs"))
+
+
+def test_files(project: dict[str, Any]) -> list[str]:
+    root = Path(project["root"])
+    return [_rel(path, root) for path in _source_files(root) if _is_test_path(_rel(path, root))]
 
 
 def _module_names(rel: str) -> set[str]:
@@ -1058,11 +1111,7 @@ def impact(
                 queue.append((parent, distance + 1))
     rows = [{"path": path, "depth": affected[path]} for path in sorted(affected)]
     direct = sorted({parent for start in starts for parent in reverse.get(start, [])})
-    tests = []
-    for row in rows:
-        path = str(row["path"])
-        if any(hint in path.lower() for hint in ("test", "spec", "__tests__")):
-            tests.append(path)
+    tests = [str(row["path"]) for row in rows if _is_test_path(str(row["path"]))]
     return {
         "ok": not missing,
         "targets": starts,
@@ -1083,7 +1132,7 @@ def _changed_files(project: dict[str, Any]) -> list[str]:
         return []
     try:
         result = subprocess.run(
-            ["git", "-C", str(root), "status", "--porcelain"],
+            ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -1141,6 +1190,95 @@ def _step_row(project: dict[str, Any], step_id: str | None) -> dict[str, Any] | 
         if isinstance(row, dict) and row.get("status") not in {"complete", "done"}:
             return row
     return None
+
+
+def changed_files(project: dict[str, Any]) -> list[str]:
+    return _changed_files(project)
+
+
+def _normalize_paths(values: list[str] | None) -> list[str]:
+    result: set[str] = set()
+    for value in values or []:
+        text = str(value).strip().replace("\\", "/")
+        if text:
+            result.add(posixpath.normpath(text))
+    return sorted(result)
+
+
+def _test_plan_full(
+    reason: str, changed: list[str], explicit: list[str], available: list[str]
+) -> dict[str, Any]:
+    return {
+        "ok": True,
+        "full": True,
+        "strategy": "full-suite",
+        "changed": changed,
+        "explicit": explicit,
+        "selected": [],
+        "available": available,
+        "reason": reason,
+    }
+
+
+def test_plan(
+    project: dict[str, Any],
+    changed: list[str] | None = None,
+    tests: list[str] | None = None,
+    depth: int = 3,
+) -> dict[str, Any]:
+    root = Path(project["root"]).resolve()
+    files = list(changed) if changed is not None else _changed_files(project)
+    changed_rows = _normalize_paths(files)
+    explicit = _normalize_paths(tests)
+    available = test_files(project)
+    if not changed_rows and not explicit:
+        return _test_plan_full(
+            "no changed files or tests supplied", changed_rows, explicit, available
+        )
+    for value in changed_rows:
+        path = Path(value)
+        name = path.name.lower()
+        if name in TEST_CONFIG_NAMES or path.suffix.lower() not in SOURCE_SUFFIXES:
+            return _test_plan_full(
+                f"{value} changes test configuration or non-source input",
+                changed_rows,
+                explicit,
+                available,
+            )
+    graph = build_graph(project)
+    known = {str(row["id"]) for row in graph["nodes"]}
+    resolved, _, missing = _resolve_files(root, known, changed_rows)
+    if missing:
+        return _test_plan_full(
+            "changed files are not in the source graph", changed_rows, explicit, available
+        )
+    explicit_rows, _, missing_tests = _resolve_files(root, known, explicit)
+    if missing_tests:
+        return {
+            "ok": False,
+            "full": False,
+            "strategy": "affected-tests",
+            "changed": changed_rows,
+            "explicit": explicit,
+            "selected": [],
+            "available": available,
+            "reason": f"explicit tests are not in the source graph: {', '.join(missing_tests)}",
+        }
+    result = impact(project, changed=changed_rows, depth=depth)
+    selected = set(result["tests"]) | set(explicit_rows)
+    selected.update(path for path in resolved if _is_test_path(path))
+    if not selected:
+        return _test_plan_full("no impacted tests found", changed_rows, explicit, available)
+    return {
+        "ok": True,
+        "full": False,
+        "strategy": "affected-tests",
+        "changed": changed_rows,
+        "explicit": explicit,
+        "selected": sorted(selected),
+        "available": available,
+        "reason": "selected impacted tests",
+    }
 
 
 def handoff(

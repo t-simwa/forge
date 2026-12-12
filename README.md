@@ -45,7 +45,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Supply-chain evidence** | Generates a CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the release commit, verifies their hashes and attaches them to the GitHub release; optional cosign signing. |
 | **Browser verification** | Runs a headless journey against Vite, Next, Node, Django or static apps and records trace, console, accessibility and screenshot evidence; a failed journey blocks verification. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
-| **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision and handoff queries without dumping the whole repository. |
+| **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
 | **Delivery waves** | Reviewable task contracts with validation commands and stop conditions. |
 | **Project dossier** | Markdown, HTML and PDF generated from state, sources, decisions and evidence. |
@@ -54,7 +54,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Approval card** | Shows the action, risk, acts-on scope, planned changes, working-tree diff, commands, evidence, policy, budget state, expiry and recovery; `forge review` exposes diff and evidence. |
 | **Run telemetry** | Every run, attempt, model step and tool call gets a trace ID with duration, tokens, cost, outcome and error; `forge telemetry` and the web inspector report successes, rework, approval latency and cost per stage. |
 | **Golden evaluation** | Five hidden-test projects cover API tenancy, a full-stack journey, a brownfield change, a security fix and an accessible UI; `forge eval` reports coverage, pass rate, review findings, artifacts, variance, cost-quality Pareto and a strict regression gate. |
-| **Task-graph TDD** | Each delivery task runs in an isolated git worktree through red, green, independent review, commit and merge. |
+| **Task-graph TDD** | Each delivery task runs in an isolated git worktree through red, green, affected-test validation, independent review, commit and merge; the full suite runs once at integration. |
 | **Private GitHub delivery** | Creates private repositories, ships changes through reviewed pull requests, enforces a green `verify` check and merge queue, and enables secret scanning, push protection and Dependabot. |
 | **Stack-aware delivery** | Detects Python, Node, Go, Rust, Java, .NET or generic projects and generates the matching CI, Docker and validation baseline. |
 | **Web and desktop** | A live web inspector and a native desktop window over the same project state. |
@@ -143,6 +143,8 @@ forge validate "Acme Books" --stage build --record
 forge invariant "Acme Books" --stage build --record
 forge context "Acme Books" --action find --query <symbol>
 forge context "Acme Books" --action impact --changed <path>
+forge context "Acme Books" --action test-plan --changed <path>
+forge validate "Acme Books" --stage build --changed <path> --record
 forge context "Acme Books" --action handoff --write
 forge security "Acme Books" --stage build --record
 forge supply-chain "Acme Books" --stage release --record
@@ -202,9 +204,9 @@ public publishing and cloud deployment.
 | `forge migrate` | Preview or apply a state schema migration with a backup |
 | `forge stack` | Detect the stack or write the CI/Docker baseline |
 | `forge github` | Check, create, sync or publish the private repository |
-| `forge validate` | Run the stack-aware validation commands |
+| `forge validate` | Run the stack-aware validation commands; `--changed` limits tests to affected tests and `--full` forces the suite |
 | `forge invariant` | Build the code graph and check architecture boundaries, allow-lists and cycles |
-| `forge context` | Query symbols, docs, dependencies, decisions, impact and handoff; `index --write` persists them |
+| `forge context` | Query symbols, docs, dependencies, decisions, impact, test plans and handoff; `index --write` persists them |
 | `forge security` | Run secret, SAST, SCA, licence and IaC gates; record JSON/SARIF evidence |
 | `forge supply-chain` | Generate, record or verify the SBOM, JUnit, coverage and provenance attestation |
 | `forge browser` | Run a headless journey and record trace, console, accessibility and screenshot evidence |
@@ -276,7 +278,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 93 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, task-graph TDD, evidence binding and independent verification |
+| Unit and integration tests | 98 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding and independent verification |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

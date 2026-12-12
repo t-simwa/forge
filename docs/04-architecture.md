@@ -221,7 +221,7 @@ forge task <project> --wave <n> [--task <id>]
 forge gate <project> --stage <stage> --action open|pass|conditional|fail|waive
 forge evidence <project> --stage <stage> --file <json>
 forge docs <project> [--format html,pdf]
-forge context <project> --action graph|find|impact|docs|decision|brief|index|handoff
+forge context <project> --action graph|find|impact|test-plan|docs|decision|brief|index|handoff
 forge repo <project> --query <capability>
 forge export <project> --output <zip>
 forge import <zip> --root <path>
@@ -339,16 +339,19 @@ adds:
 - reverse impact analysis that starts from a changed file or symbol and follows dependent importers
   to affected files and tests.
 
-The narrow query interface is `find_symbol`, `impact`, `docs`, `decisions`, `handoff` and `brief`,
-exposed as `forge context`. Queries are read-only; `--write` creates
+The narrow query interface is `find_symbol`, `impact`, `test_plan`, `docs`, `decisions`, `handoff`
+and `brief`, exposed as `forge context`. Queries are read-only; `--write` creates
 `.forge/context/index.json`, `handoff.json` and `handoff.md`. The handoff contains the stage, current
 step, graph counts, changed files, symbols, docs, decisions, dependencies, artifacts and evidence.
 Autonomy and verification prompts receive a compact brief, and every agent step workspace gets a
 `context-handoff.md` copy. The agent command policy allows read-only `forge context` and
 `forge invariant` queries.
 
-Task-level test-impact selection remains a separate F-16 capability; F-15 supplies the graph and
-impact primitives but does not replace test planning.
+F-16 adds task-level test-impact selection on top of the same graph. `test_plan` resolves changed
+files and an explicit task test into affected test files, and falls back to the full suite for
+configuration, non-source, unknown or missing-test inputs. The task green phase runs that selection
+through `toolchain.run_tests`, while graph completion runs the full suite once as integration
+evidence. `forge validate --changed` exposes the same path for manual checks.
 
 ## 4.13 Failure handling
 

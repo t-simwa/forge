@@ -122,14 +122,17 @@ executes them as a dependency graph:
 
 1. Create a branch and worktree for the task.
 2. The RED phase writes a failing test and proves it fails for the expected reason.
-3. The GREEN phase implements the minimum behavior and proves the test passes.
+3. The GREEN phase implements the minimum behavior, proves the red test passes, then runs the
+   affected tests selected from the changed-file import graph.
 4. A separate reviewer checks the task against the specification and diff.
 5. Forge commits the reviewed task and merges the worktree branch into the base.
 6. The next task starts from the updated base.
+7. After the last task merges, Forge runs the full suite once as integration evidence.
 
 A failed test, a missing review or a merge conflict blocks the task. Worktrees are isolated, so a
-failed task does not corrupt the base branch. The task's red, green, review and merge commits are
-recorded as evidence.
+failed task does not corrupt the base branch. The task's red, green, affected-test, review and merge
+steps are recorded as evidence. Configuration, non-source, unknown or missing-test changes fall
+back to the full suite so selection never hides a risk.
 
 ## Commands
 
@@ -157,6 +160,8 @@ forge validate <project> --stage build --record
 forge invariant <project> --stage build --record
 forge context <project> --action find --query <symbol>
 forge context <project> --action impact --changed <path>
+forge context <project> --action test-plan --changed <path>
+forge validate <project> --stage build --changed <path>
 forge context <project> --action docs --query <topic>
 forge context <project> --action handoff --write
 forge security <project> --stage build --record
@@ -176,6 +181,8 @@ changed files and evidence, and it ends with the exact queries the agent may run
 forge context <project> --action graph
 forge context <project> --action find --query <symbol>
 forge context <project> --action impact --changed <path>
+forge context <project> --action test-plan --changed <path>
+forge validate <project> --stage build --changed <path>
 forge context <project> --action docs --query <topic>
 forge context <project> --action decision --query <topic>
 forge context <project> --action brief
@@ -184,8 +191,10 @@ forge context <project> --action handoff --write
 ```
 
 `find` returns symbols with file, line, qualified name, kind, signature and docstring. `impact`
-resolves files or symbols and walks reverse import edges into dependent files and tests. `docs` and
-`decision` search the documentation index and recorded decisions. `handoff` writes
+resolves files or symbols and walks reverse import edges into dependent files and tests. `test-plan`
+selects the affected test files from changed source plus an explicit task test, with a full-suite
+fallback for configuration, unknown, non-source or missing-test inputs. `docs` and `decision` search
+the documentation index and recorded decisions. `handoff` writes
 `.forge/context/handoff.md` and `.json`; every step workspace also receives a `context-handoff.md`
 copy. Query commands are read-only and are allowed by the agent command policy. Only `--write`
 creates index or handoff files.
@@ -318,7 +327,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 93 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 98 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback
