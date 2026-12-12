@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Fixed
 
+- State migration now initializes lifecycle stages added after a project was created, so existing
+  projects receive the experience stage with an idempotent backup and no rewritten answers.
 - Release gates and publish no longer accept a missing, tampered or stale supply-chain record.
 - Evidence dirtiness checks now ignore cache and build output in nested directories and parse porcelain paths that begin with a stripped leading space.
 - Evidence packets now bind each check's command, kind and exit code, and reject checks added after packet creation.
@@ -16,6 +18,13 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Experience and service-design stage: the lifecycle now has seventeen stages, with gate `G2.5`
+  after users and before feasibility. The required `experience-design.md` artifact validates the
+  primary journey, information architecture, empty/loading/error/recovery states, WCAG and keyboard
+  accessibility, usability method/participants/findings, service blueprint and human handoffs.
+- Experience-stage questions cover the critical journey, required interface states, accessibility
+  bar, usability evidence and service handoffs; existing projects receive the stage through
+  migration without losing answers or evidence.
 - Golden evaluation harness: `forge eval list|run|report|gate` executes five self-contained projects
   (API tenancy, full-stack journey, brownfield change, security fix, accessible UI) against hidden
   acceptance tests, maps tests to requirement coverage, runs secret/SAST review on the candidate,

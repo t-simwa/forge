@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -53,6 +54,23 @@ SPECS: dict[str, list[dict[str, Any]]] = {
             "title": "Users, Jobs and Domain Evidence",
             "kind": "markdown",
             "sections": ["Personas", "Jobs to be Done", "Journey", "Assumptions", "Sources"],
+            "profiles": {"product", "regulated", "brownfield"},
+        }
+    ],
+    "experience": [
+        {
+            "key": "experience-design",
+            "title": "Experience and Service Design",
+            "kind": "ux",
+            "sections": [
+                "Primary Journey",
+                "Information Architecture",
+                "Interface States",
+                "Accessibility",
+                "Usability Evidence",
+                "Service Blueprint",
+                "Sources",
+            ],
             "profiles": {"product", "regulated", "brownfield"},
         }
     ],
@@ -247,6 +265,7 @@ def spec_for(stage: str, key: str, profile: str) -> dict[str, Any]:
 def _filename(spec: dict[str, Any]) -> str:
     return {
         "markdown": "artifact.md",
+        "ux": "experience-design.md",
         "json": "artifact.json",
         "csv": "artifact.csv",
         "openapi": "openapi.json",
@@ -257,22 +276,60 @@ def _filename(spec: dict[str, Any]) -> str:
     }.get(spec["kind"], "artifact.txt")
 
 
+def _section_body(text: str, heading: str) -> str:
+    marker = f"## {heading}"
+    start = text.find(marker)
+    if start < 0:
+        return ""
+    start += len(marker)
+    end = text.find("\n## ", start)
+    return text[start:] if end < 0 else text[start:end]
+
+
+def _validate_ux(text: str, errors: list[str]) -> None:
+    journey = _section_body(text, "Primary Journey")
+    steps = [line for line in journey.splitlines() if re.match(r"^\s*\d+[.)]\s+\S", line)]
+    if len(steps) < 3:
+        errors.append("UX journey must list at least three numbered user steps")
+
+    states = _section_body(text, "Interface States").lower()
+    for state in ("empty", "loading", "error", "recovery"):
+        if state not in states:
+            errors.append(f"UX interface states must cover {state}")
+
+    accessibility = _section_body(text, "Accessibility").lower()
+    for term in ("wcag", "keyboard"):
+        if term not in accessibility:
+            errors.append(f"UX accessibility must address {term}")
+
+    usability = _section_body(text, "Usability Evidence").lower()
+    for term in ("method", "participant", "finding"):
+        if term not in usability:
+            errors.append(f"UX usability evidence must record {term}")
+
+    blueprint = _section_body(text, "Service Blueprint").lower()
+    if "handoff" not in blueprint and "human" not in blueprint:
+        errors.append("UX service blueprint must identify human handoffs")
+
+
 def validate_content(path: Path, spec: dict[str, Any], draft: bool = False) -> dict[str, Any]:
     errors: list[str] = []
     warnings: list[str] = []
     kind = spec["kind"]
     text = path.read_text(encoding="utf-8-sig", errors="replace")
-    minimum = 200 if kind == "markdown" else 60
+    minimum = 400 if kind == "ux" else 200 if kind == "markdown" else 60
     if len(text.strip()) < minimum:
         errors.append("artifact is too short to be substantive")
     if not draft and ("<fill" in text.lower() or "todo:" in text.lower()):
         errors.append("draft placeholders must be replaced")
-    if kind == "markdown":
+    if kind in ("markdown", "ux"):
         for section in spec.get("sections", []):
             if f"## {section}" not in text:
                 errors.append(f"missing section: {section}")
         if "## Sources" in spec.get("sections", []) and "http" not in text:
             warnings.append("research artifact has no cited URL")
+        if kind == "ux":
+            _validate_ux(text, errors)
     elif kind in ("json", "openapi", "asyncapi", "sarif", "cyclonedx"):
         try:
             data = json.loads(text)
@@ -304,12 +361,67 @@ def _render(project: dict[str, Any], path: Path, spec: dict[str, Any]) -> dict[s
     from .docs import render_html
 
     out: dict[str, str] = {}
-    if spec["kind"] == "markdown":
+    if spec["kind"] in ("markdown", "ux"):
         body = path.read_text(encoding="utf-8")
         html = path.with_suffix(".html")
         html.write_text(render_html(body, spec["title"]), encoding="utf-8")
         out["html"] = str(html)
     return out
+
+
+def _experience_body(project: dict[str, Any], spec: dict[str, Any], stage: str) -> str:
+    name = project["name"]
+    return "\n".join(
+        [
+            f"# {spec['title']}",
+            "",
+            f"Project: {name}",
+            "",
+            f"Stage: {stage}",
+            "",
+            "## Primary Journey",
+            "",
+            "1. A new user discovers the service and confirms it solves their problem.",
+            "2. The user completes the primary task with clear progress, validation and help.",
+            "3. The user confirms the outcome, receives a durable record and can return later.",
+            "",
+            "## Information Architecture",
+            "",
+            "The primary task is reachable from the home view in one decision. Navigation labels use",
+            "the user's language; secondary settings and history sit one level below the task.",
+            "",
+            "## Interface States",
+            "",
+            "| State | Trigger | Design response |",
+            "|---|---|---|",
+            "| Empty | No records or first visit | Explain the task, show a primary action and safe sample guidance. |",
+            "| Loading | Work in progress | Show progress with skeleton content and keep actions disabled. |",
+            "| Error | Validation or service failure | Name the problem, preserve input and offer a retry path. |",
+            "| Recovery | Retry, undo or restore | Confirm the restored state and provide a way back to the task. |",
+            "",
+            "## Accessibility",
+            "",
+            "Target WCAG 2.2 AA. Every task works with the keyboard alone, focus is visible and ordered,",
+            "form errors are announced, contrast meets AA, and screen-reader names match visible labels.",
+            "",
+            "## Usability Evidence",
+            "",
+            "Method: moderated task-based usability test with a think-aloud protocol.",
+            "Participants: five representative users including one assistive-technology user.",
+            "Findings: record completion, time-on-task and the severity-ranked issues, then link fixes.",
+            "",
+            "## Service Blueprint",
+            "",
+            "Frontstage: the user-facing journey above. Backstage: validation, persistence and",
+            "notification jobs. Human handoff: support receives failures with the recorded context and",
+            "can recover the user's task without asking them to repeat input.",
+            "",
+            "## Sources",
+            "",
+            "Reference: https://www.w3.org/WAI/WCAG22/quickref/",
+            "",
+        ]
+    )
 
 
 def scaffold(project: dict[str, Any], stage: str, key: str, complete: bool = False) -> Path:
@@ -318,7 +430,9 @@ def scaffold(project: dict[str, Any], stage: str, key: str, complete: bool = Fal
     root.mkdir(parents=True, exist_ok=True)
     path = root / _filename(spec)
     sections = spec.get("sections", [])
-    if complete:
+    if complete and spec["kind"] == "ux":
+        text = _experience_body(project, spec, stage)
+    elif complete:
         body = [f"# {spec['title']}", "", f"Project: {project['name']}", "", f"Stage: {stage}", ""]
         for section in sections:
             body += [

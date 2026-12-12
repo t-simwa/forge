@@ -76,14 +76,14 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
   <div class="eyebrow">Forge · Autonomy · Delivery · UX · v1.1</div>
   <h1>Forge Autonomous Delivery Review</h1>
   <div class="sub">From a step-approved control plane to a professional software factory</div>
-  <div class="badge">Decision brief · 9 December 2026 · v1.1 · implementation checkpoint 11 December 2026</div>
+  <div class="badge">Decision brief · 9 December 2026 · v1.1 · implementation checkpoint 12 December 2026</div>
   <div class="meta">
     <div><b>Prepared for</b><br>Ted Simwa</div>
     <div><b>Version</b><br>1.1</div>
     <div><b>Scope</b><br>Architecture, autonomy, identity, evaluation, security, delivery, operations and Kilo UX</div>
-    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 12 December checkpoint: 81 tests, full local verify and golden evaluation</div>
+    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 12 December checkpoint: 86 tests, full local verify, golden evaluation and experience design</div>
   </div>
-  <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit; 12 December adds golden evaluation.</div>
+  <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit; 12 December adds golden evaluation and the experience/service-design stage.</div>
 </section>
 <main>
 <section class="toc">
@@ -163,13 +163,13 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 </tr>
 <tr>
 <td>Implementation status</td>
-<td>F-01 through F-12 delivered. Trajectory evaluation, deployment proof and external observability remain open.</td>
+<td>F-01 through F-13 delivered. Trajectory evaluation, deployment proof and external observability remain open.</td>
 </tr>
 </tbody>
 </table>
-<h2 id="sec-impl">Implementation status — 11 December 2026</h2>
+<h2 id="sec-impl">Implementation status — 12 December 2026</h2>
 <p>This addendum records what has been implemented since the 9 December 2026 review. It preserves the original audit as the baseline and adds the checkpoint that matters for the decision: which P0 controls now exist, how they are enforced, and what is still open.</p>
-<blockquote><strong>Checkpoint.</strong> F-01 through F-12 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 81 tests, package build and the history secret scan. This is a material improvement, not a v1.0 declaration: trajectory evaluation, deployment proof and external observability export remain open.</blockquote>
+<blockquote><strong>Checkpoint.</strong> F-01 through F-13 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 86 tests, package build and the history secret scan. The lifecycle now has seventeen stages. This is a material improvement, not a v1.0 declaration: trajectory evaluation, deployment proof and external observability export remain open.</blockquote>
 <h3>Checkpoint summary</h3>
 <table class="checkpoint">
 <thead>
@@ -266,6 +266,13 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <td><code>src/forge/eval.py</code>, <code>tests/golden/</code>; five hidden-test projects with requirement mapping, secret/SAST review, artifact quality, repeated-run variance, cost-quality Pareto, strict baseline gate, failure taxonomy and <code>forge eval list|run|report|gate</code></td>
 <td><code>tests/test_eval.py</code>; reference suite passes 36 hidden tests, empty workspace gate exits 2, repeated failures become regression candidates</td>
 </tr>
+<tr>
+<td>F-13</td>
+<td>Experience and service design</td>
+<td><span class="status done">Complete</span></td>
+<td><code>lifecycle.py</code>, <code>artifacts.py</code>, <code>questions.py</code>; a seventeenth stage after users with gate G2.5, journey and interface-state questions, and a UX artifact contract for journey, information architecture, states, accessibility, usability evidence, service blueprint and handoffs</td>
+<td><code>tests/test_experience.py</code>, <code>tests/test_cli_flow.py</code>; complete scaffold validates, missing recovery state fails, the gate requires an approved artifact and evidence, and migration adds the stage to existing projects</td>
+</tr>
 </tbody>
 </table>
 <h3>F-01 — Gates are bound to evidence packets</h3>
@@ -307,20 +314,24 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <h3>F-12 — Golden evaluation harness</h3>
 <p><code>src/forge/eval.py</code> and <code>tests/golden/</code> add five self-contained projects: an authenticated multi-tenant API, a full-stack primary journey, a brownfield order-pricing change, a document-access security fix and an accessible responsive UI. Each case keeps a visible <code>candidate/</code>, hidden acceptance tests, a requirement-to-test map and a committed baseline. Hidden tests are copied in only after secret and SAST review runs on the candidate.</p>
 <p><code>forge eval list|run|report|gate</code> reports hidden-test pass rate, requirement coverage, review findings, required-artifact quality, duration, captured cost and human interventions; mutation score, escaped defects and trajectory are marked <code>not_recorded</code>. <code>--repeat N</code> adds mean, min, max and standard deviation, and a Pareto view compares quality against cost. <code>gate</code> uses the worst repeat and exits 2 when hidden-test count, pass rate, requirement coverage, artifact quality, review severity or duration regresses; <code>--allow-regression</code> reports without failing. Repeated failures become regression candidates. <code>--workspace</code> evaluates a real Forge project against one case, and <code>--project</code> attaches its telemetry cost and interventions. This closes F-12 and G-10/G-11; G-09 trajectory and state grading remains open.</p>
+<h3>F-13 â€” Experience and service-design stage</h3>
+<p>The lifecycle now has a seventeenth stage, <strong>Experience and service design</strong>, after users and before feasibility. It uses gate G2.5 so the established G3â€“G15 gate IDs stay stable, and existing projects receive the new stage through the idempotent migration path without losing answers or evidence.</p>
+<p>The stage asks the project for the critical journey, required interface states, the accessibility bar, the usability evidence method and where a human takes over. Its required artifact, <code>experience-design.md</code>, validates a numbered primary journey, information architecture, empty/loading/error/recovery states, WCAG and keyboard accessibility, usability method/participants/findings, a service blueprint with human handoffs, and cited sources. Drafts and incomplete artifacts fail validation, so they cannot pass the gate.</p>
+<p>The implementation is covered by <code>tests/test_experience.py</code>: the stage order and gate, a complete scaffold that validates, a missing recovery state that fails, the gate requiring an approved artifact and evidence, and migration adding the stage to an existing project. This closes F-13 and A-11; a live usability-test runner remains a separate future capability.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>
 <li><strong>Security and release evidence are part of the runbook.</strong> <code>toolchain.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>autonomy.py</code>, <code>delivery.py</code> and <code>cli.py</code> were updated so security and supply-chain evidence are stage gates, verifier inputs and recorded evidence sources rather than side commands.</li>
-<li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card, run telemetry, golden evaluation and the 81-test suite.</li>
+<li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card, run telemetry, golden evaluation, the experience/service-design stage and the 86-test suite.</li>
 </ul>
 <h3>What this changes in the audit</h3>
 <p>The original findings remain the correct description of the 9 December baseline, but their status is now mixed:</p>
 <ul>
-<li><strong>Substantially addressed:</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-09 and A-14.</li>
+<li><strong>Substantially addressed:</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-09, A-11 and A-14.</li>
 <li><strong>Partially addressed:</strong> A-07, A-10 and A-12. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, run/attempt/model/tool telemetry with cost and metrics is recorded locally, and the golden evaluation harness now supplies a regression baseline; mutation, trajectory, external OpenTelemetry export and deployment proof do not, and the attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
-<li><strong>Still open:</strong> A-08 context plane, A-11 UX stage, A-13 deployment proof, A-15 parallel workers, A-17 tool-led artifacts beyond security, A-18 brownfield, A-19 extensions and A-20 portfolio state.</li>
+<li><strong>Still open:</strong> A-08 context plane, A-13 deployment proof, A-15 parallel workers, A-17 tool-led artifacts beyond security, A-18 brownfield, A-19 extensions and A-20 portfolio state.</li>
 </ul>
-<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings and prove a release with real artifacts and commit-bound provenance. It still cannot demonstrate deployment and rollback or trajectory grading, but it now shows a full decision card for every step, records run, attempt, model and tool telemetry with cost, and gates against a five-project golden evaluation baseline.</p>
+<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings and prove a release with real artifacts and commit-bound provenance. It still cannot demonstrate deployment and rollback or trajectory grading, but it now shows a full decision card for every step, records run, attempt, model and tool telemetry with cost, and gates against a five-project golden evaluation baseline, with an explicit experience and service-design stage before solution feasibility.</p>
 <h3>Verification snapshot</h3>
 <table>
 <thead>
@@ -332,7 +343,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <tbody>
 <tr>
 <td><code>python -m pytest -q</code></td>
-<td>68 passed</td>
+<td>86 passed</td>
 </tr>
 <tr>
 <td><code>python -m ruff check src tests</code></td>
@@ -361,7 +372,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <li>The in-toto attestation is unsigned by default; signing requires <code>FORGE_COSIGN_KEY</code> and the <code>cosign</code> binary.</li>
 <li>Coverage is <code>unsupported</code> for a stack when its runner or coverage tool is not installed; that is recorded explicitly, not estimated.</li>
 <li>The browser journey records an accessibility snapshot but does not yet fail on accessibility violations; a dedicated accessibility gate remains open.</li>
-<li>Mutation testing, performance gates, the decision card, telemetry and deployment proof remain open.</li>
+<li>Mutation testing, performance gates, accessibility-failure gating and deployment proof remain open.</li>
 </ul>
 <hr />
 <h2 id="sec-2">1. Executive summary</h2>
@@ -983,7 +994,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <li>the service blueprint, including human handoffs and support;</li>
 <li>usability tests with representative users.</li>
 </ul>
-<p>Forge has no explicit UX stage. This is a major omission for any product with a human interface. The sdd-engine product playbook includes a dedicated experience and service design gate; Forge should adopt that model.</p>
+<p>Forge had no explicit UX stage at the 9 December baseline. This was a major omission for any product with a human interface. The sdd-engine product playbook includes a dedicated experience and service design gate; Forge now adopts that model in F-13.</p>
 <h3>5.4 Architecture</h3>
 <p>Professionals document:</p>
 <ul>
@@ -2530,7 +2541,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <li>F-03 task graph, TDD and worktrees</li>
 <li>F-08 SBOM/JUnit/coverage/provenance</li>
 <li>F-09 browser verification</li>
-<li>F-13 UX stage</li>
+<li>F-13 UX stage (delivered)</li>
 <li>F-14 architecture invariants</li>
 <li>F-15 context plane</li>
 <li>F-16 test selection</li>
@@ -4160,7 +4171,7 @@ forge policy explain &lt;project&gt; --step &lt;id&gt;
 <li>durable execution and deployment proof.</li>
 </ul>
 <p>If Forge implements the v1.1 P0 set, it moves from “a promising step-approved orchestrator” to “a credible software factory.” If it implements only the v1.0 list, it will still produce projects that look complete but cannot prove they are safe, compliant or reproducible.</p>
-<blockquote><strong>Post-review note — 12 December 2026.</strong> The P0 controls now extend through golden evaluation: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry and a five-project hidden-test suite with a strict regression gate. The verdict is therefore revised from “all controls missing” to “the trust core, release proof and evaluation baseline exist; deployment proof, trajectory grading and external observability are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
+<blockquote><strong>Post-review note — 12 December 2026.</strong> The P0 controls now extend through golden evaluation: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry, a five-project hidden-test suite with a strict regression gate and an explicit experience/service-design stage. The verdict is therefore revised from “all controls missing” to “the trust core, release proof and evaluation baseline exist; deployment proof, trajectory grading and external observability are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
 <hr />
 <h2 id="sec-32">Appendix A — Forty-repository shortlist</h2>
 <p>The following repositories were screened from the 500-repository landscape and read for relevance to Forge. “Adopt” is a pattern recommendation, not a code-reuse decision.</p>

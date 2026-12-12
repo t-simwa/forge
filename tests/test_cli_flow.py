@@ -295,6 +295,7 @@ def test_full_lifecycle_resume_and_dossier(forge: Forge, tmp_path: Path) -> None
         "intake",
         "opportunity",
         "users",
+        "experience",
         "feasibility",
         "business-case",
         "constitution",
@@ -416,4 +417,4 @@ def test_existing_project_migrates_and_reopens(forge: Forge, project: tuple[dict
     upgraded = forge.run("upgrade", "--path", str(root))
     assert upgraded["schema_version"] == 4
     assert (root / ".forge" / "project.v1.backup.json").exists()
-    assert upgraded["missing_stages"] == 16
+    assert upgraded["missing_stages"] == 17

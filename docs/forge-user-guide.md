@@ -2,7 +2,7 @@
 
 ## 1. What Forge does
 
-Forge drives a software product through sixteen stages, from intake to operations. At each stage it:
+Forge drives a software product through seventeen stages, from intake to operations. At each stage it:
 
 1. Presents one real engineering step at a time.
 2. Asks for research before questions.
@@ -351,7 +351,7 @@ forge artifact "Biashara" --action add --stage requirements --key requirements-s
 forge artifact "Biashara" --action approve --artifact <artifact-id>
 ```
 
-Artifacts are stored as immutable versions under `.forge/artifacts/<stage>/<key>/vN/`. The registry records hashes, validation, provenance and approval.
+Artifacts are stored as immutable versions under `.forge/artifacts/<stage>/<key>/vN/`. The registry records hashes, validation, provenance and approval. The experience stage additionally requires a primary journey with ordered steps, information architecture, empty/loading/error/recovery states, WCAG and keyboard accessibility, usability method, participants and findings, and explicit human handoffs in the service blueprint.
 
 The **Artifacts** tab in the Run Inspector opens every artifact in the browser, including HTML, PDF, SVG, PNG, JSON, CSV and Markdown.
 
@@ -397,7 +397,7 @@ forge desktop --project "Biashara"
 Both are projections of the Forge event log. They update from the local event stream and show:
 
 - phase, current stage, gate and next action;
-- lifecycle progress and all 16 stages;
+- lifecycle progress and all 17 stages;
 - research, question and evidence progress;
 - current stage sub-steps;
 - the decision card with approve, reject, diff and evidence controls;

@@ -37,6 +37,7 @@ Every version is immutable. The registry stores:
 | Opportunity | Market Research | Markdown | Market, competitors, evidence, recommendation |
 | Opportunity | Competitor Matrix | CSV | Named competitors and evidence |
 | Users | User Research | Markdown | Personas, jobs, journey, assumptions |
+| Experience | Experience and Service Design | UX markdown | Numbered journey, information architecture, empty/loading/error/recovery states, WCAG and keyboard accessibility, usability method/participants/findings, service blueprint, human handoffs, sources |
 | Feasibility | Feasibility Report | Markdown | Technical, legal, economic, risks |
 | Business case | Business Case | Markdown | Value, costs, metrics, kill criteria |
 | Constitution | Product Constitution | Markdown | Principles, quality, security, definition of done |

@@ -6,10 +6,10 @@ Forge uses an adaptive software product lifecycle informed by ISO/IEC/IEEE 12207
 
 | Profile | Use | Mandatory stages |
 |---|---|---|
-| Prototype | disposable validation or internal spike | 0, 1, 2, 4, 6, 7, 11, 12, 15 |
-| Product | production software with users | 0–15 |
-| Regulated / money-critical | payments, health, identity, compliance-sensitive | 0–15 plus enhanced security, audit and reliability gates |
-| Brownfield | existing product or codebase | 0, 1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 with baseline evidence |
+| Prototype | disposable validation or internal spike | Intake, opportunity, users, business case, requirements, architecture, build, verification and operate |
+| Product | production software with users | All 17 stages |
+| Regulated / money-critical | payments, health, identity, compliance-sensitive | All 17 stages plus enhanced security, audit and reliability gates |
+| Brownfield | existing product or codebase | All 17 stages with baseline evidence |
 
 The profile is selected during intake and can be upgraded when risk increases. It cannot be silently downgraded after a production gate without a recorded decision.
 
@@ -53,7 +53,19 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G2 — User evidence:** the primary job, user segment and measurable outcome are supported by evidence.
 
-### Stage 3 — Feasibility and constraints
+### Stage 3 — Experience and service design
+
+**Purpose:** design the end-to-end experience, interface states and human service handoffs before committing to a solution shape.
+
+**Research:** journey observation, task analysis, accessibility needs, service blueprints, support and recovery evidence.
+
+**Artifacts:** `experience-design.md` covering the primary journey, information architecture, empty/loading/error/recovery states, WCAG accessibility, usability evidence and service handoffs.
+
+**Exit:** the critical journey, interface states, accessibility bar, usability method and human handoffs are explicit and reviewable.
+
+**Gate G2.5 — Experience:** the journey, states, accessibility and usability evidence are complete, and human handoffs are owned.
+
+### Stage 4 — Feasibility and constraints
 
 **Purpose:** test technical, operational, legal and economic feasibility.
 
@@ -65,7 +77,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G3 — Feasibility:** no unmitigated fatal constraint; experiments have owners and stop conditions.
 
-### Stage 4 — Business case and success metrics
+### Stage 5 — Business case and success metrics
 
 **Purpose:** define the value case and the measurement contract.
 
@@ -75,7 +87,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G4 — Business case:** value, cost, risk and success metrics are coherent; spend boundary is recorded.
 
-### Stage 5 — Product constitution
+### Stage 6 — Product constitution
 
 **Purpose:** define non-negotiable quality, security, privacy, accessibility, reliability and engineering standards.
 
@@ -85,7 +97,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G5 — Constitution:** the project has enforceable principles and a definition of done.
 
-### Stage 6 — Requirements and acceptance properties
+### Stage 7 — Requirements and acceptance properties
 
 **Purpose:** convert intent into a testable specification.
 
@@ -95,7 +107,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G6 — Specification:** requirements are testable, traceable and consistent with the constitution.
 
-### Stage 7 — Domain model and architecture
+### Stage 8 — Domain model and architecture
 
 **Purpose:** define boundaries, data, interfaces, failure modes and quality tactics.
 
@@ -107,7 +119,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G7 — Architecture:** boundaries, data ownership, interfaces, failure behaviour and quality tactics are reviewable.
 
-### Stage 8 — Security, privacy and compliance
+### Stage 9 — Security, privacy and compliance
 
 **Purpose:** make trust boundaries and obligations explicit.
 
@@ -117,7 +129,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G8 — Trust:** no unresolved critical threat; compliance obligations have owners and evidence.
 
-### Stage 9 — Data and integration design
+### Stage 10 — Data and integration design
 
 **Purpose:** define persistence, migrations, integration contracts and failure handling.
 
@@ -127,7 +139,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G9 — Data and integration:** schemas, migrations, retries, idempotency and external contracts are reviewable.
 
-### Stage 10 — Delivery plan and backlog
+### Stage 11 — Delivery plan and backlog
 
 **Purpose:** decompose the work into reviewable waves with evidence.
 
@@ -137,7 +149,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G10 — Plan readiness:** the first wave is implementation-ready and the backlog is traceable.
 
-### Stage 11 — Implementation waves
+### Stage 12 — Implementation waves
 
 **Purpose:** build in small, reviewable increments.
 
@@ -147,7 +159,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G11 — Wave complete:** code, tests, static checks, review evidence and docs are present.
 
-### Stage 12 — Verification and evaluation
+### Stage 13 — Verification and evaluation
 
 **Purpose:** establish that the product meets the specification and user outcome.
 
@@ -157,7 +169,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G12 — Verification:** acceptance evidence is complete and reproducible.
 
-### Stage 13 — Production readiness
+### Stage 14 — Production readiness
 
 **Purpose:** prove the product can be operated safely.
 
@@ -167,7 +179,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G13 — Production readiness:** reliability, security, observability, backup/restore and rollback are evidenced.
 
-### Stage 14 — Release and migration
+### Stage 15 — Release and migration
 
 **Purpose:** ship the exact tested artifact.
 
@@ -177,7 +189,7 @@ The profile is selected during intake and can be upgraded when risk increases. I
 
 **Gate G14 — Release:** artifact identity, migration, rollback and approval are complete.
 
-### Stage 15 — Operate, learn and evolve
+### Stage 16 — Operate, learn and evolve
 
 **Purpose:** run the product and feed evidence back into the lifecycle.
 

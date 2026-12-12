@@ -1,6 +1,6 @@
 # 14. Installation verification
 
-Verified: 2026-12-08  
+Verified: 2026-12-12  
 Host: Windows, Python 3.12.4
 
 ## Engine
@@ -48,8 +48,8 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 32 passed |
-| Full 16-stage lifecycle | pass |
+| `python -m pytest` | 86 passed |
+| Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Package build | wheel and sdist |
 | Local pre-push | Ruff, format, mypy, pytest, package build and full-history secret scan |
@@ -73,8 +73,3 @@ forge --json stack --action detect  stack detected
 - CodeQL requires GitHub Advanced Security on private repositories and is not enabled.
 - Graphify, Archify and Playwright are external capabilities. `forge doctor` reports their availability but Forge does not vendor them.
 - Docker is absent on this host; the deploy step records a skip instead of claiming deployment.
-
-
-
-
-

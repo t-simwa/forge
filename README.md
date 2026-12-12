@@ -36,7 +36,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 
 | Capability | What it does |
 |---|---|
-| **Adaptive lifecycle** | Sixteen stages, from intake to operations, with prototype, product, regulated and brownfield profiles. |
+| **Adaptive lifecycle** | Seventeen stages, from intake to operations, including an explicit experience and service-design stage, with prototype, product, regulated and brownfield profiles. |
 | **Research protocol** | Parallel search, source ledger, contradictions, confidence and budget approval before questions. |
 | **Batch recommendations** | Research each question batch and recommend only the options that fit this product. |
 | **Spec-driven development** | EARS requirements, correctness properties, traceability and Spec Kit/OpenSpec interop. |
@@ -154,26 +154,27 @@ public publishing and cloud deployment.
 ## Lifecycle
 
 <details>
-<summary><b>Sixteen stages and gates</b></summary>
+<summary><b>Seventeen stages and gates</b></summary>
 
 | # | Stage | Gate |
 |---|---|---|
 | 0 | Intake and framing | G0 |
 | 1 | Opportunity and market research | G1 |
 | 2 | Users, jobs and domain evidence | G2 |
-| 3 | Feasibility and constraints | G3 |
-| 4 | Business case and success metrics | G4 |
-| 5 | Product constitution | G5 |
-| 6 | Requirements and acceptance properties | G6 |
-| 7 | Domain model and architecture | G7 |
-| 8 | Security, privacy and compliance | G8 |
-| 9 | Data and integration design | G9 |
-| 10 | Delivery plan and backlog | G10 |
-| 11 | Implementation waves | G11 |
-| 12 | Verification and evaluation | G12 |
-| 13 | Production readiness | G13 |
-| 14 | Release and migration | G14 |
-| 15 | Operate, learn and evolve | G15 |
+| 3 | Experience and service design | G2.5 |
+| 4 | Feasibility and constraints | G3 |
+| 5 | Business case and success metrics | G4 |
+| 6 | Product constitution | G5 |
+| 7 | Requirements and acceptance properties | G6 |
+| 8 | Domain model and architecture | G7 |
+| 9 | Security, privacy and compliance | G8 |
+| 10 | Data and integration design | G9 |
+| 11 | Delivery plan and backlog | G10 |
+| 12 | Implementation waves | G11 |
+| 13 | Verification and evaluation | G12 |
+| 14 | Production readiness | G13 |
+| 15 | Release and migration | G14 |
+| 16 | Operate, learn and evolve | G15 |
 
 </details>
 
@@ -267,7 +268,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 32 passing, including the full 16-stage lifecycle, task-graph TDD, evidence binding and independent verification |
+| Unit and integration tests | 86 passing, including the full 17-stage lifecycle, experience/service-design validation, task-graph TDD, evidence binding and independent verification |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

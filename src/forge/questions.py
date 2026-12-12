@@ -185,6 +185,124 @@ QUESTION_BANK: dict[str, list[dict[str, Any]]] = {
             ],
         ),
     ],
+    "experience": [
+        question(
+            "critical_journey",
+            "Which end-to-end journey must the first release perfect?",
+            [
+                option(
+                    "first-value",
+                    "First value",
+                    "A new user reaches the core outcome without help.",
+                ),
+                option(
+                    "repeat-work",
+                    "Repeat work",
+                    "A returning user completes the core job quickly.",
+                ),
+                option(
+                    "recovery",
+                    "Failure recovery",
+                    "A user recovers from an error or interruption without losing work.",
+                ),
+                option(
+                    "human-handoff",
+                    "Human handoff",
+                    "A user moves to a person and returns with context intact.",
+                ),
+            ],
+        ),
+        question(
+            "interface_states",
+            "Which interface states must be designed before build?",
+            [
+                option("empty", "Empty", "First use, no records or no results."),
+                option("loading", "Loading", "Work in progress and slow responses."),
+                option("error", "Error", "Validation, permission and service failures."),
+                option("recovery", "Recovery", "Retry, undo, restore and return to task."),
+            ],
+            multiple=True,
+            minimum=4,
+            maximum=4,
+        ),
+        question(
+            "accessibility",
+            "What accessibility bar applies to the product?",
+            [
+                option("wcag-aa", "WCAG 2.2 AA", "The default public-product accessibility bar."),
+                option(
+                    "wcag-aaa",
+                    "WCAG 2.2 AAA where feasible",
+                    "An enhanced bar for high-stakes or public-sector users.",
+                ),
+                option(
+                    "contractual",
+                    "Contractual standard",
+                    "A customer or regulator defines the required evidence.",
+                ),
+                option(
+                    "baseline",
+                    "Baseline keyboard and contrast",
+                    "A documented lower bar with recorded residual risk.",
+                ),
+            ],
+        ),
+        question(
+            "usability_evidence",
+            "Which usability evidence will gate the design?",
+            [
+                option(
+                    "moderated",
+                    "Moderated task test",
+                    "Observed representative users attempt the critical journey.",
+                ),
+                option(
+                    "unmoderated",
+                    "Unmoderated test",
+                    "Recorded remote tasks with completion and time-on-task.",
+                ),
+                option(
+                    "analytics",
+                    "Production analytics",
+                    "Funnel, drop-off and error evidence from real use.",
+                ),
+                option(
+                    "support",
+                    "Support shadowing",
+                    "Observed tickets, calls and recovery attempts.",
+                ),
+            ],
+            multiple=True,
+            minimum=1,
+            maximum=3,
+        ),
+        question(
+            "service_handoff",
+            "Where does a human take over from the software?",
+            [
+                option(
+                    "support-recovery",
+                    "Support recovery",
+                    "An agent can resume the user's task with recorded context.",
+                ),
+                option(
+                    "manual-review",
+                    "Manual review",
+                    "A person approves, corrects or releases an automated outcome.",
+                ),
+                option(
+                    "assisted-onboarding",
+                    "Assisted onboarding",
+                    "A person sets up or migrates the user's account.",
+                ),
+                option(
+                    "no-handoff",
+                    "No human handoff",
+                    "The journey is fully self-service with no operational queue.",
+                ),
+            ],
+        ),
+    ],
     "feasibility": [
         question(
             "constraint",

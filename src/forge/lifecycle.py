@@ -43,6 +43,14 @@ STAGES: tuple[Stage, ...] = (
         ("user research", "jobs to be done", "domain workflow"),
     ),
     Stage(
+        "experience",
+        "Experience and service design",
+        "Design the end-to-end journey, interface states and human service handoffs.",
+        ("experience-design.md",),
+        "G2.5",
+        ("user journey", "service blueprint", "accessibility", "usability testing"),
+    ),
+    Stage(
         "feasibility",
         "Feasibility and constraints",
         "Test technical, operational, legal and economic feasibility.",

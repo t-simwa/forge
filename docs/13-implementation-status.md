@@ -1,14 +1,14 @@
-﻿# 13. Implementation status
+# 13. Implementation status
 
 Version: 0.3.1  
-Date: 2026-12-11
+Date: 2026-12-12
 
 ## Implemented surfaces
 
 | Area | Status | Evidence |
 |---|---|---|
 | Project registry and creation | Implemented | `forge idea`, `forge projects`, registry mirror |
-| 16-stage lifecycle and profiles | Implemented | `src/forge/lifecycle.py` |
+| 17-stage lifecycle and profiles | Implemented | `src/forge/lifecycle.py` |
 | Stage navigator | Implemented | `forge next`, stage transitions |
 | Pause, resume, skip and redo | Implemented | checkpoint tests |
 | Append-only event log | Implemented | hash chain and `forge verify` |
@@ -30,7 +30,7 @@ Date: 2026-12-11
 | CLI and `/forge` command | Implemented | `src/forge/cli.py`, command protocol |
 | Live Run Inspector | Implemented | `forge serve`, SSE status stream, web dashboard |
 | Desktop inspector | Implemented | `forge desktop`, pywebview 5.x |
-| Stage artifact contracts | Implemented | `src/forge/artifacts.py` |
+| Stage artifact contracts | Implemented | `src/forge/artifacts.py`; experience design requires journey, states, accessibility, usability evidence and service handoffs |
 | Artifact registry and versions | Implemented | `.forge/artifact-registry.json` |
 | Hard gate artifact enforcement | Implemented | `delivery.gate` |
 | Artifact UI tab | Implemented | `/api/artifacts`, `/artifact/<id>` |
@@ -53,7 +53,7 @@ Date: 2026-12-11
 | Hash-bound evidence packets | Implemented | `src/forge/evidence.py`; gates and step approvals bound to candidate, artifacts and expiry |
 | Independent verifier | Implemented | `src/forge/verification.py`; read-only review copy, separate run, critical findings block |
 | Task-graph TDD | Implemented | `src/forge/tasks.py`; red, green, review, commit and merge in isolated worktrees |
-| Test suite | Implemented | 81 tests including full lifecycle, task graph, autonomous runbook, telemetry, golden evaluation, evidence binding, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
+| Test suite | Implemented | 86 tests including full lifecycle, task graph, autonomous runbook, telemetry, golden evaluation, evidence binding, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
@@ -79,8 +79,8 @@ Date: 2026-12-11
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 68 passed |
-| Full 16-stage synthetic lifecycle | pass |
+| `python -m pytest` | 86 passed |
+| Full 17-stage synthetic lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |
 | HTML/PDF dossier | pass |

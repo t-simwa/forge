@@ -22,7 +22,10 @@ from .registry import list_projects
 from .state import next_action, pause, resolve_project, resume, save_project, update_registry_row
 
 PHASES = [
-    ("Understand", ["intake", "opportunity", "users", "feasibility", "business-case"]),
+    (
+        "Understand",
+        ["intake", "opportunity", "users", "experience", "feasibility", "business-case"],
+    ),
     ("Set standards", ["constitution"]),
     ("Design", ["requirements", "architecture", "security", "data"]),
     ("Plan and build", ["plan", "build"]),

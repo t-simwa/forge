@@ -17,7 +17,7 @@ def test_status_view_is_derived_and_revisioned(forge: Forge, project: tuple[dict
     view = status_view(p)
     assert view["ok"] is True
     assert view["stage"]["id"] == "intake"
-    assert view["progress"]["total"] == 16
+    assert view["progress"]["total"] == 17
     assert view["todos"]
     assert view["next_action"]
     assert view["autonomy"]["current_step"]["kind"] == "research"

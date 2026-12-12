@@ -185,6 +185,7 @@ Required artifacts:
 | Intake | Project brief |
 | Opportunity | Market research, competitor matrix |
 | Users | User research |
+| Experience | Experience and service design: primary journey, information architecture, interface states, accessibility, usability evidence and service handoffs |
 | Feasibility | Feasibility report |
 | Business case | Business case |
 | Constitution | Product constitution |

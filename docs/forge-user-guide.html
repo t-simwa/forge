@@ -9,7 +9,7 @@ table{width:100%;border-collapse:collapse;background:#fffdf8;font-size:11px}th{b
 @media print{body{background:#fff;font-size:9.5px}header{padding:18px}main{max-width:none;padding:0 8px}table,pre{break-inside:avoid}}
 </style></head><body><header><h1>Forge User Guide</h1><p>Step-approved autonomous product engineering with research, evidence gates and private delivery.</p><p>Version 0.3.0 · 11 December 2026</p></header><main><h1>Forge user guide</h1>
 <h2>1. What Forge does</h2>
-<p>Forge drives a software product through sixteen stages, from intake to operations. At each stage it:</p>
+<p>Forge drives a software product through seventeen stages, from intake to operations. At each stage it:</p>
 <ol>
 <li>Presents one real engineering step at a time.</li>
 <li>Asks for research before questions.</li>
@@ -276,7 +276,7 @@ forge artifact &quot;Biashara&quot; --action scaffold --stage requirements --key
 forge artifact &quot;Biashara&quot; --action add --stage requirements --key requirements-spec --file requirements.md
 forge artifact &quot;Biashara&quot; --action approve --artifact &lt;artifact-id&gt;
 </code></pre>
-<p>Artifacts are stored as immutable versions under <code>.forge/artifacts/&lt;stage&gt;/&lt;key&gt;/vN/</code>. The registry records hashes, validation, provenance and approval.</p>
+<p>Artifacts are stored as immutable versions under <code>.forge/artifacts/&lt;stage&gt;/&lt;key&gt;/vN/</code>. The registry records hashes, validation, provenance and approval. The experience stage additionally requires a primary journey with ordered steps, information architecture, empty/loading/error/recovery states, WCAG and keyboard accessibility, usability method, participants and findings, and explicit human handoffs in the service blueprint.</p>
 <p>The <strong>Artifacts</strong> tab in the Run Inspector opens every artifact in the browser, including HTML, PDF, SVG, PNG, JSON, CSV and Markdown.</p>
 <p>The <strong>Telemetry</strong> tab shows recent runs and attempts, token and cost totals, cost by stage, and the
 recorded metrics from <code>/api/telemetry</code>.</p>
@@ -306,7 +306,7 @@ under <code>.forge/eval/</code> and are not committed. Mutation score and escape
 <p>Both are projections of the Forge event log. They update from the local event stream and show:</p>
 <ul>
 <li>phase, current stage, gate and next action;</li>
-<li>lifecycle progress and all 16 stages;</li>
+<li>lifecycle progress and all 17 stages;</li>
 <li>research, question and evidence progress;</li>
 <li>current stage sub-steps;</li>
 <li>the decision card with approve, reject, diff and evidence controls;</li>

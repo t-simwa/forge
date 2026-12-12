@@ -41,6 +41,12 @@ Forge computes the next step for the current stage:
 
 A step is never approved implicitly. Rejection pauses the project with a reason.
 
+At the experience stage, the `questions` step asks for the critical journey, required interface
+states, accessibility bar, usability evidence and human handoffs. The `artifacts` step then requires
+`experience-design.md` to contain a numbered journey, information architecture, empty/loading/error/
+recovery states, WCAG and keyboard accessibility, usability method/participants/findings, a service
+blueprint with human handoffs and cited sources.
+
 ## Approval card
 
 `forge run next <project>` renders the decision card for the current step and keeps the full
@@ -279,7 +285,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 81 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 86 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback
