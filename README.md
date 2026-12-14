@@ -45,6 +45,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Supply-chain evidence** | Generates a CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the release commit, verifies their hashes and attaches them to the GitHub release; optional cosign signing. |
 | **Browser verification** | Runs a headless journey against Vite, Next, Node, Django or static apps and records trace, console, accessibility and screenshot evidence; a failed journey blocks verification. |
 | **Accessibility gate** | Runs WCAG 2.2 AA checks on the primary browser journey with axe-core when installed and a deterministic native audit otherwise; critical violations block verification and gates. |
+| **Performance gate** | Runs a deterministic smoke load test with p95 latency and error-rate budgets, records the report and refuses to pass verification or a gate when the budget is exceeded. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
@@ -152,6 +153,7 @@ forge supply-chain "Acme Books" --stage release --record
 forge supply-chain "Acme Books" --stage release --verify
 forge browser "Acme Books" --stage build --record
 forge accessibility "Acme Books" --stage build --record
+forge performance "Acme Books" --stage build --url http://127.0.0.1:4173 --record
 forge stack "Acme Books" --action baseline
 forge github "Acme Books" --action status
 forge desktop --project "Acme Books"
@@ -215,6 +217,7 @@ public publishing and cloud deployment.
 | `forge supply-chain` | Generate, record or verify the SBOM, JUnit, coverage and provenance attestation |
 | `forge browser` | Run a headless journey and record trace, console, accessibility and screenshot evidence |
 | `forge accessibility` | Audit the primary journey against WCAG 2.2 AA; critical violations block the gate |
+| `forge performance` | Run a smoke load test against p95 and error-rate budgets; a breach blocks the gate |
 | `forge desktop` | Open the native desktop inspector |
 | `forge research` | Record stage research |
 | `forge recommend` | Record evidence-backed recommendations |
@@ -265,6 +268,7 @@ metrics. The Kilo todo list is not used for Forge stages.
   mutation/report.json  latest mutation score and survivors
   contract/report.json  latest contract validation, drift and probe results
   accessibility/report.json  latest WCAG audit, violations and blocking count
+  performance/report.json  latest smoke load test, latency percentiles and error rate
   state/checkpoints/
   stages/<stage>/
   spec/
@@ -286,7 +290,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 130 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing and the accessibility gate |
+| Unit and integration tests | 138 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate and the performance gate |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

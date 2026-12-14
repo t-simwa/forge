@@ -330,6 +330,14 @@ def _accessibility_evidence(
     return report, entries
 
 
+def _performance_evidence(
+    project: dict[str, Any], stage: Stage
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    report = toolchain.performance_scan(project, stage.id)
+    entries = toolchain.record_performance(project, stage.id, report)
+    return report, entries
+
+
 def _condition_done(project: dict[str, Any], step: dict[str, Any]) -> bool:
     stage = step["stage"]
     state = ensure_stage_state(project, stage)
@@ -914,6 +922,17 @@ def _execute_verification(
         architecture_entries.append(context.record(project, stage.id, architecture_report))
     mutation_report, mutation_entries = _mutation_evidence(project, stage)
     contract_report, contract_entries = _contract_evidence(project, stage)
+    try:
+        performance_report, performance_entries = _performance_evidence(project, stage)
+    except ForgeError as exc:
+        performance_report = {
+            "status": "error",
+            "ok": False,
+            "metrics": {},
+            "thresholds": {},
+            "errors": [str(exc)],
+        }
+        performance_entries = []
     checked = verification.validate_result(
         result,
         security_report,
@@ -922,6 +941,7 @@ def _execute_verification(
         mutation_report,
         contract_report,
         accessibility_report,
+        performance_report,
     )
     state["verification"] = {
         "verdict": checked["verdict"],
@@ -932,6 +952,7 @@ def _execute_verification(
         "mutation": checked["mutation"],
         "contract": checked["contract"],
         "accessibility": checked["accessibility"],
+        "performance": checked["performance"],
         "browser": browser_report,
         "reviewer": result.get("reviewer", "independent-verifier"),
         "reviewed_at": result.get("reviewed_at", now()),
@@ -966,6 +987,7 @@ def _execute_verification(
         "mutation": mutation_report,
         "contract": contract_report,
         "accessibility": accessibility_report,
+        "performance": performance_report,
         "browser": browser_report,
         "evidence": [
             evidence_entry,
@@ -975,6 +997,7 @@ def _execute_verification(
             *mutation_entries,
             *contract_entries,
             *accessibility_entries,
+            *performance_entries,
         ],
     }
 
@@ -1149,6 +1172,13 @@ def _execute_evidence(
                     + "; ".join(str(row) for row in (contract_report.get("errors") or [])[:5]),
                     "contract",
                 )
+            performance_report, performance_entries = _performance_evidence(project, stage)
+            if not performance_report.get("ok"):
+                raise ForgeError(
+                    "performance gate failed: "
+                    + "; ".join(str(row) for row in (performance_report.get("errors") or [])[:5]),
+                    "performance",
+                )
             entry = _validate_artifacts(project, stage)
             return {
                 "ok": True,
@@ -1157,11 +1187,13 @@ def _execute_evidence(
                     *security_entries,
                     *mutation_entries,
                     *contract_entries,
+                    *performance_entries,
                 ],
                 "security": security_report,
                 "mutation": mutation_report,
                 "contract": contract_report,
-                "note": "No runnable validation commands; artifact audit, security scan, mutation report and contract report recorded.",
+                "performance": performance_report,
+                "note": "No runnable validation commands; artifact audit, security scan, mutation report, contract report and performance smoke test recorded.",
             }
         raise ForgeError(
             f"evidence validation failed: {', '.join(report.get('failed', []))}",
@@ -1192,17 +1224,26 @@ def _execute_evidence(
             + "; ".join(str(row) for row in (contract_report.get("errors") or [])[:5]),
             "contract",
         )
+    performance_report, performance_entries = _performance_evidence(project, stage)
+    if not performance_report.get("ok"):
+        raise ForgeError(
+            "performance gate failed: "
+            + "; ".join(str(row) for row in (performance_report.get("errors") or [])[:5]),
+            "performance",
+        )
     return {
         "ok": True,
         "validation": report,
         "security": security_report,
         "mutation": mutation_report,
         "contract": contract_report,
+        "performance": performance_report,
         "evidence": [
             *entries,
             *security_entries,
             *mutation_entries,
             *contract_entries,
+            *performance_entries,
         ],
     }
 

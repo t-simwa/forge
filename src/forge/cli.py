@@ -16,6 +16,7 @@ from . import (
     contract,
     desktop,
     github,
+    performance,
     policy,
     stacks,
     supply_chain,
@@ -1171,6 +1172,33 @@ def cmd_accessibility(args: argparse.Namespace, config: Config) -> dict[str, Any
     return {"ok": bool(report.get("ok")), **report}
 
 
+def cmd_performance(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    stage = args.stage or project["current_stage"]
+    report = performance.check(
+        project,
+        stage,
+        args.rules,
+        url=args.url,
+        start_command=args.start_command,
+        paths=args.request_path,
+        requests=args.requests,
+        concurrency=args.concurrency,
+        timeout=args.timeout,
+        startup_timeout=args.startup_timeout,
+        p95_ms=args.p95_ms,
+        error_rate=args.error_rate,
+        start=not args.no_start,
+        enabled=None if not args.disable else False,
+    )
+    if args.record and report.get("status") != "skipped":
+        entries = performance.record(project, stage, report)
+        save_project(project)
+        checkpoint(project)
+        report["evidence"] = entries
+    return {"ok": bool(report.get("ok")), **report}
+
+
 def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
     return {
@@ -1190,6 +1218,10 @@ def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
             {
                 "label": "Audit WCAG 2.2 AA accessibility",
                 "command": "forge accessibility <project>",
+            },
+            {
+                "label": "Run performance smoke load test",
+                "command": "forge performance <project>",
             },
             {"label": "Open the desktop inspector", "command": "forge desktop --project <project>"},
             {"label": "Explore lifecycle", "command": "forge doctor --json"},
@@ -1711,6 +1743,25 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--disable", action="store_true")
     x.add_argument("--record", action="store_true")
     x.set_defaults(func=cmd_accessibility)
+
+    x = sub.add_parser("performance")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--stage")
+    x.add_argument("--rules")
+    x.add_argument("--url")
+    x.add_argument("--start-command")
+    x.add_argument("--request-path", dest="request_path", action="append")
+    x.add_argument("--requests", type=int)
+    x.add_argument("--concurrency", type=int)
+    x.add_argument("--timeout", type=int)
+    x.add_argument("--startup-timeout", type=int)
+    x.add_argument("--p95-ms", type=float)
+    x.add_argument("--error-rate", type=float)
+    x.add_argument("--no-start", action="store_true")
+    x.add_argument("--disable", action="store_true")
+    x.add_argument("--record", action="store_true")
+    x.set_defaults(func=cmd_performance)
 
     x = sub.add_parser("artifact")
     x.add_argument("project", nargs="?")

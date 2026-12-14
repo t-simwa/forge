@@ -49,10 +49,10 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 130 passed |
+| `python -m pytest` | 138 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
-| Mutation, contract and accessibility checks | skip cleanly without rules or a runnable app; fail on declared errors and blocking violations |
+| Mutation, contract, accessibility and performance checks | skip cleanly without rules, a budget or a runnable app; fail on declared errors, blocking violations and budget breaches |
 | Package build | wheel and sdist |
 | Local pre-push | Ruff, format, mypy, pytest, package build and full-history secret scan |
 | Private repository | confirmed |

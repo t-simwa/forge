@@ -696,6 +696,28 @@ def _accessibility_status(project: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _performance_status(project: dict[str, Any]) -> dict[str, Any]:
+    from . import performance
+
+    report = performance.latest(project)
+    if not report:
+        return _not_recorded("requires performance evidence")
+    if report.get("status") == "skipped":
+        return _not_recorded(str(report.get("reason") or "no performance budget declared"))
+    metrics = report.get("metrics") or {}
+    return {
+        "status": "recorded",
+        "passed": bool(report.get("ok")),
+        "report_status": report.get("status"),
+        "p95_ms": metrics.get("p95"),
+        "error_rate": metrics.get("error_rate"),
+        "thresholds": report.get("thresholds") or {},
+        "requests": report.get("requests", 0),
+        "concurrency": report.get("concurrency", 0),
+        "errors": report.get("errors") or [],
+    }
+
+
 def _stage_totals(runs: list[dict[str, Any]]) -> dict[str, Any]:
     rows: dict[str, dict[str, Any]] = {}
     for run in runs:
@@ -784,6 +806,7 @@ def metrics(project: dict[str, Any]) -> dict[str, Any]:
         "mutation_score": _mutation_score(project),
         "contract_status": _contract_status(project),
         "accessibility_status": _accessibility_status(project),
+        "performance_status": _performance_status(project),
         "total": {
             "runs": len(runs),
             "attempts": len(attempts),

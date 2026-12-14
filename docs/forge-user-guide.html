@@ -67,8 +67,9 @@ forge run &quot;Biashara&quot; --action reject --step &lt;step-id&gt; --reason &
 <p>The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
 publish, deploy, evidence, gate and advance in order. Verification also runs a real browser journey
 when the app can be started, checks declared architecture invariants, validates API contracts
-against the running service, enforces mutation thresholds for critical modules and audits WCAG 2.2 AA
-accessibility on the primary journey. No step executes
+against the running service, enforces mutation thresholds for critical modules, audits WCAG 2.2 AA
+accessibility on the primary journey and enforces p95 and error-rate budgets with a smoke load
+test. No step executes
 without approval.</p>
 <p><code>forge run next</code> prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
@@ -79,7 +80,8 @@ The diff is a preview and may include changes unrelated to the step.</p>
 with <code>forge telemetry</code> or the inspector's Telemetry tab. Metrics cover step success, first-pass
 verification, rework, approval latency and reversal, cost and time per stage, the latest mutation
 score when mutation evidence exists, the latest contract status when contract evidence exists and
-the latest accessibility status when an audit exists.
+the latest accessibility status when an audit exists, plus the latest performance status when a
+smoke load test exists.
 Manual runs and executors that do not emit token or cost fields are marked <code>captured: false</code>, never
 estimated.</p>
 <p>Executor settings:</p>
@@ -103,6 +105,7 @@ forge context &quot;Biashara&quot; --action handoff --write
 forge mutation &quot;Biashara&quot; --stage build --record
 forge contract &quot;Biashara&quot; --stage build --record
 forge accessibility &quot;Biashara&quot; --stage build --record
+forge performance &quot;Biashara&quot; --stage build --record
 forge supply-chain &quot;Biashara&quot; --stage release --record
 forge browser &quot;Biashara&quot; --stage build --record
 </code></pre>
@@ -266,6 +269,37 @@ focus traversal or reduced motion; record those as manual evidence.</p>
 <code>moderate</code> or <code>minor</code> to <code>fail_on</code> to tighten the gate. <code>--record</code> stores the report as
 <code>accessibility</code> evidence, the gate and advanced gate recheck it, and a project with no runnable app
 records a clean skip.</p>
+<h3>Performance gate</h3>
+<p><code>forge performance</code> runs a deterministic smoke load test and enforces p95 latency and error-rate
+budgets. It starts the app with the same policy-checked lifecycle as the browser check, waits for
+readiness and issues requests through a bounded thread pool. It uses the standard library, so no
+k6 or external load generator is needed. Configure it in <code>performance.json</code> at the project root or
+under <code>.forge/</code>:</p>
+<pre><code class="language-json">{
+  &quot;enabled&quot;: true,
+  &quot;url&quot;: &quot;http://127.0.0.1:3000&quot;,
+  &quot;start_command&quot;: [&quot;npm&quot;, &quot;run&quot;, &quot;dev&quot;],
+  &quot;paths&quot;: [&quot;/&quot;],
+  &quot;requests&quot;: 40,
+  &quot;concurrency&quot;: 5,
+  &quot;timeout&quot;: 10,
+  &quot;startup_timeout&quot;: 45,
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;p95_ms&quot;: 750,
+  &quot;error_rate&quot;: 0.01
+}
+</code></pre>
+<pre><code class="language-powershell">forge --json performance &quot;Biashara&quot; --stage build
+forge --json performance &quot;Biashara&quot; --stage build --record
+forge performance &quot;Biashara&quot; --url http://127.0.0.1:4173 --request-path / --requests 40 --p95-ms 750
+forge performance &quot;Biashara&quot; --url http://127.0.0.1:4173 --no-start
+</code></pre>
+<p>Only 2xx responses count as successes; 3xx, 4xx, 5xx and network failures count toward the error
+rate. Reports are written to <code>.forge/performance/report.json</code> and
+<code>.forge/performance/&lt;stage&gt;/latest.json</code>, and include latency percentiles, error rate, status
+counts, failures and thresholds. A p95 or error-rate breach blocks verification, the gate and the
+advanced gate. <code>--record</code> stores the report as <code>performance</code> evidence. A project with no declared
+budget records a clean skip.</p>
 <h3>Architecture invariants</h3>
 <p>Declare module boundaries at the project root in <code>architecture-invariants.json</code>:</p>
 <pre><code class="language-json">{

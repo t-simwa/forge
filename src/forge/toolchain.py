@@ -470,5 +470,45 @@ def record_accessibility(
     return accessibility.record(project, stage, report)
 
 
+def performance_scan(
+    project: dict[str, Any],
+    stage: str,
+    rules_file: str | None = None,
+    url: str | None = None,
+    start_command: list[str] | str | None = None,
+    paths: list[str] | None = None,
+    requests: int | None = None,
+    concurrency: int | None = None,
+    timeout: int | None = None,
+    p95_ms: float | None = None,
+    error_rate: float | None = None,
+    start: bool = True,
+) -> dict[str, Any]:
+    from . import performance
+
+    return performance.check(
+        project,
+        stage,
+        rules_file,
+        url=url,
+        start_command=start_command,
+        paths=paths,
+        requests=requests,
+        concurrency=concurrency,
+        timeout=timeout,
+        p95_ms=p95_ms,
+        error_rate=error_rate,
+        start=start,
+    )
+
+
+def record_performance(
+    project: dict[str, Any], stage: str, report: dict[str, Any]
+) -> list[dict[str, Any]]:
+    from . import performance
+
+    return performance.record(project, stage, report)
+
+
 def docker_available() -> bool:
     return bool(shutil.which("docker"))

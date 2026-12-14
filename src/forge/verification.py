@@ -267,6 +267,7 @@ def validate_result(
     mutation: dict[str, Any] | None = None,
     contract: dict[str, Any] | None = None,
     accessibility: dict[str, Any] | None = None,
+    performance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     errors: list[str] = []
     verdict = str(result.get("verdict", "")).lower()
@@ -335,6 +336,18 @@ def validate_result(
                 str(row.get("id")) for row in violations[:8]
             )
         errors.append(f"accessibility gate failed: {details or 'critical violations found'}")
+    if performance and (
+        performance.get("ok") is False or performance.get("status") in ("failed", "error")
+    ):
+        details = "; ".join(str(row) for row in (performance.get("errors") or [])[:5])
+        metrics = performance.get("metrics") or {}
+        if not details and metrics:
+            thresholds = performance.get("thresholds") or {}
+            details = (
+                f"p95 {metrics.get('p95')} ms / error rate {metrics.get('error_rate')} "
+                f"against {thresholds.get('p95_ms')} ms / {thresholds.get('error_rate')}"
+            )
+        errors.append(f"performance gate failed: {details or 'budget exceeded'}")
     return {
         "ok": not errors,
         "errors": errors,
@@ -388,5 +401,15 @@ def validate_result(
             "fail_on": (accessibility or {}).get("fail_on") or [],
             "counts": (accessibility or {}).get("counts") or {},
             "errors": (accessibility or {}).get("errors") or [],
+        },
+        "performance": {
+            "status": (performance or {}).get("status", "skipped"),
+            "ok": bool((performance or {}).get("ok", True)),
+            "url": (performance or {}).get("url"),
+            "metrics": (performance or {}).get("metrics") or {},
+            "thresholds": (performance or {}).get("thresholds") or {},
+            "requests": (performance or {}).get("requests", 0),
+            "concurrency": (performance or {}).get("concurrency", 0),
+            "errors": (performance or {}).get("errors") or [],
         },
     }

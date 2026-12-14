@@ -81,9 +81,9 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
     <div><b>Prepared for</b><br>Ted Simwa</div>
     <div><b>Version</b><br>1.1</div>
     <div><b>Scope</b><br>Architecture, autonomy, identity, evaluation, security, delivery, operations and Kilo UX</div>
-    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 14 December checkpoint: 130 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract and accessibility gates</div>
+    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 14 December checkpoint: 138 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract, accessibility and performance gates</div>
   </div>
-  <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit; 12 December adds golden evaluation, the experience/service-design stage, architecture invariants, the context plane and task-level test-impact selection; 13–14 December adds mutation testing, contract testing and the accessibility gate.</div>
+  <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit; 12 December adds golden evaluation, the experience/service-design stage, architecture invariants, the context plane and task-level test-impact selection; 13–14 December adds mutation testing, contract testing, the accessibility gate and the performance gate.</div>
 </section>
 <main>
 <section class="toc">
@@ -163,13 +163,13 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 </tr>
 <tr>
 <td>Implementation status</td>
-<td>F-01 through F-19 delivered. Trajectory evaluation, deployment proof, performance gates and external observability remain open.</td>
+<td>F-01 through F-20 delivered. Trajectory evaluation, deployment proof and external observability remain open.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="sec-impl">Implementation status — 14 December 2026</h2>
 <p>This addendum records what has been implemented since the 9 December 2026 review. It preserves the original audit as the baseline and adds the checkpoint that matters for the decision: which P0 controls now exist, how they are enforced, and what is still open.</p>
-<blockquote><strong>Checkpoint.</strong> F-01 through F-19 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 130 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, and the browser journey is audited against WCAG 2.2 AA. This is a material improvement, not a v1.0 declaration: trajectory evaluation, deployment proof, performance gating and external observability export remain open.</blockquote>
+<blockquote><strong>Checkpoint.</strong> F-01 through F-20 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 138 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, the browser journey is audited against WCAG 2.2 AA, and a deterministic smoke load test enforces p95 and error-rate budgets. This is a material improvement, not a v1.0 declaration: trajectory evaluation, deployment proof and external observability export remain open.</blockquote>
 <h3>Checkpoint summary</h3>
 <table class="checkpoint">
 <thead>
@@ -315,6 +315,13 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <td><code>src/forge/accessibility.py</code>, <code>browser.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>delivery.py</code>, <code>evidence.py</code>, <code>autonomy.py</code>, <code>telemetry.py</code>; WCAG 2.2 AA audit of the primary journey with axe-core when installed and a native fallback, critical-impact blocking, reports, evidence and gate recheck</td>
 <td><code>tests/test_accessibility.py</code>; native pass and evidence, critical block, promoted <code>serious</code> failure, no-app skip, stack plan and invalid rules; browser regression tests still pass</td>
 </tr>
+<tr>
+<td>F-20</td>
+<td>Performance budget and smoke load test</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/performance.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>delivery.py</code>, <code>evidence.py</code>, <code>autonomy.py</code>, <code>telemetry.py</code>; deterministic threaded smoke load test with p95 and error-rate budgets, reports, evidence and gate recheck</td>
+<td><code>tests/test_performance.py</code>; pass and evidence, latency breach, error-rate breach, no-budget skip, invalid rules, stack plan and CLI recording</td>
+</tr>
 </tbody>
 </table>
 <h3>F-01 — Gates are bound to evidence packets</h3>
@@ -383,7 +390,32 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <h3>F-19 — Accessibility gate</h3>
 <p><code>src/forge/accessibility.py</code> and <code>forge accessibility</code> audit the primary browser journey against WCAG 2.2 AA and make the result a gate input rather than a screenshot annotation. The audit runs in the same page after the journey, so it inspects the rendered UI, and it writes violations, targets, impacts, counts and a blocking decision to <code>.forge/accessibility/report.json</code> and <code>.forge/accessibility/&lt;stage&gt;/latest.json</code>. Projects configure it in <code>accessibility.json</code> at the root or under <code>.forge/</code>: <code>enabled</code>, <code>engine</code>, <code>url</code>, <code>start_command</code>, <code>journey</code>, <code>timeout</code>, <code>fail_on</code>, <code>max_nodes</code>, <code>exclude</code> and <code>disabled</code>.</p>
 <p><code>engine: auto</code> injects axe-core when <code>node_modules/axe-core</code> is present or <code>FORGE_AXE_PATH</code> points at it, and otherwise uses a deterministic native audit. The native audit covers document language and title, image alternatives, accessible names for buttons, links and form fields, the main landmark, heading order, duplicate ids, positive tabindex, focusable <code>aria-hidden</code> content and WCAG AA text contrast. Critical impacts block by default; <code>fail_on</code> promotes serious, moderate or minor impacts, and <code>exclude</code>/<code>disabled</code> remove selectors or rules that are intentionally out of scope. A project with no runnable app records a clean skip.</p>
-<p><code>verification.validate_result</code> rejects a verifier pass while the audit fails, <code>delivery.gate</code> rechecks before pass or conditional actions, and <code>evidence.verify_gate</code> rechecks before a high-risk advance. <code>--record</code> stores the report as <code>accessibility</code> evidence, telemetry reports the latest status, and the browser artifacts now include <code>a11y.json</code> beside the ARIA snapshot. <code>tests/test_accessibility.py</code> covers the native pass and evidence, a critical block at verification and the gate, a promoted serious failure, the no-app skip, stack detection and invalid rules; <code>tests/test_browser.py</code> still passes with auditing enabled. This closes F-19 and the release-packet accessibility evidence item in section 25.4. Keyboard focus traversal and reduced motion remain manual checks.</p>
+<p><code>verification.validate_result</code> rejects a verifier pass while the audit fails, <code>delivery.gate</code> rechecks before pass or conditional actions, and <code>evidence.verify_gate</code> rechecks before a high-risk advance. <code>--record</code> stores the report as <code>accessibility</code> evidence, telemetry reports the latest status, and the browser artifacts now include <code>a11y.json</code> beside the ARIA snapshot. <code>tests/test_accessibility.py</code> covers the native pass and evidence, a critical block at verification and the gate, a promoted serious failure, the no-app skip, stack detection and invalid rules; <code>tests/test_browser.py</code> still passes with auditing enabled. This closes F-19 and the
+release-packet accessibility evidence item in section 25.4. Keyboard focus traversal and reduced motion remain manual
+checks.</p>
+<h3>F-20 — Performance budget and smoke load test</h3>
+<p><code>src/forge/performance.py</code> and <code>forge performance</code> turn performance from an artifact
+expectation into a gate input. The check starts the app with the same policy-checked lifecycle as the browser and
+accessibility checks, waits for readiness and issues a bounded number of requests through a
+<code>ThreadPoolExecutor</code> using the standard library. No k6, Lighthouse or external load generator is required,
+so the check is deterministic and runs offline. Only 2xx responses count as successes; 3xx, 4xx, 5xx and network
+failures count toward the error rate. Reports include latency percentiles, error rate, status counts, failures and
+the configured thresholds and are written to <code>.forge/performance/report.json</code> and
+<code>.forge/performance/&lt;stage&gt;/latest.json</code>.</p>
+<p>Projects configure it in <code>performance.json</code> at the root or under <code>.forge/</code>:
+<code>enabled</code>, <code>url</code>, <code>start_command</code>, <code>paths</code>, <code>requests</code>
+(default 40), <code>concurrency</code> (default 5), <code>timeout</code> (default 10 s), <code>startup_timeout</code>
+(default 45 s), <code>method</code> (<code>GET</code> or <code>HEAD</code>), <code>p95_ms</code> (default 750) and
+<code>error_rate</code> (default 0.01). CLI flags override each value. A p95 above <code>p95_ms</code> or an error
+rate above <code>error_rate</code> fails the check; <code>verification.validate_result</code>,
+<code>delivery.gate</code> and <code>evidence.verify_gate</code> recheck the result, the runbook records it during
+verification and evidence, <code>--record</code> stores <code>performance</code> evidence, and telemetry reports the
+latest status. A project with no declared budget records a clean skip, and <code>--no-start</code> measures an
+already-running service.</p>
+<p><code>tests/test_performance.py</code> covers the passing smoke test and evidence, a latency breach that blocks
+verification and <code>require</code>, an error-rate breach, the no-budget skip, invalid rules, stack detection and
+recording through the CLI. The check measures a single-service smoke path rather than sustained load, capacity or
+browser performance; those remain open.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>
@@ -394,7 +426,10 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <p>The original findings remain the correct description of the 9 December baseline, but their status is now mixed:</p>
 <ul>
 <li><strong>Substantially addressed:</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-08, A-09, A-11 and A-14.</li>
-<li><strong>Partially addressed:</strong> A-07, A-10 and A-12. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, run/attempt/model/tool telemetry with cost and metrics is recorded locally, and the golden evaluation harness supplies a regression baseline. F-14 adds a code graph plus architecture invariants; F-15 adds symbol and documentation indexes, dependency versions, decision lookup, reverse impact analysis and a durable handoff; F-16 adds affected-test selection and full-suite integration; F-17 adds mutation testing with a threshold on declared critical modules; F-18 adds OpenAPI/AsyncAPI validation against the running service; F-19 adds the WCAG 2.2 AA accessibility gate on the primary journey. Durable cross-session memory, trajectory, external OpenTelemetry export and deployment proof remain open, and the attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
+<li><strong>Partially addressed:</strong> A-07, A-10 and A-12. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, run/attempt/model/tool telemetry with cost and metrics is recorded locally, and the golden evaluation harness supplies a regression baseline. F-14 adds a code graph plus architecture invariants; F-15 adds symbol and documentation indexes, dependency versions, decision lookup, reverse impact analysis and a durable handoff; F-16 adds affected-test selection and full-suite integration; F-17 adds mutation testing with a threshold on declared critical modules; F-18 adds OpenAPI/AsyncAPI validation against the running service; F-19 adds the WCAG 2.2 AA accessibility gate on the
+primary journey; F-20 adds a deterministic performance smoke test with p95 and error-rate gates. Durable cross-session
+memory, trajectory, external OpenTelemetry export and deployment proof remain
+open, and the attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
 <li><strong>Still open:</strong> A-13 deployment proof, A-15 parallel workers, A-17 tool-led artifacts beyond security, A-18 brownfield, A-19 extensions and A-20 portfolio state.</li>
 </ul>
 <p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings and prove a release with real artifacts and commit-bound provenance. It still cannot demonstrate deployment and rollback or trajectory grading, but it now shows a full decision card for every step, records run, attempt, model and tool telemetry with cost, and gates against a five-project golden evaluation baseline, with an explicit experience and service-design stage before solution feasibility.</p>
@@ -409,7 +444,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <tbody>
 <tr>
 <td><code>python -m pytest -q</code></td>
-<td>130 passed</td>
+<td>138 passed</td>
 </tr>
 <tr>
 <td><code>python -m ruff check src tests</code></td>
@@ -438,7 +473,10 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <li>The in-toto attestation is unsigned by default; signing requires <code>FORGE_COSIGN_KEY</code> and the <code>cosign</code> binary.</li>
 <li>Coverage is <code>unsupported</code> for a stack when its runner or coverage tool is not installed; that is recorded explicitly, not estimated.</li>
 <li>The browser journey now audits WCAG 2.2 AA and fails on critical impacts; the native engine does not cover keyboard focus traversal or reduced motion, which remain manual evidence.</li>
-<li>Performance gating and deployment proof remain open; mutation testing enforces thresholds for declared critical Python modules, contract testing validates OpenAPI/AsyncAPI documents against the running service, and the accessibility gate enforces WCAG 2.2 AA critical impacts.</li>
+<li>Performance is now a tool-backed smoke gate: p95 latency and error rate are measured and enforced, but
+sustained load, capacity, soak and browser performance remain open. Deployment proof also remains open; mutation
+testing enforces thresholds for declared critical Python modules, contract testing validates OpenAPI/AsyncAPI documents
+against the running service, and the accessibility gate enforces WCAG 2.2 AA critical impacts.</li>
 </ul>
 <hr />
 <h2 id="sec-2">1. Executive summary</h2>
@@ -463,7 +501,9 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <li>Evidence is recorded, but it is not tightly bound to a commit, an artifact hash and an approval.</li>
 <li>The implementation step is one large prompt, not a task graph executed in isolated worktrees with TDD and review.</li>
 <li>The GitHub path pushes directly and relies on an admin bypass, rather than shipping through reviewed pull requests.</li>
-<li>Security, accessibility, SBOM and provenance now have tool-backed paths, while performance remains an artifact expectation; mutation testing is tool-backed for declared critical modules.</li>
+<li>Security, accessibility, performance, SBOM and provenance now have
+tool-backed paths; performance enforcement covers a deterministic smoke path rather than sustained load, and mutation
+testing is tool-backed for declared critical modules.</li>
 <li>The agent has no structural context plane: no code graph, no live documentation, no impact analysis and no durable handoff.</li>
 <li>The Kilo CLI UX is still “run a command and read a JSON-shaped result,” not an approval workstation.</li>
 </ol>
@@ -1006,7 +1046,10 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 </tr>
 </tbody>
 </table>
-<blockquote><strong>Status at the 14 December 2026 checkpoint.</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-09 and A-14 are substantially addressed by F-01 through F-07. A-07 and A-12 are partially addressed: secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, F-17 adds a mutation gate for declared critical Python modules, and F-19 adds a WCAG 2.2 AA accessibility gate on the primary journey, while performance gating and externally signed provenance do not. A-08, A-10, A-11, A-13, A-15 through A-20 remain open. The original findings are retained as the audit baseline rather than rewritten.</blockquote>
+<blockquote><strong>Status at the 14 December 2026 checkpoint.</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-09 and A-14 are substantially addressed by F-01 through F-07. A-07 and A-12 are partially addressed: secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, F-17 adds a mutation gate for declared critical Python modules, F-19
+adds a WCAG 2.2 AA accessibility gate on the primary journey, and F-20 adds a deterministic p95 and error-rate
+performance gate, while externally signed
+provenance does not. A-08, A-10, A-11, A-13, A-15 through A-20 remain open. The original findings are retained as the audit baseline rather than rewritten.</blockquote>
 <h3>4.3 What this means in practice</h3>
 <p>A typical current run can produce a project that looks complete:</p>
 <ul>
@@ -2614,7 +2657,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
 <li>F-17 mutation testing (delivered)</li>
 <li>F-18 contract tests (delivered)</li>
 <li>F-19 accessibility (delivered)</li>
-<li>F-20 performance</li>
+<li>F-20 performance (delivered)</li>
 </ul>
 <p><strong>Exit criteria:</strong></p>
 <ul>
@@ -3702,6 +3745,11 @@ forge agent register --name release --role deployer --scope env:staging
 <tr>
 <td>G-48</td>
 <td>Add accessibility evidence to the release packet</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>G-51</td>
+<td>Add performance budget evidence to the release packet</td>
 <td>P1</td>
 </tr>
 </tbody>

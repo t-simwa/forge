@@ -18,6 +18,16 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Performance gate: `src/forge/performance.py` and `forge performance` run a deterministic
+  smoke load test against a declared p95 latency and error-rate budget using the standard library,
+  with no k6 or external load generator. The opt-in `performance.json` at the root or under
+  `.forge/` sets `enabled`, `url`, `start_command`, `paths`, `requests`, `concurrency`, `timeout`,
+  `startup_timeout`, `method` (`GET`/`HEAD`), `p95_ms` and `error_rate`. Only 2xx responses count as
+  successes; 3xx, 4xx, 5xx and network failures count toward the error rate. Reports are written to
+  `.forge/performance/report.json` and `.forge/performance/<stage>/latest.json`, `--record` stores
+  `performance` evidence, telemetry reports the latest status, and verification, the gate, the
+  advanced gate and the runbook enforce the result. A project with no declared budget records a
+  clean skip.
 - Accessibility gate: `src/forge/accessibility.py` and `forge accessibility` audit the
   primary browser journey against WCAG 2.2 AA. The audit uses `axe-core` when it is available in
   `node_modules` and falls back to a deterministic native audit for document language and title,

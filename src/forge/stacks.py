@@ -232,6 +232,17 @@ def accessibility_plan(root: Path) -> dict[str, Any]:
     }
 
 
+def performance_plan(root: Path) -> dict[str, Any]:
+    plan = browser_plan(root)
+    return {
+        "applicable": bool(plan),
+        "stack": plan.get("stack"),
+        "start": list(plan.get("start") or []),
+        "url": str(plan.get("url") or ""),
+        "standard": "p95 latency and error rate",
+    }
+
+
 def _has_script(root: Path, name: str) -> bool:
     package = root / "package.json"
     if not package.exists():

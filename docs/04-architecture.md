@@ -222,6 +222,7 @@ forge gate <project> --stage <stage> --action open|pass|conditional|fail|waive
 forge evidence <project> --stage <stage> --file <json>
 forge docs <project> [--format html,pdf]
 forge context <project> --action graph|find|impact|test-plan|docs|decision|brief|index|handoff
+forge performance <project> --stage <stage> [--url <url>] [--record]
 forge repo <project> --query <capability>
 forge export <project> --output <zip>
 forge import <zip> --root <path>
@@ -431,7 +432,25 @@ fails on any critical impact. `verification.validate_result`, `delivery.gate` an
 reports the latest status, and a project with no runnable app records a clean skip. This closes
 F-19.
 
-## 4.16 Failure handling
+## 4.16 Performance gate
+
+`src/forge/performance.py` runs a deterministic smoke load test and writes
+`.forge/performance/report.json` plus `.forge/performance/<stage>/latest.json`. It starts the app
+with the same policy-checked lifecycle as the browser and accessibility checks, waits for
+readiness, and issues requests through a `ThreadPoolExecutor` using `urllib`, so no k6 or external
+load generator is required. Only 2xx responses count as successes; 3xx, 4xx, 5xx and network
+failures count toward the error rate.
+
+`performance.json` at the root or under `.forge/` is optional. It sets `enabled`, `url`,
+`start_command`, `paths`, `requests` (default 40), `concurrency` (default 5), `timeout` (default
+10 s), `startup_timeout` (default 45 s), `method` (`GET` or `HEAD`), `p95_ms` (default 750) and
+`error_rate` (default 0.01). CLI overrides cover the same values. The report records latency
+percentiles, error rate, counts, failures, thresholds and duration. `verification.validate_result`,
+`delivery.gate` and `evidence.verify_gate` enforce the result, `--record` stores `performance`
+evidence, telemetry reports the latest status, and a project with no declared budget records a
+clean skip. This closes F-20.
+
+## 4.17 Failure handling
 
 - Atomic write: temp file, flush, rename.
 - Event append: single writer, fsync, hash chain.
@@ -440,6 +459,6 @@ F-19.
 - Corrupt index: rebuild from event log.
 - Corrupt event log: stop, surface integrity error, never silently truncate.
 
-## 4.17 Deployment
+## 4.18 Deployment
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately. No server is required. A local web view can be added later without changing the domain model.

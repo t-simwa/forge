@@ -140,12 +140,13 @@ def gate(
     if action in ("pass", "conditional") and not evidence:
         raise ForgeError("gate cannot pass without evidence", "gate_evidence")
     if action in ("pass", "conditional"):
-        from . import accessibility, context, contract, mutation
+        from . import accessibility, context, contract, mutation, performance
 
         context.require(project, stage_id)
         mutation.require(project, stage_id)
         contract.require(project, stage_id)
         accessibility.require(project, stage_id)
+        performance.require(project, stage_id)
     if stage_id == "release" and action in ("pass", "conditional"):
         from . import supply_chain
 

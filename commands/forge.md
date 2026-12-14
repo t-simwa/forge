@@ -370,6 +370,45 @@ The report is written to `.forge/accessibility/report.json` and
 Critical violations, or the impacts listed in `fail_on`, block verification, the gate and the
 advanced gate. No runnable app means a clean skip.
 
+## Step 6g — Performance gate
+
+Run a deterministic smoke load test against the app and enforce p95 latency and error-rate budgets.
+Configure it in `performance.json` at the project root or under `.forge/`:
+
+```json
+{
+  "enabled": true,
+  "url": "http://127.0.0.1:3000",
+  "start_command": ["npm", "run", "dev"],
+  "paths": ["/"],
+  "requests": 40,
+  "concurrency": 5,
+  "timeout": 10,
+  "startup_timeout": 45,
+  "method": "GET",
+  "p95_ms": 750,
+  "error_rate": 0.01
+}
+```
+
+```powershell
+forge --json performance <project> --stage build
+forge --json performance <project> --stage build --record
+forge performance <project> --url http://127.0.0.1:4173 --request-path / --requests 40 --p95-ms 750
+forge performance <project> --url http://127.0.0.1:4173 --error-rate 0.01 --no-start
+```
+
+The check starts the policy-checked service when a start command is present, waits for readiness,
+and issues the configured number of requests through a bounded thread pool. Only 2xx responses
+count as successes; 3xx, 4xx, 5xx and network failures count toward the error rate. It uses the
+standard library, so no k6 or external load generator is required. `--no-start` measures an
+already-running service.
+
+The report is written to `.forge/performance/report.json` and
+`.forge/performance/<stage>/latest.json`; `--record` stores it as `performance` evidence. A p95
+above `p95_ms` or an error rate above `error_rate` blocks verification, the gate and the advanced
+gate. No declared budget means a clean skip.
+
 ## Step 7 — Repository, CI and release
 
 The `repository` step creates a private GitHub repository, pushes the baseline and applies:

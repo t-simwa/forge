@@ -29,13 +29,13 @@ Forge computes the next step for the current stage:
 | `questions` | Agent/user researches recommendations; the user answers. |
 | `implementation` | Task graph executes each task in an isolated worktree through red, green, review, commit and merge. |
 | `artifacts` | Agent writes every required artifact; Forge validates, versions and approves. |
-| `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; a real browser journey runs when an app is detected, WCAG 2.2 AA accessibility is audited on that journey, declared architecture invariants are checked against the code graph, contract specifications are validated against the running service, and mutation testing runs for declared critical modules. Critical findings, a failed journey, blocking accessibility violations, an invariant violation, contract drift or a mutation score below threshold block. |
+| `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; a real browser journey runs when an app is detected, WCAG 2.2 AA accessibility is audited on that journey, a smoke load test enforces p95 and error-rate budgets, declared architecture invariants are checked against the code graph, contract specifications are validated against the running service, and mutation testing runs for declared critical modules. Critical findings, a failed journey, blocking accessibility violations, a performance budget breach, an invariant violation, contract drift or a mutation score below threshold block. |
 | `repository` | Git init, private GitHub repo bootstrap, PR-only ruleset, secret scanning and Dependabot. |
 | `ci` | Stack-aware workflow, Dockerfile and ignore files; commit on a review branch, open a pull request and wait for approval plus green `verify`. |
 | `supply-chain` | Generate and record the CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the current commit; verify artifact hashes. |
 | `publish` | Require current supply-chain evidence, open and merge a reviewed release pull request, fast-forward `main`, tag the merged commit, push the tag and create the GitHub release with the evidence assets attached. |
 | `deploy` | Local Docker build when Docker is available; otherwise explicit skip evidence. |
-| `evidence` | Stack validation, deterministic security gates, contract validation against the running service, mutation testing for declared critical modules and the accessibility audit, or an artifact audit for documentation stages. |
+| `evidence` | Stack validation, deterministic security gates, contract validation against the running service, mutation testing for declared critical modules, the accessibility audit and the performance smoke test, or an artifact audit for documentation stages. |
 | `gate` | Gate passes only with approved artifacts and evidence. |
 | `advance` | Stage complete; checkpoint and move to the next stage. |
 
@@ -88,7 +88,8 @@ hash-chained `events.jsonl` and the project state (`runs`, `attempts`).
 Metrics are computed from real telemetry: step success, first-pass verification, rework, approval
 latency, approval reversal, cost per stage and time per stage. Mutation score is recorded from
 `.forge/mutation/report.json` and contract status from `.forge/contract/report.json` when evidence
-exists; accessibility status is read from `.forge/accessibility/report.json`. Escaped defects and
+exists; accessibility status is read from `.forge/accessibility/report.json` and performance status
+from `.forge/performance/report.json`. Escaped defects and
 spec coverage remain `not_recorded` until their evidence exists. Manual runs and executors that do
 not emit token or cost fields record `captured: false`; Forge never estimates
 them.
@@ -291,6 +292,12 @@ forge policy <project> --kind research
   written to `.forge/accessibility/report.json`, can be recorded as `accessibility` evidence with
   `forge accessibility --record`, and are rechecked by the gate, advanced gate, verifier and
   telemetry. No runnable app means a clean skip.
+- Performance runs a deterministic smoke load test when `performance.json` declares a URL or start
+  command, or when a budget/URL is passed on the CLI. It enforces p95 latency and error-rate
+  thresholds with only 2xx responses counted as successes. Reports are written to
+  `.forge/performance/report.json`, can be recorded as `performance` evidence with
+  `forge performance --record`, and are rechecked by the gate, advanced gate, verifier and
+  telemetry. No declared budget means a clean skip.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -348,7 +355,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 130 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 138 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback
