@@ -73,6 +73,11 @@ test. The deploy step builds the release image, runs the optional migration comm
 candidate container, checks health and smoke paths, and then starts the previous release image to
 prove rollback. Configure the port, health path, smoke paths and migration in <code>.forge/deploy.json</code>.
 No step executes without approval.</p>
+<p>Remote staging and production deployments use the separate <code>forge deploy</code> command. Declare
+<code>environments</code> in <code>.forge/deploy.json</code>, approve one with <code>forge deploy --action approve --environment &lt;name&gt; --reviewer &lt;name&gt;</code>, then run it with <code>forge deploy --action run --environment &lt;name&gt;</code>. The approval is single-use and binds the environment, release, commit,
+artifact digest and adapter configuration. A command or authenticated webhook adapter performs the
+deployment and a required health check records the result. Use <code>--action revoke</code> to invalidate a
+pending approval and <code>--action status</code> to inspect environments and recent deployments.</p>
 <p><code>forge run next</code> prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 <code>forge review diff</code> shows the real working-tree patch and <code>forge review evidence</code> shows the artifact,

@@ -131,6 +131,7 @@ def test_first_deployment_records_skipped_rollback(
 ) -> None:
     project = _project(tmp_path)
     project["deployments"] = []
+    project["releases"] = [{"version": "1.1.0", "tag": "v1.1.0"}]
     calls = DockerCalls()
     _wire(monkeypatch, calls, [200, 200])
 
@@ -139,6 +140,21 @@ def test_first_deployment_records_skipped_rollback(
     assert result["deployment"]["rollback"]["status"] == "skipped"
     assert "first deployment" in result["deployment"]["rollback"]["reason"]
     assert result["deployment"]["status"] == "deployed"
+
+
+def test_previous_release_without_local_image_blocks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = _project(tmp_path)
+    project["deployments"] = []
+    calls = DockerCalls()
+    _wire(monkeypatch, calls, [200, 200])
+
+    with pytest.raises(ForgeError) as failure:
+        autonomy._execute_deploy(project, {}, None)  # type: ignore[arg-type]
+
+    assert failure.value.code == "rollback_rehearsal"
+    assert not any(row.get("id") != "dep_previous" for row in project["deployments"])
 
 
 def test_missing_previous_image_blocks_rollback_proof(

@@ -433,9 +433,9 @@ step then records a build-only result and no rollback proof.
 
 A successful step records a deployment id, image tag and digest, the Forge state migration plan,
 the migration result, candidate health and smoke checks, and the rollback result. If a previous
-deployment exists, its image is started and checked again; a missing or unhealthy previous image
-blocks the step. The first deployment records a clean rollback skip. Containers are stopped after
-the rehearsal and no long-running process is left behind.
+release exists, its recorded deployment image is started and checked again; a missing or unhealthy
+previous image blocks the step. A true first release records a clean rollback skip. Containers are
+stopped after the rehearsal and no long-running process is left behind.
 
 ## Step 7 — Repository, CI and release
 
@@ -446,7 +446,7 @@ The `repository` step creates a private GitHub repository, pushes the baseline a
 - secret scanning and push protection;
 - Dependabot alerts and security fixes.
 
-The `ci` step writes the stack-aware workflow and pushes it. The `supply-chain` step generates and verifies the release evidence for the current commit. The `publish` step creates the release tag and GitHub release and attaches the supply-chain assets. All steps require explicit approval. Never make a repository public or deploy to cloud without a separate recorded decision.
+The `ci` step writes the stack-aware workflow and pushes it. The `supply-chain` step generates and verifies the release evidence for the current commit. The `publish` step creates the release tag and GitHub release and attaches the supply-chain assets. All steps require explicit approval. Remote cloud deployment uses the separate `forge deploy` approval path below; never make a repository public without a separate recorded decision.
 
 ## Step 7b — Supply-chain evidence
 
@@ -514,6 +514,56 @@ forge eval gate api-auth-tenancy --workspace C:\path\to\project --project C:\pat
 duration and any cost that the executor recorded. `gate` compares the worst repeat against each
 committed baseline and exits 2 on a regression; `--allow-regression` reports without failing. Use
 `--repeat N` to measure variance. Reports are written under `.forge/eval/` and are not committed.
+
+## Step 7e — Remote deployment
+
+Remote staging and production deployments run through `forge deploy`, separate from the local
+Docker rehearsal in the operate stage. Declare environments under `environments` in
+`.forge/deploy.json`:
+
+```json
+{
+  "default_environment": "staging",
+  "environments": {
+    "staging": {
+      "adapter": "command",
+      "command": ["fly", "deploy", "--remote-only"],
+      "env_allow": ["FLY_API_TOKEN"],
+      "health_url": "https://staging.example.com/health",
+      "health_timeout": 60,
+      "artifact": {"type": "docker", "image": "registry.example.com/app:${version}"}
+    },
+    "production": {
+      "adapter": "webhook",
+      "url": "https://deploy.example.com/releases",
+      "token_env": "FORGE_DEPLOY_TOKEN",
+      "health_url": "https://example.com/health",
+      "health_timeout": 90,
+      "artifact": {"type": "file", "path": "dist/app.tar.gz"},
+      "approval_ttl_minutes": 15
+    }
+  }
+}
+```
+
+`artifact` must be a Docker image digest or a file SHA-256 inside the project. `${slug}`,
+`${version}`, `${commit}` and `${environment}` are expanded in commands, URLs and paths. The health
+and webhook hosts must be on the project network allowlist. `env_allow` is the only way to pass
+credential environment variables to a command adapter; webhooks read the bearer token named by
+`token_env` without writing it to state or logs.
+
+```powershell
+forge deploy <project> --action approve --environment production --reviewer <name>
+forge deploy <project> --action run --environment production
+forge deploy <project> --action status
+forge deploy <project> --action revoke --environment production
+```
+
+Approval is single-use and binds the environment, release version, commit, artifact digest and
+normalized adapter configuration. A missing, expired, revoked, consumed, mismatched or stale
+approval blocks deployment. The approval is consumed before the adapter runs, so a failure requires
+a new approval. A successful adapter run must pass the required health check; both successful and
+failed attempts are recorded with the deployment id, artifact and health result.
 
 ## Step 8 — Evidence and gates
 

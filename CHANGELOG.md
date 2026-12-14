@@ -18,13 +18,23 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Remote deployment adapters: `src/forge/deploy.py` and `forge deploy` add policy-checked
+  `command` and authenticated `webhook` adapters for staging and production. Environments are
+  declared under `environments` in `.forge/deploy.json` with an artifact (Docker image digest or
+  file SHA-256), health URL and adapter settings. `forge deploy --action approve` issues a
+  single-use approval bound to environment, release version, commit, artifact digest and the
+  normalized environment configuration; `--action run` rejects missing, expired, revoked,
+  consumed, mismatched or stale approvals, consumes the approval before execution, requires a
+  successful health check, and records both successful and failed deployments. A configuration
+  change or artifact change invalidates the approval.
 - Deployment rehearsal: the `deploy` step now builds the release image, runs an optional application
   migration command from `.forge/deploy.json`, starts the candidate container on a loopback port,
   enforces a health check and smoke paths, then starts the previous recorded release image and
   repeats the checks to prove rollback. Each run records a deployment id, image tag and digest,
   migration and Forge state-schema results, health, smoke checks and rollback outcome in
-  `project.json`. Missing rollback images block the step once a previous deployment exists; the
-  first deployment records a clean skip. Release history is retained and the previous release is
+  `project.json`. Missing rollback images block the step once a previous release exists; a true
+  first release records a clean skip. Failed release records are ignored and a successful retry
+  updates the existing release entry. Release history is retained and the previous release is
   attached to each publish.
 - Performance gate: `src/forge/performance.py` and `forge performance` run a deterministic
   smoke load test against a declared p95 latency and error-rate budget using the standard library,

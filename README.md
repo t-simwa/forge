@@ -47,6 +47,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Accessibility gate** | Runs WCAG 2.2 AA checks on the primary browser journey with axe-core when installed and a deterministic native audit otherwise; critical violations block verification and gates. |
 | **Performance gate** | Runs a deterministic smoke load test with p95 latency and error-rate budgets, records the report and refuses to pass verification or a gate when the budget is exceeded. |
 | **Deployment rehearsal** | Builds the release image, runs migrations, starts a candidate container, checks health and smoke paths, repeats the checks on the previous release image and records the deployment, rollback proof and image digest. |
+| **Remote deployment** | Runs approved staging or production deployments through a policy-checked command or authenticated webhook adapter, binds a single-use approval to environment, release, commit and artifact digest, requires a health check, and records the deployment result. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
@@ -155,6 +156,9 @@ forge supply-chain "Acme Books" --stage release --verify
 forge browser "Acme Books" --stage build --record
 forge accessibility "Acme Books" --stage build --record
 forge performance "Acme Books" --stage build --url http://127.0.0.1:4173 --record
+forge deploy "Acme Books" --action approve --environment staging --reviewer <name>
+forge deploy "Acme Books" --action run --environment staging
+forge deploy "Acme Books" --action status
 forge stack "Acme Books" --action baseline
 forge github "Acme Books" --action status
 forge desktop --project "Acme Books"
@@ -219,6 +223,7 @@ public publishing and cloud deployment.
 | `forge browser` | Run a headless journey and record trace, console, accessibility and screenshot evidence |
 | `forge accessibility` | Audit the primary journey against WCAG 2.2 AA; critical violations block the gate |
 | `forge performance` | Run a smoke load test against p95 and error-rate budgets; a breach blocks the gate |
+| `forge deploy` | Approve, run, revoke or inspect remote staging and production deployments |
 | `forge desktop` | Open the native desktop inspector |
 | `forge research` | Record stage research |
 | `forge recommend` | Record evidence-backed recommendations |
@@ -292,7 +297,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 143 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate and deployment/rollback rehearsal |
+| Unit and integration tests | 155 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal and remote deployment adapters |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

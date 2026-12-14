@@ -105,6 +105,7 @@ def create_project(
         "evidence_packets": [],
         "releases": [],
         "deployments": [],
+        "deployment_approvals": [],
     }
     root.mkdir(parents=True, exist_ok=True)
     for directory in (

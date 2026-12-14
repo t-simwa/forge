@@ -38,6 +38,7 @@ def _telemetry_defaults(project: dict[str, Any]) -> None:
     project.setdefault("evidence_packets", [])
     project.setdefault("releases", [])
     project.setdefault("deployments", [])
+    project.setdefault("deployment_approvals", [])
 
 
 def _missing_stage_ids(project: dict[str, Any]) -> list[str]:

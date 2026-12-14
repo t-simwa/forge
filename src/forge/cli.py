@@ -23,6 +23,9 @@ from . import (
     telemetry,
     toolchain,
 )
+from . import (
+    deploy as deploy_engine,
+)
 from . import eval as eval_engine
 from . import evidence as evidence_store
 from .adapters import convert_document, health
@@ -920,6 +923,74 @@ def cmd_policy(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": True, "project": project["id"], **policy.describe(project, kind)}
 
 
+def cmd_deploy(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, root = resolve(args, config)
+    if args.action == "status":
+        return {"ok": True, **deploy_engine.status(project)}
+    if args.action == "approve":
+        approval = deploy_engine.approve(project, args.environment, args.reviewer, args.ttl)
+        save_project(project)
+        checkpoint(project)
+        append_event(
+            root,
+            project,
+            "deployment.approved",
+            {
+                "approval": approval["id"],
+                "environment": approval["environment"],
+                "artifact": (approval.get("artifact") or {}).get("id"),
+                "digest": (approval.get("artifact") or {}).get("digest"),
+            },
+        )
+        update_registry_row(config, project)
+        return {"ok": True, "approval": approval}
+    if args.action == "revoke":
+        if not args.environment:
+            raise ForgeError("deploy revoke requires --environment", "deploy_environment")
+        result = deploy_engine.revoke(project, args.environment, args.approval)
+        save_project(project)
+        checkpoint(project)
+        append_event(root, project, "deployment.revoked", result)
+        update_registry_row(config, project)
+        return result
+    if args.action == "run":
+        try:
+            result = deploy_engine.run(project, args.environment, args.approval)
+        except ForgeError as exc:
+            save_project(project)
+            checkpoint(project)
+            append_event(
+                root,
+                project,
+                "deployment.failed",
+                {
+                    "environment": args.environment,
+                    "code": exc.code,
+                    "error": str(exc)[:1000],
+                    "deployment": (project.get("deployments") or [{}])[-1].get("id"),
+                },
+            )
+            update_registry_row(config, project)
+            raise
+        save_project(project)
+        checkpoint(project)
+        append_event(
+            root,
+            project,
+            "deployment.completed",
+            {
+                "environment": result["environment"],
+                "deployment": result["deployment"]["id"],
+                "artifact": (result.get("artifact") or {}).get("id"),
+                "digest": (result.get("artifact") or {}).get("digest"),
+                "health": result["deployment"].get("health"),
+            },
+        )
+        update_registry_row(config, project)
+        return result
+    raise ForgeError("deploy action must be status, approve, run or revoke", "deploy_action")
+
+
 def cmd_github(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
     if args.action == "status":
@@ -1576,6 +1647,16 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--path")
     x.add_argument("--dry-run", action="store_true")
     x.set_defaults(func=cmd_migrate)
+
+    x = sub.add_parser("deploy")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--environment")
+    x.add_argument("--action", default="status", choices=["status", "approve", "run", "revoke"])
+    x.add_argument("--reviewer")
+    x.add_argument("--approval")
+    x.add_argument("--ttl", type=int)
+    x.set_defaults(func=cmd_deploy)
 
     x = sub.add_parser("github")
     x.add_argument("project", nargs="?")

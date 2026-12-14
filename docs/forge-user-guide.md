@@ -83,6 +83,14 @@ candidate container, checks health and smoke paths, and then starts the previous
 prove rollback. Configure the port, health path, smoke paths and migration in `.forge/deploy.json`.
 No step executes without approval.
 
+Remote staging and production deployments use the separate `forge deploy` command. Declare
+`environments` in `.forge/deploy.json`, approve one with `forge deploy --action approve
+--environment <name> --reviewer <name>`, then run it with `forge deploy --action run
+--environment <name>`. The approval is single-use and binds the environment, release, commit,
+artifact digest and adapter configuration. A command or authenticated webhook adapter performs the
+deployment and a required health check records the result. Use `--action revoke` to invalidate a
+pending approval and `--action status` to inspect environments and recent deployments.
+
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 `forge review diff` shows the real working-tree patch and `forge review evidence` shows the artifact,

@@ -223,6 +223,7 @@ forge evidence <project> --stage <stage> --file <json>
 forge docs <project> [--format html,pdf]
 forge context <project> --action graph|find|impact|test-plan|docs|decision|brief|index|handoff
 forge performance <project> --stage <stage> [--url <url>] [--record]
+forge deploy <project> --action status|approve|run|revoke [--environment <name>]
 forge repo <project> --query <capability>
 forge export <project> --output <zip>
 forge import <zip> --root <path>
@@ -470,11 +471,29 @@ checks. Containers are stopped in a `finally` block, so the test environment nev
 The deployment record in `project.json` includes the deployment id, image tag and digest, the Forge
 state migration plan, migration status, candidate health and smoke results, and the rollback
 outcome. Release records retain version, tag and URL; `github.previous_release` is attached to the
-rollback evidence. A missing previous image blocks the step once a deployment exists, while the
-first deployment records a clean skip. A health, smoke or migration failure blocks the operate
-gate. `"rehearsal": false` is an explicit build-only escape hatch.
+rollback evidence. Once a previous release exists, a missing or unhealthy local image blocks the
+step; a true first release records a clean skip. A health, smoke or migration failure blocks the
+operate gate. `"rehearsal": false` is an explicit build-only escape hatch.
 
-## 4.19 Package runtime shape
+## 4.19 Remote deployment adapters
+
+`src/forge/deploy.py` owns `forge deploy`. Environments are declared under `environments` in
+`.forge/deploy.json`. Each environment selects a policy-checked `command` adapter or an
+authenticated `webhook` adapter, a required `health_url`, and an artifact identity: a Docker image
+digest or a file SHA-256 inside the project. `${slug}`, `${version}`, `${commit}` and
+`${environment}` are expanded before validation.
+
+`forge deploy --action approve` creates a single-use approval bound to the environment, release
+version, commit, artifact digest and digest of the normalized adapter configuration. `--action run`
+requires an unexpired, unrevoked, unconsumed matching approval, consumes it before executing, then
+runs the adapter and a mandatory health check. A success records the deployment, artifact and health
+result; a failure records the failed deployment and blocks. `--action revoke` invalidates pending
+approvals and `--action status` reports environments, approvals and remote deployments. Command
+adapters pass only the allowlisted credential environment names; webhook tokens are read from
+`token_env` and never written to state or logs. All health and webhook hosts must pass the project
+network policy.
+
+## 4.20 Package runtime shape
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately.
 No server is required.

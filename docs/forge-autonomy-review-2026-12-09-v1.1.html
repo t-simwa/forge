@@ -81,10 +81,10 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
     <div><b>Prepared for</b><br>Ted Simwa</div>
     <div><b>Version</b><br>1.1</div>
     <div><b>Scope</b><br>Architecture, autonomy, identity, evaluation, security, delivery, operations and Kilo UX</div>
-    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 14 December checkpoint: 143 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract, accessibility, performance and deployment/rollback rehearsal</div>
+    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 14 December checkpoint: 155 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract, accessibility, performance, deployment/rollback rehearsal and remote deployment adapters</div>
   </div>
   <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit; 12 December adds golden evaluation, the experience/service-design stage, architecture invariants, the context plane and task-level test-impact selection; 13–14 December adds mutation testing, contract testing, the accessibility gate, the performance
-gate and deployment/rollback rehearsal.</div>
+gate, deployment/rollback rehearsal and remote deployment adapters.</div>
 </section>
 <main>
 <section class="toc">
@@ -164,13 +164,13 @@ gate and deployment/rollback rehearsal.</div>
 </tr>
 <tr>
 <td>Implementation status</td>
-<td>F-01 through F-21 delivered. Trajectory evaluation, remote deployment adapters and external observability remain open.</td>
+<td>F-01 through F-22 delivered. Trajectory evaluation and external observability remain open.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="sec-impl">Implementation status — 14 December 2026</h2>
 <p>This addendum records what has been implemented since the 9 December 2026 review. It preserves the original audit as the baseline and adds the checkpoint that matters for the decision: which P0 controls now exist, how they are enforced, and what is still open.</p>
-<blockquote><strong>Checkpoint.</strong> F-01 through F-21 are implemented and committed on <code>main</code>. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 143 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, the browser journey is audited against WCAG 2.2 AA, a deterministic smoke load test enforces p95 and error-rate budgets, and the deploy step rehearses migration, health, smoke and rollback to the previous release image. This is a material improvement, not a v1.0 declaration: trajectory evaluation, remote deployment adapters and external observability export remain open.</blockquote>
+<blockquote><strong>Checkpoint.</strong> F-01 through F-22 are implemented; the earlier F-01 through F-21 checkpoint is on <code>main</code>, and F-22 with the final F-21 verification fixes is committed in this release. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 155 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, the browser journey is audited against WCAG 2.2 AA, a deterministic smoke load test enforces p95 and error-rate budgets, the deploy step rehearses migration, health, smoke and rollback to the previous release image, and approved remote deployments run through command or webhook adapters with a mandatory health check. This is a material improvement, not a v1.0 declaration: trajectory evaluation and external observability export remain open.</blockquote>
 <h3>Checkpoint summary</h3>
 <table class="checkpoint">
 <thead>
@@ -330,6 +330,13 @@ gate and deployment/rollback rehearsal.</div>
 <td><code>src/forge/autonomy.py</code>, <code>github.py</code>; deploy builds the image, runs an optional migration command, starts a candidate container, checks health and smoke paths, starts the previous release image, repeats the checks and records deployment id, image digest, migration and rollback evidence</td>
 <td><code>tests/test_deploy_rehearsal.py</code>; candidate plus previous release, first-deployment skip, missing previous image, health failure cleanup and migration failure</td>
 </tr>
+<tr>
+<td>F-22</td>
+<td>Remote deployment adapters</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/deploy.py</code>, <code>cli.py</code>; command and authenticated webhook adapters, single-use approvals bound to environment, release, commit, artifact digest and configuration, artifact/config invalidation, mandatory health checks, deployment records and status/revoke actions</td>
+<td><code>tests/test_deploy_remote.py</code>; approval binding, artifact change, environment mismatch, configuration change, revocation, command and webhook success, health failure and CLI persistence</td>
+</tr>
 </tbody>
 </table>
 <h3>F-01 — Gates are bound to evidence packets</h3>
@@ -432,32 +439,53 @@ smoke paths. It then starts the previous recorded release image and repeats the 
 containers are stopped in a <code>finally</code> block, so the rehearsal leaves no running process behind.</p>
 <p>Each run records a deployment id, image tag and digest, the Forge state migration plan, migration status,
 candidate health, smoke checks and the rollback outcome in <code>project.json</code>. <code>github.py</code> keeps
-release history and attaches the previous release to the rollback record. Once a previous deployment exists, a
-missing or unhealthy previous image blocks the step; the first deployment records a clean skip. A failed migration,
-health check or smoke check blocks the operate gate. <code>"rehearsal": false</code> is an explicit build-only
-escape hatch.</p>
-<p><code>tests/test_deploy_rehearsal.py</code> covers candidate and previous-release rehearsal, the first-deployment
-skip, a missing previous image, health-failure cleanup and migration failure. The rehearsal is local Docker only;
-remote deployment adapters, environment promotion and hosted rollback remain in F-22.</p>
+successful release history and attaches the previous release to the rollback record. Once a previous release
+exists, a missing or unhealthy local image blocks the step; a true first release records a clean skip. Failed
+release records are ignored and a successful retry updates the existing entry. A failed migration, health check
+or smoke check blocks the operate gate. <code>"rehearsal": false</code> is an explicit build-only escape hatch.</p>
+<p><code>tests/test_deploy_rehearsal.py</code> covers candidate and previous-release rehearsal, the first-release
+skip, a previous release without a local image, health-failure cleanup and migration failure. Release-history
+filtering is covered in <code>tests/test_github.py</code>. The rehearsal is local Docker only; environment promotion
+and hosted rollback remain open.</p>
+<h3>F-22 — Remote deployment adapters</h3>
+<p><code>src/forge/deploy.py</code> and <code>forge deploy</code> add vendor-neutral remote deployment.
+Environments are declared under <code>environments</code> in <code>.forge/deploy.json</code> and select either a
+policy-checked <code>command</code> adapter or an authenticated <code>webhook</code> adapter. Every environment
+requires a health URL and an artifact identity: a Docker image digest or a file SHA-256 inside the project.
+Templates expand <code>${slug}</code>, <code>${version}</code>, <code>${commit}</code> and
+<code>${environment}</code>.</p>
+<p>Approval is separate from the runbook and explicit. <code>--action approve</code> creates a single-use approval
+bound to the environment, release version, commit, artifact digest and a digest of the normalized adapter
+configuration. <code>--action run</code> rejects a missing, expired, revoked, consumed, environment-mismatched,
+artifact-mismatched or configuration-stale approval, consumes the approval before execution, runs the adapter and
+requires a successful health check. Both successful and failed attempts are recorded with the deployment id,
+artifact and health result. <code>--action revoke</code> invalidates pending approvals and <code>--action status</code>
+reports environments and recent remote deployments.</p>
+<p>Command adapters are checked by the command policy and receive only explicitly allowlisted credential
+environment variables. Webhooks use a bearer token named by <code>token_env</code>, which is never written to state
+or logs. Health and webhook hosts must pass the project network allowlist, and redirects are refused.
+<code>tests/test_deploy_remote.py</code> covers approval binding, artifact and configuration changes, environment
+mismatch, revocation, command and webhook success, health failure and CLI persistence.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>
 <li><strong>Security and release evidence are part of the runbook.</strong> <code>toolchain.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>autonomy.py</code>, <code>delivery.py</code> and <code>cli.py</code> were updated so security and supply-chain evidence are stage gates, verifier inputs and recorded evidence sources rather than side commands.</li>
 <li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card, run telemetry, golden evaluation, the experience/service-design stage, architecture invariants, the context plane, affected-test selection, mutation testing, contract testing, the accessibility gate,
-the performance gate, deployment/rollback rehearsal and the 143-test suite.</li>
+the performance gate, deployment/rollback rehearsal, remote deployment adapters and the 155-test suite.</li>
 </ul>
 <h3>What this changes in the audit</h3>
 <p>The original findings remain the correct description of the 9 December baseline, but their status is now mixed:</p>
 <ul>
-<li><strong>Substantially addressed:</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-08, A-09, A-11 and A-14.</li>
-<li><strong>Partially addressed:</strong> A-07, A-10, A-12 and A-13. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, run/attempt/model/tool telemetry with cost and metrics is recorded locally, and the golden evaluation harness supplies a regression baseline. F-14 adds a code graph plus architecture invariants; F-15 adds symbol and documentation indexes, dependency versions, decision lookup, reverse impact analysis and a durable handoff; F-16 adds affected-test selection and full-suite integration; F-17 adds mutation testing with a threshold on declared critical modules; F-18 adds OpenAPI/AsyncAPI validation against the running service; F-19 adds the WCAG 2.2 AA accessibility gate on the
+<li><strong>Substantially addressed:</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-08, A-09, A-11, A-13 and A-14.</li>
+<li><strong>Partially addressed:</strong> A-07, A-10 and A-12. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, run/attempt/model/tool telemetry with cost and metrics is recorded locally, and the golden evaluation harness supplies a regression baseline. F-14 adds a code graph plus architecture invariants; F-15 adds symbol and documentation indexes, dependency versions, decision lookup, reverse impact analysis and a durable handoff; F-16 adds affected-test selection and full-suite integration; F-17 adds mutation testing with a threshold on declared critical modules; F-18 adds OpenAPI/AsyncAPI validation against the running service; F-19 adds the WCAG 2.2 AA accessibility gate on the
 primary journey; F-20 adds a deterministic performance smoke test with p95 and error-rate gates; F-21 proves a
-local image starts, passes health and smoke checks, and rolls back to the previous recorded release image. Durable
-cross-session memory, trajectory, remote deployment adapters and external OpenTelemetry export remain open, and the
-attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
+local image starts, passes health and smoke checks, and rolls back to the previous recorded release image; F-22
+adds explicit, artifact-bound command and webhook deployments with mandatory health checks. Durable cross-session
+memory, trajectory, hosted rollback and external OpenTelemetry export remain open, and the attestation is
+unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
 <li><strong>Still open:</strong> A-15 parallel workers, A-17 tool-led artifacts beyond security, A-18 brownfield, A-19 extensions and A-20 portfolio state.</li>
 </ul>
-<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings, prove a release with real artifacts and commit-bound provenance, and rehearse local deployment and rollback. It still cannot demonstrate remote deployment or trajectory grading, but it now shows a full decision card for every step, records run, attempt, model and tool telemetry with cost, and gates against a five-project golden evaluation baseline, with an explicit experience and service-design stage before solution feasibility.</p>
+<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings, prove a release with real artifacts and commit-bound provenance, rehearse local deployment and rollback, and run approved remote deployments through command or webhook adapters with health verification. It still cannot demonstrate hosted rollback, environment promotion or trajectory grading, but it now shows a full decision card for every step, records run, attempt, model and tool telemetry with cost, and gates against a five-project golden evaluation baseline, with an explicit experience and service-design stage before solution feasibility.</p>
 <h3>Verification snapshot</h3>
 <table>
 <thead>
@@ -469,7 +497,7 @@ attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
 <tbody>
 <tr>
 <td><code>python -m pytest -q</code></td>
-<td>143 passed</td>
+<td>155 passed</td>
 </tr>
 <tr>
 <td><code>python -m ruff check src tests</code></td>
@@ -500,10 +528,11 @@ attestation is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
 <li>The browser journey now audits WCAG 2.2 AA and fails on critical impacts; the native engine does not cover keyboard focus traversal or reduced motion, which remain manual evidence.</li>
 <li>Performance is now a tool-backed smoke gate: p95 latency and error rate are measured and enforced, but
 sustained load, capacity, soak and browser performance remain open. Local deployment now starts the image,
-checks health and smoke paths and rehearses rollback to the previous release; remote deployment adapters remain
-open. Mutation testing enforces thresholds for declared critical Python modules, contract testing validates
-OpenAPI/AsyncAPI documents against the running service, and the accessibility gate enforces WCAG 2.2 AA critical
-impacts.</li>
+checks health and smoke paths and rehearses rollback to the previous release; F-22 adds approved remote command
+and webhook deployments with artifact binding and health checks, while hosted rollback, promotion and
+multi-environment orchestration remain open. Mutation testing enforces thresholds for declared critical Python
+modules, contract testing validates OpenAPI/AsyncAPI documents against the running service, and the accessibility
+gate enforces WCAG 2.2 AA critical impacts.</li>
 </ul>
 <hr />
 <h2 id="sec-2">1. Executive summary</h2>
@@ -1075,10 +1104,11 @@ testing is tool-backed for declared critical modules.</li>
 </table>
 <blockquote><strong>Status at the 14 December 2026 checkpoint.</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-09 and A-14 are substantially addressed by F-01 through F-07. A-07 and A-12 are partially addressed: secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, F-17 adds a mutation gate for declared critical Python modules, F-19
 adds a WCAG 2.2 AA accessibility gate on the primary journey, and F-20 adds a deterministic p95 and error-rate
-performance gate, while externally signed provenance does not. A-13 is partially addressed: F-21 proves a local
-image starts, passes health and smoke checks and rolls back to the previous release image, while remote
-deployment remains open. A-08, A-10, A-11, A-15 through A-20 remain open. The original findings are retained as
-the audit baseline rather than rewritten.</blockquote>
+performance gate, while externally signed provenance does not. A-13 is substantially addressed: F-21 proves a
+local image starts, passes health and smoke checks and rolls back to the previous release image, and F-22 adds
+explicitly approved remote command and webhook deployments with artifact binding and mandatory health checks;
+hosted rollback and environment promotion remain open. A-08, A-10, A-11, A-15 through A-20 remain open. The
+original findings are retained as the audit baseline rather than rewritten.</blockquote>
 <h3>4.3 What this means in practice</h3>
 <p>A typical current run can produce a project that looks complete:</p>
 <ul>
@@ -2057,11 +2087,11 @@ the audit baseline rather than rewritten.</blockquote>
 </tr>
 <tr>
 <td>F-22</td>
-<td>Add remote deployment adapters with explicit approval</td>
+<td>Add remote deployment adapters with explicit approval <em>(delivered)</em></td>
 <td><code>src/forge/deploy.py</code> (new)</td>
 <td>5</td>
 <td>High</td>
-<td>Only approved environment and artifact can deploy; health check required</td>
+<td>Command and webhook adapters require a single-use environment, release, commit, artifact and configuration approval; health check required</td>
 </tr>
 <tr>
 <td>F-23</td>
@@ -2699,7 +2729,7 @@ the audit baseline rather than rewritten.</blockquote>
 <p><strong>Goal:</strong> make Forge repeatable across projects.</p>
 <ul>
 <li>F-21 migration/rollback rehearsal (delivered)</li>
-<li>F-22 remote deployment adapters</li>
+<li>F-22 remote deployment adapters (delivered)</li>
 <li>F-23 extensions/presets/overlays</li>
 <li>F-24 brownfield mode</li>
 <li>F-25 portfolio dashboard</li>
@@ -3662,10 +3692,11 @@ forge agent register --name release --role deployer --scope env:staging
 <li>stop the test environment.</li>
 </ol>
 <p>A Docker build is not a deployment.</p>
-<blockquote><strong>Implemented in F-21.</strong> The local deploy step now performs this sequence with a
+<blockquote><strong>Implemented in F-21 and F-22.</strong> The local deploy step performs this sequence with a
 candidate container and the previous recorded release image, records the deployment id, image digest,
-migration, health, smoke and rollback results, and stops every container. Remote environment adapters and
-environment promotion are still open in F-22.</blockquote>
+migration, health, smoke and rollback results, and stops every container. F-22 adds separately approved remote
+command and webhook deployments that require artifact-bound approval and a health check. Hosted rollback,
+environment promotion and multi-environment orchestration remain open.</blockquote>
 <h3>24.4 New recommendations</h3>
 <table>
 <thead>
@@ -3683,7 +3714,7 @@ environment promotion are still open in F-22.</blockquote>
 </tr>
 <tr>
 <td>G-39</td>
-<td>Add deployment smoke, health and rollback proof <em>(delivered locally)</em></td>
+<td>Add deployment smoke, health and rollback proof <em>(delivered)</em></td>
 <td>P0</td>
 </tr>
 <tr>
@@ -4318,7 +4349,7 @@ forge policy explain &lt;project&gt; --step &lt;id&gt;
 <li>durable execution and deployment proof.</li>
 </ul>
 <p>If Forge implements the v1.1 P0 set, it moves from “a promising step-approved orchestrator” to “a credible software factory.” If it implements only the v1.0 list, it will still produce projects that look complete but cannot prove they are safe, compliant or reproducible.</p>
-<blockquote><strong>Post-review note — 14 December 2026.</strong> The P0 controls now extend through deployment rehearsal: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry, a five-project hidden-test suite with a strict regression gate, an explicit experience/service-design stage, architecture invariants checked against a deterministic code graph, and a local deploy step that proves migration, health, smoke and rollback to the previous release. The verdict is therefore revised from “all controls missing” to “the trust core, release proof, evaluation baseline, architecture constraints and local deployment proof exist; remote deployment adapters, trajectory grading and external observability are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
+<blockquote><strong>Post-review note — 14 December 2026.</strong> The P0 controls now extend through remote deployment: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry, a five-project hidden-test suite with a strict regression gate, an explicit experience/service-design stage, architecture invariants checked against a deterministic code graph, a local deploy step that proves migration, health, smoke and rollback to the previous release, and separately approved command and webhook deployments with artifact-bound approvals and health checks. The verdict is therefore revised from “all controls missing” to “the trust core, release proof, evaluation baseline, architecture constraints, local deployment proof and remote deployment adapters exist; hosted rollback, environment promotion, trajectory grading and external observability are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
 <hr />
 <h2 id="sec-32">Appendix A — Forty-repository shortlist</h2>
 <p>The following repositories were screened from the 500-repository landscape and read for relevance to Forge. “Adopt” is a pattern recommendation, not a code-reuse decision.</p>

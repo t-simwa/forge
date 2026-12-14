@@ -15,7 +15,7 @@ checkpoint.
 | Stack | Auto-detect with Python/Node defaults |
 | GitHub | Private repository, protections enabled |
 | Spend | Free and local first; pause before paid spend |
-| Deployment | Local Docker first |
+| Deployment | Local Docker rehearsal in the runbook; approved remote `forge deploy` environments |
 | Artifacts | Auto-author, validate and approve through the approved step |
 | Interface | Web inspector and pywebview desktop window |
 
@@ -302,9 +302,16 @@ forge policy <project> --kind research
   runs `migrate_command` from `.forge/deploy.json` when configured, starts the candidate on a
   loopback port, waits for the health path, checks the smoke paths, then starts the previous
   recorded release image and repeats the checks. The deployment record includes the image digest,
-  migration status, health, smoke and rollback result; a missing or unhealthy previous image blocks
-  the step. The first deployment records a clean rollback skip and Docker absence remains an
-  explicit skip.
+  migration status, health, smoke and rollback result; a previous release without a local image or
+  an unhealthy image blocks the step. A true first release records a clean rollback skip and Docker
+  absence remains an explicit skip.
+- Remote deployment is a separate CLI path. `forge deploy --action approve` binds a single-use
+  approval to the environment, release version, commit, artifact digest and normalized adapter
+  configuration; `--action run` consumes it before executing a policy-checked command or
+  authenticated webhook, requires a successful health check, and records success or failure.
+  Missing, expired, revoked, consumed, artifact-mismatched or configuration-stale approvals are
+  rejected. `--action revoke` invalidates pending approvals and `--action status` reports the
+  configured environments and recent remote deployments.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -362,7 +369,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 143 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 155 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

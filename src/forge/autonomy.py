@@ -1126,7 +1126,7 @@ def _deploy_settings(project: dict[str, Any]) -> dict[str, Any]:
         "rehearsal": data.get("rehearsal", operations.get("rehearsal", True)) is not False,
         "port": data.get("port", operations.get("port", 8000)),
         "health_path": data.get("health_path") or operations.get("health_path") or "/",
-        "startup_timeout": data.get("startup_timeout") or 45,
+        "startup_timeout": data.get("startup_timeout", operations.get("startup_timeout", 45)),
         "smoke_paths": data.get("smoke_paths") or ["/"],
         "migrate_command": data.get("migrate_command") or operations.get("migrate_command"),
     }
@@ -1307,7 +1307,7 @@ def _previous_deployment(project: dict[str, Any], version: str) -> dict[str, Any
     for row in reversed(project.get("deployments") or []):
         if not isinstance(row, dict):
             continue
-        if row.get("status") not in ("deployed", "built"):
+        if row.get("status") != "deployed":
             continue
         if row.get("version") == version or not row.get("image"):
             continue
@@ -1353,6 +1353,11 @@ def _execute_deploy(project: dict[str, Any], step: dict[str, Any], stage: Stage)
         previous = _previous_deployment(project, version)
         previous_release = github.previous_release(project, version)
         if not previous:
+            if previous_release:
+                raise ForgeError(
+                    "rollback rehearsal requires a local image for the previous release",
+                    "rollback_rehearsal",
+                )
             rollback = {
                 "status": "skipped",
                 "reason": "first deployment; no previous local image is recorded",

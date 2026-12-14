@@ -715,6 +715,8 @@ def release_history(project: dict[str, Any]) -> list[dict[str, Any]]:
     for row in project.get("releases") or []:
         if not isinstance(row, dict):
             continue
+        if row.get("ok") is False:
+            continue
         tag = str(row.get("tag") or row.get("version") or "")
         if not tag or tag in seen:
             continue
@@ -792,8 +794,14 @@ def publish(
         "ok": bool(result["ok"]),
     }
     releases = project.setdefault("releases", [])
-    if not any(str(row.get("tag")) == tag for row in releases if isinstance(row, dict)):
+    existing = next(
+        (row for row in releases if isinstance(row, dict) and str(row.get("tag")) == tag),
+        None,
+    )
+    if existing is None:
         releases.append(record)
+    else:
+        existing.update(record)
     project["release"] = {
         **(project.get("release") or {}),
         "previous": previous_release(project, version),

@@ -20,6 +20,23 @@ def _result(command: list[str], ok: bool = True, stdout: str = "") -> dict:
     }
 
 
+def test_release_history_skips_failed_releases_and_finds_previous() -> None:
+    project = {
+        "release": {"version": "1.2.0"},
+        "releases": [
+            {"version": "1.0.0", "tag": "v1.0.0", "ok": True},
+            {"version": "1.1.0", "tag": "v1.1.0", "ok": False},
+            {"version": "1.2.0", "tag": "v1.2.0", "ok": True},
+            {"version": "1.2.0", "tag": "v1.2.0", "ok": True},
+        ],
+    }
+
+    history = github.release_history(project)
+
+    assert [row["version"] for row in history] == ["1.0.0", "1.2.0"]
+    assert github.previous_release(project, "1.2.0")["version"] == "1.0.0"
+
+
 def test_ruleset_requires_pr_review_verify_and_merge_queue() -> None:
     payload = github._ruleset_payload()
     rules = {rule["type"]: rule.get("parameters", {}) for rule in payload["rules"]}
