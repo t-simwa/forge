@@ -411,7 +411,27 @@ operation drift or a failed probe is an error. AsyncAPI without a live endpoint 
 statically and marks runtime as skipped. `verification.validate_result`, `delivery.gate` and
 `evidence.verify_gate` enforce the result, and telemetry records the latest status. This closes F-18.
 
-## 4.15 Failure handling
+## 4.15 Accessibility gate
+
+`src/forge/accessibility.py` audits the primary browser journey against WCAG 2.2 AA and writes
+`.forge/accessibility/report.json` plus a stage snapshot at
+`.forge/accessibility/<stage>/latest.json`. The browser run performs the audit in the same page
+after the journey so the gate reuses the rendered UI, console, trace and screenshots. The engine
+is `axe` when `node_modules/axe-core/axe.min.js` exists or `FORGE_AXE_PATH` points at it, and
+`native` otherwise; the native audit covers document language and title, image alternatives,
+accessible names for buttons, links and form fields, the main landmark, heading order, duplicate
+ids, positive tabindex, focusable `aria-hidden` content and WCAG AA text contrast.
+
+`accessibility.json` at the root or under `.forge/` is optional. It sets `enabled`, `engine`
+(`auto`, `native`, `axe`), `fail_on` (default `critical`, optionally `serious`, `moderate`,
+`minor`), `max_nodes`, `exclude` selectors, `disabled` rule ids, `url`, `start_command`, `journey`
+and `timeout`. A failed audit records blocking violations and their targets; the default gate
+fails on any critical impact. `verification.validate_result`, `delivery.gate` and
+`evidence.verify_gate` enforce the result, `--record` stores `accessibility` evidence, telemetry
+reports the latest status, and a project with no runnable app records a clean skip. This closes
+F-19.
+
+## 4.16 Failure handling
 
 - Atomic write: temp file, flush, rename.
 - Event append: single writer, fsync, hash chain.
@@ -420,6 +440,6 @@ statically and marks runtime as skipped. `verification.validate_result`, `delive
 - Corrupt index: rebuild from event log.
 - Corrupt event log: stop, surface integrity error, never silently truncate.
 
-## 4.16 Deployment
+## 4.17 Deployment
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately. No server is required. A local web view can be added later without changing the domain model.

@@ -332,6 +332,44 @@ No rules means a clean skip. An invalid spec, unreachable service, operation dri
 is an error. The verifier, gate and advanced gate recheck the result, and telemetry reports the
 latest status.
 
+## Step 6f — Accessibility gate
+
+Audit the primary browser journey against WCAG 2.2 AA. The check runs in the same page after the
+journey and fails on critical impacts by default. Configure it in `accessibility.json` at the
+project root or under `.forge/`:
+
+```json
+{
+  "enabled": true,
+  "engine": "auto",
+  "url": "http://127.0.0.1:3000",
+  "start_command": ["npm", "run", "dev"],
+  "timeout": 45,
+  "fail_on": ["critical"],
+  "max_nodes": 50,
+  "exclude": [],
+  "disabled": []
+}
+```
+
+```powershell
+forge --json accessibility <project> --stage build
+forge --json accessibility <project> --stage build --record
+forge accessibility <project> --url http://127.0.0.1:4173 --fail-on critical --fail-on serious
+```
+
+`engine: auto` injects `axe-core` from `node_modules/axe-core/` or `FORGE_AXE_PATH` when present and
+otherwise uses the native audit. `native` forces the fallback and `axe` requires axe-core. The
+native audit covers document language and title, image alternatives, accessible names for buttons,
+links and form fields, the main landmark, heading order, duplicate ids, positive tabindex, focusable
+`aria-hidden` content and WCAG AA text contrast. It does not cover keyboard focus traversal or
+reduced motion.
+
+The report is written to `.forge/accessibility/report.json` and
+`.forge/accessibility/<stage>/latest.json`; `--record` stores it as `accessibility` evidence.
+Critical violations, or the impacts listed in `fail_on`, block verification, the gate and the
+advanced gate. No runnable app means a clean skip.
+
 ## Step 7 — Repository, CI and release
 
 The `repository` step creates a private GitHub repository, pushes the baseline and applies:
@@ -387,6 +425,7 @@ Artifacts land in `.forge/browser/<stage>/`:
 | `trace.zip` | Playwright trace with snapshots and screenshots |
 | `console.json` | Every console message and page error |
 | `accessibility.json` | ARIA snapshot with a body-text fallback |
+| `a11y.json` | WCAG audit with violations, targets, impacts, counts and the blocking decision |
 | `main.png` | Full-page screenshot from the journey or the default capture |
 
 A failed journey blocks verification and the gate. A project with no runnable app records a clean

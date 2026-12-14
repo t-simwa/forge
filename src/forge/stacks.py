@@ -221,6 +221,17 @@ def browser_plan(root: Path) -> dict[str, Any]:
     return {}
 
 
+def accessibility_plan(root: Path) -> dict[str, Any]:
+    plan = browser_plan(root)
+    return {
+        "applicable": bool(plan),
+        "stack": plan.get("stack"),
+        "start": list(plan.get("start") or []),
+        "url": str(plan.get("url") or ""),
+        "standard": "WCAG 2.2 AA",
+    }
+
+
 def _has_script(root: Path, name: str) -> bool:
     package = root / "package.json"
     if not package.exists():

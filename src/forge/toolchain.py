@@ -432,5 +432,43 @@ def record_browser(project: dict[str, Any], stage: str, report: dict[str, Any]) 
     return browser.record(project, stage, report)
 
 
+def accessibility_scan(
+    project: dict[str, Any],
+    stage: str,
+    rules_file: str | None = None,
+    url: str | None = None,
+    start_command: list[str] | str | None = None,
+    journey: str | None = None,
+    timeout: int | None = None,
+    start: bool = True,
+    fail_on: list[str] | None = None,
+    max_nodes: int | None = None,
+    exclude: list[str] | None = None,
+) -> dict[str, Any]:
+    from . import accessibility
+
+    return accessibility.check(
+        project,
+        stage,
+        rules_file,
+        url=url,
+        start_command=start_command,
+        journey=journey,
+        timeout=timeout,
+        start=start,
+        fail_on=fail_on,
+        max_nodes=max_nodes,
+        exclude=exclude,
+    )
+
+
+def record_accessibility(
+    project: dict[str, Any], stage: str, report: dict[str, Any]
+) -> list[dict[str, Any]]:
+    from . import accessibility
+
+    return accessibility.record(project, stage, report)
+
+
 def docker_available() -> bool:
     return bool(shutil.which("docker"))

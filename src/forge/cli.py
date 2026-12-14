@@ -8,6 +8,7 @@ from typing import Any
 
 from . import (
     __version__,
+    accessibility,
     autonomy,
     browser,
     card,
@@ -1145,6 +1146,31 @@ def cmd_browser(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": bool(report.get("ok")), **report}
 
 
+def cmd_accessibility(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    stage = args.stage or project["current_stage"]
+    report = accessibility.check(
+        project,
+        stage,
+        args.rules,
+        url=args.url,
+        start_command=args.start_command,
+        journey=args.journey,
+        timeout=args.timeout,
+        start=not args.no_start,
+        fail_on=args.fail_on,
+        max_nodes=args.max_nodes,
+        exclude=args.exclude,
+        enabled=None if not args.disable else False,
+    )
+    if args.record and report.get("status") != "skipped":
+        entries = accessibility.record(project, stage, report)
+        save_project(project)
+        checkpoint(project)
+        report["evidence"] = entries
+    return {"ok": bool(report.get("ok")), **report}
+
+
 def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
     return {
@@ -1161,6 +1187,10 @@ def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
             {"label": "Run deterministic security gates", "command": "forge security <project>"},
             {"label": "Measure mutation score", "command": "forge mutation <project>"},
             {"label": "Validate API contracts", "command": "forge contract <project>"},
+            {
+                "label": "Audit WCAG 2.2 AA accessibility",
+                "command": "forge accessibility <project>",
+            },
             {"label": "Open the desktop inspector", "command": "forge desktop --project <project>"},
             {"label": "Explore lifecycle", "command": "forge doctor --json"},
             {"label": "Repository intelligence", "command": "forge repo --summary --json"},
@@ -1664,6 +1694,23 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--no-start", action="store_true")
     x.add_argument("--record", action="store_true")
     x.set_defaults(func=cmd_browser)
+
+    x = sub.add_parser("accessibility")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--stage")
+    x.add_argument("--rules")
+    x.add_argument("--url")
+    x.add_argument("--start-command")
+    x.add_argument("--journey")
+    x.add_argument("--timeout", type=int)
+    x.add_argument("--fail-on", action="append", choices=list(accessibility.IMPACTS))
+    x.add_argument("--max-nodes", type=int)
+    x.add_argument("--exclude", action="append")
+    x.add_argument("--no-start", action="store_true")
+    x.add_argument("--disable", action="store_true")
+    x.add_argument("--record", action="store_true")
+    x.set_defaults(func=cmd_accessibility)
 
     x = sub.add_parser("artifact")
     x.add_argument("project", nargs="?")

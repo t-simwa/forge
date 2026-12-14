@@ -221,7 +221,11 @@ def _launch(playwright: Any) -> Any:
 
 
 def _execute(
-    plan: dict[str, Any], steps: list[dict[str, Any]], out: Path, timeout: int
+    plan: dict[str, Any],
+    steps: list[dict[str, Any]],
+    out: Path,
+    timeout: int,
+    audit: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     try:
         from playwright.sync_api import sync_playwright
@@ -260,12 +264,31 @@ def _execute(
         page.on("pageerror", lambda exc: page_errors.append(str(exc)))
         try:
             result["steps"] = _run_steps(page, steps, plan["url"])
-            accessibility = _a11y(page)
+            snapshot = _a11y(page)
             (out / "accessibility.json").write_text(
-                json.dumps({"url": page.url, "snapshot": accessibility}, indent=2),
+                json.dumps({"url": page.url, "snapshot": snapshot}, indent=2),
                 encoding="utf-8",
             )
             result["artifacts"]["accessibility"] = str(out / "accessibility.json")
+            if audit is not None:
+                try:
+                    from . import accessibility
+
+                    audit_result = accessibility.audit_page(page, audit)
+                except Exception as exc:
+                    audit_result = {
+                        "status": "error",
+                        "ok": False,
+                        "engine": str(audit.get("engine") or "auto"),
+                        "violations": [],
+                        "counts": {},
+                        "blocking": 0,
+                        "errors": [f"accessibility audit failed: {exc}"],
+                        "checked_at": now(),
+                    }
+                result["accessibility"] = audit_result
+                (out / "a11y.json").write_text(json.dumps(audit_result, indent=2), encoding="utf-8")
+                result["artifacts"]["a11y_report"] = str(out / "a11y.json")
             pngs = sorted(out.glob("*.png"))
             if pngs:
                 result["artifacts"]["screenshot"] = str(pngs[0])
@@ -305,6 +328,8 @@ def generate(
     journey: str | None = None,
     timeout: int = DEFAULT_TIMEOUT,
     start: bool = True,
+    audit: bool = True,
+    audit_config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     root = Path(project["root"])
     plan = resolve(project, url, start_command, journey)
@@ -328,6 +353,14 @@ def generate(
     host = urllib.parse.urlparse(plan["url"]).hostname or ""
     policy.enforce(project, policy.check_host(project, host, policy.IMPLEMENT), code="host_denied")
     steps = journey_steps(plan["journey"] or None)
+    if audit:
+        source = audit_config
+        if source is None:
+            from . import accessibility
+
+            source = accessibility.options(project)
+        audit_config = dict(source)
+        audit_config["root"] = project["root"]
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     out = root / ".forge" / "browser" / stage / stamp
     out.mkdir(parents=True, exist_ok=True)
@@ -351,7 +384,7 @@ def generate(
                         "checked_at": now(),
                         "duration_ms": round((time.monotonic() - started) * 1000),
                     }
-            result = _execute(plan, steps, out, timeout)
+            result = _execute(plan, steps, out, timeout, audit_config)
     except ForgeError:
         raise
     except OSError as exc:

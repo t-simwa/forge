@@ -676,6 +676,26 @@ def _contract_status(project: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _accessibility_status(project: dict[str, Any]) -> dict[str, Any]:
+    from . import accessibility
+
+    report = accessibility.latest(project)
+    if not report:
+        return _not_recorded("requires accessibility evidence")
+    if report.get("status") == "skipped":
+        return _not_recorded(str(report.get("reason") or "accessibility checks are disabled"))
+    return {
+        "status": "recorded",
+        "passed": bool(report.get("ok")),
+        "report_status": report.get("status"),
+        "engine": report.get("engine"),
+        "blocking": report.get("blocking", 0),
+        "fail_on": report.get("fail_on") or [],
+        "counts": report.get("counts") or {},
+        "errors": report.get("errors") or [],
+    }
+
+
 def _stage_totals(runs: list[dict[str, Any]]) -> dict[str, Any]:
     rows: dict[str, dict[str, Any]] = {}
     for run in runs:
@@ -763,6 +783,7 @@ def metrics(project: dict[str, Any]) -> dict[str, Any]:
         "spec_coverage": _not_recorded("requires requirement-to-test mapping"),
         "mutation_score": _mutation_score(project),
         "contract_status": _contract_status(project),
+        "accessibility_status": _accessibility_status(project),
         "total": {
             "runs": len(runs),
             "attempts": len(attempts),

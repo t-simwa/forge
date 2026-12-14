@@ -76,7 +76,8 @@ forge run "Biashara" --action reject --step <step-id> --reason "Needs rework"
 The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
 publish, deploy, evidence, gate and advance in order. Verification also runs a real browser journey
 when the app can be started, checks declared architecture invariants, validates API contracts
-against the running service and enforces mutation thresholds for critical modules. No step executes
+against the running service, enforces mutation thresholds for critical modules and audits WCAG 2.2 AA
+accessibility on the primary journey. No step executes
 without approval.
 
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
@@ -88,7 +89,8 @@ The diff is a preview and may include changes unrelated to the step.
 Each run records a trace ID, attempts, tokens, cost, model and tool spans, and errors. Inspect them
 with `forge telemetry` or the inspector's Telemetry tab. Metrics cover step success, first-pass
 verification, rework, approval latency and reversal, cost and time per stage, the latest mutation
-score when mutation evidence exists and the latest contract status when contract evidence exists.
+score when mutation evidence exists, the latest contract status when contract evidence exists and
+the latest accessibility status when an audit exists.
 Manual runs and executors that do not emit token or cost fields are marked `captured: false`, never
 estimated.
 
@@ -120,6 +122,7 @@ forge context "Biashara" --action impact --changed <path>
 forge context "Biashara" --action handoff --write
 forge mutation "Biashara" --stage build --record
 forge contract "Biashara" --stage build --record
+forge accessibility "Biashara" --stage build --record
 forge supply-chain "Biashara" --stage release --record
 forge browser "Biashara" --stage build --record
 ```
@@ -266,11 +269,50 @@ forge --json browser "Biashara" --stage build --start-command "npm run dev" --no
 The journey is declarative JSON. The smoke default opens `/`, waits for `body` and captures a
 screenshot. Steps: `goto`, `fill`, `click`, `press`, `expect_text`, `expect_selector`, `screenshot`
 and `wait_ms`. Artifacts are written to `.forge/browser/<stage>/`: `trace.zip`, `console.json`,
-`accessibility.json` and `main.png`. A failed journey blocks verification and the gate; no runnable
-app records a clean skip rather than a false pass.
+`accessibility.json`, `a11y.json` and `main.png`. A failed journey blocks verification and the gate;
+no runnable app records a clean skip rather than a false pass.
 
 Set `FORGE_BROWSER_CHANNEL` to choose the browser channel (default `msedge`, then `chrome`, then
 Playwright Chromium).
+
+### Accessibility gate
+
+Every browser journey is also audited against WCAG 2.2 AA. The audit runs in the same page after the
+journey, so it sees the rendered UI rather than the source. Configure it in `accessibility.json` at
+the project root or under `.forge/`:
+
+```json
+{
+  "enabled": true,
+  "engine": "auto",
+  "url": "http://127.0.0.1:3000",
+  "start_command": ["npm", "run", "dev"],
+  "timeout": 45,
+  "fail_on": ["critical"],
+  "max_nodes": 50,
+  "exclude": ["[data-preview]"],
+  "disabled": []
+}
+```
+
+```powershell
+forge --json accessibility "Biashara" --stage build
+forge --json accessibility "Biashara" --stage build --record
+forge accessibility "Biashara" --url http://127.0.0.1:4173 --fail-on critical --fail-on serious
+```
+
+`engine: auto` uses `axe-core` when it is installed in `node_modules` or `FORGE_AXE_PATH` points to
+it, and otherwise uses the native audit. `native` forces the fallback; `axe` fails if axe-core is
+missing. The native audit checks document language and title, image alternatives, accessible names
+for buttons, links and form fields, the main landmark, heading order, duplicate ids, positive
+tabindex, focusable `aria-hidden` content and WCAG AA text contrast. It does not cover keyboard
+focus traversal or reduced motion; record those as manual evidence.
+
+Reports are written to `.forge/accessibility/report.json` and
+`.forge/accessibility/<stage>/latest.json`. Critical violations block by default; add `serious`,
+`moderate` or `minor` to `fail_on` to tighten the gate. `--record` stores the report as
+`accessibility` evidence, the gate and advanced gate recheck it, and a project with no runnable app
+records a clean skip.
 
 ### Architecture invariants
 

@@ -5,7 +5,18 @@ import os
 from pathlib import Path
 from typing import Any
 
-from . import agent, browser, card, context, github, stacks, telemetry, toolchain, verification
+from . import (
+    accessibility,
+    agent,
+    browser,
+    card,
+    context,
+    github,
+    stacks,
+    telemetry,
+    toolchain,
+    verification,
+)
 from . import evidence as evidence_store
 from . import security as security_engine
 from . import tasks as task_engine
@@ -308,6 +319,14 @@ def _contract_evidence(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     report = toolchain.contract_scan(project, stage.id)
     entries = toolchain.record_contract(project, stage.id, report)
+    return report, entries
+
+
+def _accessibility_evidence(
+    project: dict[str, Any], stage: Stage, browser_report: dict[str, Any]
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    report = accessibility.check(project, stage.id, report=browser_report)
+    entries = toolchain.record_accessibility(project, stage.id, report)
     return report, entries
 
 
@@ -875,6 +894,20 @@ def _execute_verification(
     browser_entries: list[dict[str, Any]] = []
     if browser_report.get("status") != "skipped":
         browser_entries.append(browser.record(project, stage.id, browser_report))
+    try:
+        accessibility_report, accessibility_entries = _accessibility_evidence(
+            project, stage, browser_report
+        )
+    except ForgeError as exc:
+        accessibility_report = {
+            "status": "error",
+            "ok": False,
+            "blocking": 0,
+            "counts": {},
+            "fail_on": [],
+            "errors": [str(exc)],
+        }
+        accessibility_entries = []
     architecture_report = context.check(project)
     architecture_entries: list[dict[str, Any]] = []
     if architecture_report.get("status") != "skipped":
@@ -888,6 +921,7 @@ def _execute_verification(
         architecture_report,
         mutation_report,
         contract_report,
+        accessibility_report,
     )
     state["verification"] = {
         "verdict": checked["verdict"],
@@ -897,6 +931,7 @@ def _execute_verification(
         "architecture": checked["architecture"],
         "mutation": checked["mutation"],
         "contract": checked["contract"],
+        "accessibility": checked["accessibility"],
         "browser": browser_report,
         "reviewer": result.get("reviewer", "independent-verifier"),
         "reviewed_at": result.get("reviewed_at", now()),
@@ -930,6 +965,7 @@ def _execute_verification(
         "architecture": architecture_report,
         "mutation": mutation_report,
         "contract": contract_report,
+        "accessibility": accessibility_report,
         "browser": browser_report,
         "evidence": [
             evidence_entry,
@@ -938,6 +974,7 @@ def _execute_verification(
             *architecture_entries,
             *mutation_entries,
             *contract_entries,
+            *accessibility_entries,
         ],
     }
 

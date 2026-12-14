@@ -314,7 +314,7 @@ def verify_gate(project: dict[str, Any], stage: str) -> dict[str, Any]:
         result["supply_chain"] = supply
         result["errors"].extend(supply["errors"])
     if stage in HIGH_RISK_STAGES:
-        from . import context, contract, mutation
+        from . import accessibility, context, contract, mutation
 
         architecture = context.check(project)
         result["architecture"] = architecture
@@ -336,6 +336,15 @@ def verify_gate(project: dict[str, Any], stage: str) -> dict[str, Any]:
         if contract_report["status"] in ("failed", "error"):
             details = "; ".join(str(row) for row in contract_report.get("errors", [])[:5])
             result["errors"].append(f"contract testing failed: {details or 'runtime drift'}")
+        accessibility_report = accessibility.latest(project, stage)
+        result["accessibility"] = accessibility_report or {"status": "missing"}
+        if not accessibility_report:
+            result["errors"].append("accessibility evidence is missing")
+        elif accessibility_report.get("status") in ("failed", "error"):
+            details = "; ".join(str(row) for row in accessibility_report.get("errors", [])[:5])
+            result["errors"].append(
+                f"accessibility gate failed: {details or 'critical violations found'}"
+            )
     result["ok"] = not result["errors"]
     return result
 

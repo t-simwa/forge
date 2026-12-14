@@ -18,6 +18,17 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Accessibility gate: `src/forge/accessibility.py` and `forge accessibility` audit the
+  primary browser journey against WCAG 2.2 AA. The audit uses `axe-core` when it is available in
+  `node_modules` and falls back to a deterministic native audit for document language and title,
+  image alternatives, accessible names for buttons, links and form fields, main landmarks, heading
+  order, duplicate ids, positive tabindex, focusable `aria-hidden` content and text contrast.
+  `accessibility.json` sets `enabled`, `engine` (`auto`, `native`, `axe`), `fail_on`, `max_nodes`,
+  `exclude`, `disabled`, the URL, start command, journey and timeout. The default blocks on
+  `critical` impacts and can promote `serious`; reports are written to
+  `.forge/accessibility/report.json` and `.forge/accessibility/<stage>/latest.json`, `--record`
+  stores `accessibility` evidence, telemetry reports the latest status, and verification, the gate
+  and the advanced gate enforce the result. A project with no runnable app records a clean skip.
 - Contract testing: `src/forge/contract.py` and `forge contract` validate OpenAPI 3.x and AsyncAPI
   2.x/3.x specifications, discover generated specs from the artifact registry, compare declared
   operations and channels with a running service, and probe unauthenticated parameter-free GET

@@ -67,7 +67,8 @@ forge run &quot;Biashara&quot; --action reject --step &lt;step-id&gt; --reason &
 <p>The runbook presents research, questions, implementation, artifacts, repository, CI, supply-chain,
 publish, deploy, evidence, gate and advance in order. Verification also runs a real browser journey
 when the app can be started, checks declared architecture invariants, validates API contracts
-against the running service and enforces mutation thresholds for critical modules. No step executes
+against the running service, enforces mutation thresholds for critical modules and audits WCAG 2.2 AA
+accessibility on the primary journey. No step executes
 without approval.</p>
 <p><code>forge run next</code> prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
@@ -77,7 +78,8 @@ The diff is a preview and may include changes unrelated to the step.</p>
 <p>Each run records a trace ID, attempts, tokens, cost, model and tool spans, and errors. Inspect them
 with <code>forge telemetry</code> or the inspector's Telemetry tab. Metrics cover step success, first-pass
 verification, rework, approval latency and reversal, cost and time per stage, the latest mutation
-score when mutation evidence exists and the latest contract status when contract evidence exists.
+score when mutation evidence exists, the latest contract status when contract evidence exists and
+the latest accessibility status when an audit exists.
 Manual runs and executors that do not emit token or cost fields are marked <code>captured: false</code>, never
 estimated.</p>
 <p>Executor settings:</p>
@@ -100,6 +102,7 @@ forge context &quot;Biashara&quot; --action impact --changed &lt;path&gt;
 forge context &quot;Biashara&quot; --action handoff --write
 forge mutation &quot;Biashara&quot; --stage build --record
 forge contract &quot;Biashara&quot; --stage build --record
+forge accessibility &quot;Biashara&quot; --stage build --record
 forge supply-chain &quot;Biashara&quot; --stage release --record
 forge browser &quot;Biashara&quot; --stage build --record
 </code></pre>
@@ -228,10 +231,41 @@ forge --json browser &quot;Biashara&quot; --stage build --start-command &quot;np
 <p>The journey is declarative JSON. The smoke default opens <code>/</code>, waits for <code>body</code> and captures a
 screenshot. Steps: <code>goto</code>, <code>fill</code>, <code>click</code>, <code>press</code>, <code>expect_text</code>, <code>expect_selector</code>, <code>screenshot</code>
 and <code>wait_ms</code>. Artifacts are written to <code>.forge/browser/&lt;stage&gt;/</code>: <code>trace.zip</code>, <code>console.json</code>,
-<code>accessibility.json</code> and <code>main.png</code>. A failed journey blocks verification and the gate; no runnable
-app records a clean skip rather than a false pass.</p>
+<code>accessibility.json</code>, <code>a11y.json</code> and <code>main.png</code>. A failed journey blocks verification and the gate;
+no runnable app records a clean skip rather than a false pass.</p>
 <p>Set <code>FORGE_BROWSER_CHANNEL</code> to choose the browser channel (default <code>msedge</code>, then <code>chrome</code>, then
 Playwright Chromium).</p>
+<h3>Accessibility gate</h3>
+<p>Every browser journey is also audited against WCAG 2.2 AA. The audit runs in the same page after the
+journey, so it sees the rendered UI rather than the source. Configure it in <code>accessibility.json</code> at
+the project root or under <code>.forge/</code>:</p>
+<pre><code class="language-json">{
+  &quot;enabled&quot;: true,
+  &quot;engine&quot;: &quot;auto&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:3000&quot;,
+  &quot;start_command&quot;: [&quot;npm&quot;, &quot;run&quot;, &quot;dev&quot;],
+  &quot;timeout&quot;: 45,
+  &quot;fail_on&quot;: [&quot;critical&quot;],
+  &quot;max_nodes&quot;: 50,
+  &quot;exclude&quot;: [&quot;[data-preview]&quot;],
+  &quot;disabled&quot;: []
+}
+</code></pre>
+<pre><code class="language-powershell">forge --json accessibility &quot;Biashara&quot; --stage build
+forge --json accessibility &quot;Biashara&quot; --stage build --record
+forge accessibility &quot;Biashara&quot; --url http://127.0.0.1:4173 --fail-on critical --fail-on serious
+</code></pre>
+<p><code>engine: auto</code> uses <code>axe-core</code> when it is installed in <code>node_modules</code> or <code>FORGE_AXE_PATH</code> points to
+it, and otherwise uses the native audit. <code>native</code> forces the fallback; <code>axe</code> fails if axe-core is
+missing. The native audit checks document language and title, image alternatives, accessible names
+for buttons, links and form fields, the main landmark, heading order, duplicate ids, positive
+tabindex, focusable <code>aria-hidden</code> content and WCAG AA text contrast. It does not cover keyboard
+focus traversal or reduced motion; record those as manual evidence.</p>
+<p>Reports are written to <code>.forge/accessibility/report.json</code> and
+<code>.forge/accessibility/&lt;stage&gt;/latest.json</code>. Critical violations block by default; add <code>serious</code>,
+<code>moderate</code> or <code>minor</code> to <code>fail_on</code> to tighten the gate. <code>--record</code> stores the report as
+<code>accessibility</code> evidence, the gate and advanced gate recheck it, and a project with no runnable app
+records a clean skip.</p>
 <h3>Architecture invariants</h3>
 <p>Declare module boundaries at the project root in <code>architecture-invariants.json</code>:</p>
 <pre><code class="language-json">{

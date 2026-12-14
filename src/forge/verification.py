@@ -266,6 +266,7 @@ def validate_result(
     architecture: dict[str, Any] | None = None,
     mutation: dict[str, Any] | None = None,
     contract: dict[str, Any] | None = None,
+    accessibility: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     errors: list[str] = []
     verdict = str(result.get("verdict", "")).lower()
@@ -323,6 +324,17 @@ def validate_result(
     if contract and (contract.get("ok") is False or contract.get("status") in ("failed", "error")):
         details = "; ".join(str(row) for row in (contract.get("errors") or [])[:5])
         errors.append(f"contract testing failed: {details or 'runtime drift'}")
+    if accessibility and (
+        accessibility.get("ok") is False or accessibility.get("status") in ("failed", "error")
+    ):
+        details = "; ".join(str(row) for row in (accessibility.get("errors") or [])[:5])
+        blocking = accessibility.get("blocking") or 0
+        if not details and blocking:
+            violations = accessibility.get("violations") or []
+            details = f"{blocking} blocking violation(s): " + ", ".join(
+                str(row.get("id")) for row in violations[:8]
+            )
+        errors.append(f"accessibility gate failed: {details or 'critical violations found'}")
     return {
         "ok": not errors,
         "errors": errors,
@@ -367,5 +379,14 @@ def validate_result(
             "specs": len((contract or {}).get("specs") or []),
             "runtime": (contract or {}).get("runtime", {}).get("status", "skipped"),
             "errors": (contract or {}).get("errors") or [],
+        },
+        "accessibility": {
+            "status": (accessibility or {}).get("status", "skipped"),
+            "ok": bool((accessibility or {}).get("ok", True)),
+            "engine": (accessibility or {}).get("engine"),
+            "blocking": (accessibility or {}).get("blocking", 0),
+            "fail_on": (accessibility or {}).get("fail_on") or [],
+            "counts": (accessibility or {}).get("counts") or {},
+            "errors": (accessibility or {}).get("errors") or [],
         },
     }
