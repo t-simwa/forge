@@ -459,6 +459,22 @@ clean skip. This closes F-20.
 - Corrupt index: rebuild from event log.
 - Corrupt event log: stop, surface integrity error, never silently truncate.
 
-## 4.18 Deployment
+## 4.18 Deployment and rollback rehearsal
 
-V1 runs as a local Python package with a console script. Optional adapters are installed separately. No server is required. A local web view can be added later without changing the domain model.
+The `deploy` step in `src/forge/autonomy.py` treats deployment as a rehearsal, not a build. It
+builds the versioned image, reads `.forge/deploy.json`, runs an optional application migration in
+a temporary container, starts the candidate on a loopback port, waits for `health_path`, checks
+`smoke_paths`, then starts the previous recorded release image and repeats the health and smoke
+checks. Containers are stopped in a `finally` block, so the test environment never leaks.
+
+The deployment record in `project.json` includes the deployment id, image tag and digest, the Forge
+state migration plan, migration status, candidate health and smoke results, and the rollback
+outcome. Release records retain version, tag and URL; `github.previous_release` is attached to the
+rollback evidence. A missing previous image blocks the step once a deployment exists, while the
+first deployment records a clean skip. A health, smoke or migration failure blocks the operate
+gate. `"rehearsal": false` is an explicit build-only escape hatch.
+
+## 4.19 Package runtime shape
+
+V1 runs as a local Python package with a console script. Optional adapters are installed separately.
+No server is required.

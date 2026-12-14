@@ -34,7 +34,7 @@ Forge computes the next step for the current stage:
 | `ci` | Stack-aware workflow, Dockerfile and ignore files; commit on a review branch, open a pull request and wait for approval plus green `verify`. |
 | `supply-chain` | Generate and record the CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the current commit; verify artifact hashes. |
 | `publish` | Require current supply-chain evidence, open and merge a reviewed release pull request, fast-forward `main`, tag the merged commit, push the tag and create the GitHub release with the evidence assets attached. |
-| `deploy` | Local Docker build when Docker is available; otherwise explicit skip evidence. |
+| `deploy` | Local Docker build, optional migration command, candidate health and smoke checks, then the previous release image is started and checked again to prove rollback; deployment id, image digest and results are recorded. Docker absence is an explicit skip. |
 | `evidence` | Stack validation, deterministic security gates, contract validation against the running service, mutation testing for declared critical modules, the accessibility audit and the performance smoke test, or an artifact audit for documentation stages. |
 | `gate` | Gate passes only with approved artifacts and evidence. |
 | `advance` | Stage complete; checkpoint and move to the next stage. |
@@ -298,6 +298,13 @@ forge policy <project> --kind research
   `.forge/performance/report.json`, can be recorded as `performance` evidence with
   `forge performance --record`, and are rechecked by the gate, advanced gate, verifier and
   telemetry. No declared budget means a clean skip.
+- Deployment runs in the operate stage when Docker is available. It builds the versioned image,
+  runs `migrate_command` from `.forge/deploy.json` when configured, starts the candidate on a
+  loopback port, waits for the health path, checks the smoke paths, then starts the previous
+  recorded release image and repeats the checks. The deployment record includes the image digest,
+  migration status, health, smoke and rollback result; a missing or unhealthy previous image blocks
+  the step. The first deployment records a clean rollback skip and Docker absence remains an
+  explicit skip.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -355,7 +362,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 138 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 143 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

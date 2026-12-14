@@ -122,7 +122,7 @@ Runbook step order:
 6. `repository` — private GitHub repo and protections (plan stage).
 7. `ci` — stack-aware CI and security baseline (build stage).
 8. `publish` — verified release (release stage).
-9. `deploy` — local Docker baseline (operate stage).
+9. `deploy` — local Docker migration, health, smoke and rollback rehearsal (operate stage).
 10. `evidence` — validation receipts.
 11. `gate` — evidence-gated decision.
 12. `advance` — checkpoint and next stage.
@@ -408,6 +408,34 @@ The report is written to `.forge/performance/report.json` and
 `.forge/performance/<stage>/latest.json`; `--record` stores it as `performance` evidence. A p95
 above `p95_ms` or an error rate above `error_rate` blocks verification, the gate and the advanced
 gate. No declared budget means a clean skip.
+
+## Step 6h — Deployment rehearsal
+
+The `deploy` step proves that the release image runs and that the previous release can be restored.
+It builds the image, then uses an isolated loopback container. Configure the target in
+`.forge/deploy.json` at the project root or under `.forge/`:
+
+```json
+{
+  "port": 8000,
+  "health_path": "/health",
+  "smoke_paths": ["/"],
+  "startup_timeout": 45,
+  "migrate_command": ["python", "-m", "app", "migrate"],
+  "rehearsal": true
+}
+```
+
+All fields are optional. `port` defaults to 8000, `health_path` to `/`, `smoke_paths` to `["/"]`
+and `startup_timeout` to 45 seconds. `migrate_command` runs once in a temporary container before
+the candidate starts. Set `"rehearsal": false` only when the image cannot be started locally; the
+step then records a build-only result and no rollback proof.
+
+A successful step records a deployment id, image tag and digest, the Forge state migration plan,
+the migration result, candidate health and smoke checks, and the rollback result. If a previous
+deployment exists, its image is started and checked again; a missing or unhealthy previous image
+blocks the step. The first deployment records a clean rollback skip. Containers are stopped after
+the rehearsal and no long-running process is left behind.
 
 ## Step 7 — Repository, CI and release
 

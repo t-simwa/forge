@@ -2,8 +2,13 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin
 
 from . import (
     accessibility,
@@ -23,11 +28,12 @@ from . import tasks as task_engine
 from .artifacts import add_artifact, gate_ready, specs_for
 from .artifacts import approve as approve_artifact
 from .artifacts import audit as artifact_audit
-from .core import ForgeError, new_id, now
+from .core import ForgeError, new_id, now, read_json
 from .delivery import gate as gate_action
 from .delivery import plan as plan_delivery
 from .delivery import record_evidence
 from .lifecycle import Stage, advance, ensure_stage_state, stage_def
+from .migrations import migration_plan
 from .questioning import batches
 from .state import append_event, checkpoint, save_project
 
@@ -1104,6 +1110,211 @@ def _execute_publish(project: dict[str, Any], step: dict[str, Any], stage: Stage
     return result
 
 
+def _deploy_settings(project: dict[str, Any]) -> dict[str, Any]:
+    root = Path(project["root"])
+    data: dict[str, Any] = {}
+    for relative in (".forge/deploy.json", "deploy.json"):
+        path = root / relative
+        if path.exists():
+            loaded = read_json(path, {})
+            if not isinstance(loaded, dict):
+                raise ForgeError(f"{relative} must contain a JSON object", "deploy_config")
+            data = loaded
+            break
+    operations = project.get("operations") or {}
+    config: dict[str, Any] = {
+        "rehearsal": data.get("rehearsal", operations.get("rehearsal", True)) is not False,
+        "port": data.get("port", operations.get("port", 8000)),
+        "health_path": data.get("health_path") or operations.get("health_path") or "/",
+        "startup_timeout": data.get("startup_timeout") or 45,
+        "smoke_paths": data.get("smoke_paths") or ["/"],
+        "migrate_command": data.get("migrate_command") or operations.get("migrate_command"),
+    }
+    try:
+        config["port"] = int(config["port"])
+        config["startup_timeout"] = int(config["startup_timeout"])
+    except (TypeError, ValueError) as exc:
+        raise ForgeError(
+            "deploy port and startup_timeout must be integers", "deploy_config"
+        ) from exc
+    if not 1 <= config["port"] <= 65535:
+        raise ForgeError("deploy port must be between 1 and 65535", "deploy_config")
+    if config["startup_timeout"] <= 0:
+        raise ForgeError("deploy startup_timeout must be positive", "deploy_config")
+    if not isinstance(config["smoke_paths"], list):
+        config["smoke_paths"] = [config["smoke_paths"]]
+    config["smoke_paths"] = [str(value) for value in config["smoke_paths"]]
+    config["health_path"] = str(config["health_path"])
+    command = config.get("migrate_command")
+    if command is not None:
+        if isinstance(command, str):
+            config["migrate_command"] = shlex.split(command, posix=(os.name != "nt"))
+        elif isinstance(command, list) and all(isinstance(value, str) for value in command):
+            config["migrate_command"] = command
+        else:
+            raise ForgeError("migrate_command must be a string or list", "deploy_config")
+    return config
+
+
+def _image_exists(project: dict[str, Any], image: str, root: Path) -> bool:
+    result = toolchain.run(
+        ["docker", "image", "inspect", "--format", "{{.Id}}", image],
+        root,
+        timeout=60,
+        project=project,
+    )
+    return bool(result["ok"] and result["stdout"].strip())
+
+
+def _image_id(project: dict[str, Any], image: str, root: Path) -> str | None:
+    result = toolchain.run(
+        ["docker", "image", "inspect", "--format", "{{.Id}}", image],
+        root,
+        timeout=60,
+        project=project,
+    )
+    return result["stdout"].strip() if result["ok"] else None
+
+
+def _probe(url: str, timeout: int = 5) -> dict[str, Any]:
+    request = urllib.request.Request(url, method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return {"code": response.status, "url": url}
+    except urllib.error.HTTPError as exc:
+        return {"code": exc.code, "url": url}
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return {"code": None, "url": url, "error": str(exc)}
+
+
+def _wait_for_health(url: str, timeout: int) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    last: dict[str, Any] = {"code": None, "url": url}
+    while time.monotonic() < deadline:
+        last = _probe(url)
+        if last.get("code") is not None and 200 <= int(last["code"]) < 300:
+            return {"ok": True, **last}
+        time.sleep(1)
+    return {"ok": False, **last}
+
+
+def _container_url(project: dict[str, Any], name: str, port: int, root: Path) -> str | None:
+    result = toolchain.run(
+        ["docker", "port", name, f"{port}/tcp"], root, timeout=60, project=project
+    )
+    if not result["ok"]:
+        return None
+    line = next((row.strip() for row in result["stdout"].splitlines() if row.strip()), "")
+    if ":" not in line:
+        return None
+    _host, _, host_port = line.rpartition(":")
+    if not host_port.isdigit():
+        return None
+    return f"http://127.0.0.1:{host_port}"
+
+
+def _start_container(project: dict[str, Any], image: str, label: str, port: int, root: Path) -> str:
+    name = f"forge-{project['slug']}-{label}-{new_id('dep')[-8:].lower()}"
+    result = toolchain.run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-d",
+            "--name",
+            name,
+            "-p",
+            f"127.0.0.1::{port}",
+            image,
+        ],
+        root,
+        timeout=300,
+        project=project,
+    )
+    if not result["ok"]:
+        raise ForgeError(
+            f"container start failed for {image}: {result['stderr'][:1000]}", "docker_run"
+        )
+    return name
+
+
+def _stop_container(project: dict[str, Any], name: str, root: Path) -> None:
+    toolchain.run(["docker", "stop", name], root, timeout=120, project=project)
+    toolchain.run(["docker", "rm", name], root, timeout=60, project=project)
+
+
+def _smoke(project: dict[str, Any], base: str, paths: list[str]) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    for path in paths:
+        url = urljoin(base.rstrip("/") + "/", path.lstrip("/"))
+        probe = _probe(url)
+        ok = probe.get("code") is not None and 200 <= int(probe["code"]) < 300
+        rows.append({"ok": ok, **probe})
+        if not ok:
+            return {"ok": False, "checks": rows}
+    return {"ok": True, "checks": rows}
+
+
+def _rehearse_container(
+    project: dict[str, Any], image: str, label: str, config: dict[str, Any], root: Path
+) -> dict[str, Any]:
+    name = _start_container(project, image, label, config["port"], root)
+    try:
+        base = _container_url(project, name, config["port"], root)
+        if not base:
+            raise ForgeError(f"container {name} did not expose port {config['port']}", "docker_run")
+        health = _wait_for_health(
+            urljoin(base.rstrip("/") + "/", config["health_path"].lstrip("/")),
+            config["startup_timeout"],
+        )
+        if not health.get("ok"):
+            raise ForgeError(f"health check failed for {image}: {health}", "deploy_health")
+        smoke = _smoke(project, base, config["smoke_paths"])
+        if not smoke.get("ok"):
+            raise ForgeError(f"smoke test failed for {image}: {smoke}", "deploy_smoke")
+        return {"image": image, "url": base, "health": health, "smoke": smoke}
+    finally:
+        _stop_container(project, name, root)
+
+
+def _run_migration(
+    project: dict[str, Any], image: str, config: dict[str, Any], root: Path
+) -> dict[str, Any]:
+    command = config.get("migrate_command")
+    if not command:
+        return {"status": "not_configured", "ok": None}
+    result = toolchain.run(
+        ["docker", "run", "--rm", image, *command],
+        root,
+        timeout=900,
+        project=project,
+    )
+    entry = {
+        "status": "passed" if result["ok"] else "failed",
+        "ok": bool(result["ok"]),
+        "command": result["command"],
+        "exit_code": result["exit_code"],
+    }
+    if not result["ok"]:
+        raise ForgeError(
+            f"migration failed: {result['stderr'][:1000] or result['stdout'][:1000]}",
+            "deploy_migration",
+        )
+    return entry
+
+
+def _previous_deployment(project: dict[str, Any], version: str) -> dict[str, Any] | None:
+    for row in reversed(project.get("deployments") or []):
+        if not isinstance(row, dict):
+            continue
+        if row.get("status") not in ("deployed", "built"):
+            continue
+        if row.get("version") == version or not row.get("image"):
+            continue
+        return row
+    return None
+
+
 def _execute_deploy(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:
     if not toolchain.docker_available():
         project["operations"] = {
@@ -1119,22 +1330,85 @@ def _execute_deploy(project: dict[str, Any], step: dict[str, Any], stage: Stage)
         )
         return {"ok": True, "skipped": True, "reason": project["operations"]["reason"]}
     root = Path(project["root"])
+    config = _deploy_settings(project)
     dockerfile = root / "Dockerfile"
     if not dockerfile.exists():
         stacks.ensure_baseline(project)
-    tag = f"{project['slug']}:{project.get('release', {}).get('version', '0.1.0')}"
+    version = str(project.get("release", {}).get("version") or "0.1.0")
+    tag = f"{project['slug']}:{version}"
     build = toolchain.run(["docker", "build", "-t", tag, "."], root, timeout=1800, project=project)
     if not build["ok"]:
         raise ForgeError(f"docker build failed: {build['stderr'][:1000]}", "docker_build")
+    image_id = _image_id(project, tag, root)
+    state_migration = migration_plan(project)
+    migration = {"status": "not_configured", "ok": None}
+    candidate: dict[str, Any] | None = None
+    rollback: dict[str, Any] = {
+        "status": "disabled",
+        "reason": "deployment rehearsal is disabled",
+    }
+    if config["rehearsal"]:
+        migration = _run_migration(project, tag, config, root)
+        candidate = _rehearse_container(project, tag, "candidate", config, root)
+        previous = _previous_deployment(project, version)
+        previous_release = github.previous_release(project, version)
+        if not previous:
+            rollback = {
+                "status": "skipped",
+                "reason": "first deployment; no previous local image is recorded",
+                "previous_release": previous_release,
+            }
+        else:
+            image = str(previous["image"])
+            if not _image_exists(project, image, root):
+                raise ForgeError(
+                    f"rollback rehearsal cannot find previous image {image}",
+                    "rollback_rehearsal",
+                )
+            rehearsed = _rehearse_container(project, image, "rollback", config, root)
+            rollback = {
+                "status": "passed",
+                "ok": True,
+                "deployment": previous.get("id"),
+                "image": image,
+                "previous_release": previous_release,
+                "health": rehearsed.get("health"),
+                "smoke": rehearsed.get("smoke"),
+            }
+    deployment = {
+        "id": new_id("dep"),
+        "environment": "local_docker",
+        "version": version,
+        "image": tag,
+        "image_id": image_id,
+        "status": "deployed" if candidate else "built",
+        "migration": migration,
+        "state_migration": state_migration,
+        "health": (candidate or {}).get("health"),
+        "smoke": (candidate or {}).get("smoke"),
+        "rollback": rollback,
+        "at": now(),
+    }
+    project.setdefault("deployments", []).append(deployment)
     project["operations"] = {
         **(project.get("operations") or {}),
         "deploy_target": "local_docker",
+        "deployment_id": deployment["id"],
         "image": tag,
+        "image_id": image_id,
         "deployed": True,
+        "rehearsed": bool(candidate),
+        "rollback": rollback.get("status"),
         "build": {"ok": True, "command": build["command"]},
         "at": now(),
     }
-    return {"ok": True, "image": tag, "build": build}
+    return {
+        "ok": True,
+        "image": tag,
+        "image_id": image_id,
+        "deployment": deployment,
+        "build": build,
+    }
 
 
 def _execute_evidence(

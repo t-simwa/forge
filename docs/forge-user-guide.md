@@ -78,8 +78,10 @@ publish, deploy, evidence, gate and advance in order. Verification also runs a r
 when the app can be started, checks declared architecture invariants, validates API contracts
 against the running service, enforces mutation thresholds for critical modules, audits WCAG 2.2 AA
 accessibility on the primary journey and enforces p95 and error-rate budgets with a smoke load
-test. No step executes
-without approval.
+test. The deploy step builds the release image, runs the optional migration command, starts a
+candidate container, checks health and smoke paths, and then starts the previous release image to
+prove rollback. Configure the port, health path, smoke paths and migration in `.forge/deploy.json`.
+No step executes without approval.
 
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.

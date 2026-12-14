@@ -708,6 +708,31 @@ def sync(
     return open_pull_request(project, message, kind=kind, reviewer=reviewer, wait=wait)
 
 
+def release_history(project: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return published releases in publication order without duplicates."""
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in project.get("releases") or []:
+        if not isinstance(row, dict):
+            continue
+        tag = str(row.get("tag") or row.get("version") or "")
+        if not tag or tag in seen:
+            continue
+        seen.add(tag)
+        rows.append(row)
+    return rows
+
+
+def previous_release(project: dict[str, Any], version: str | None = None) -> dict[str, Any] | None:
+    """Return the most recent release other than the supplied version."""
+    current = str(version or project.get("release", {}).get("version") or "").lstrip("v")
+    for row in reversed(release_history(project)):
+        value = str(row.get("version") or row.get("tag") or "").lstrip("v")
+        if not current or value != current:
+            return row
+    return None
+
+
 def publish(
     project: dict[str, Any],
     version: str,
@@ -758,6 +783,21 @@ def publish(
         if Path(asset).exists():
             command.append(str(Path(asset)))
     result = run(command, root)
+    record = {
+        "version": version,
+        "tag": tag,
+        "url": project["repository"]["url"],
+        "at": now(),
+        "pull_request": (merged.get("pull_request") or {}).get("number"),
+        "ok": bool(result["ok"]),
+    }
+    releases = project.setdefault("releases", [])
+    if not any(str(row.get("tag")) == tag for row in releases if isinstance(row, dict)):
+        releases.append(record)
+    project["release"] = {
+        **(project.get("release") or {}),
+        "previous": previous_release(project, version),
+    }
     return {
         "ok": result["ok"],
         "tag": tag,

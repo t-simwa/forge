@@ -18,6 +18,14 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Deployment rehearsal: the `deploy` step now builds the release image, runs an optional application
+  migration command from `.forge/deploy.json`, starts the candidate container on a loopback port,
+  enforces a health check and smoke paths, then starts the previous recorded release image and
+  repeats the checks to prove rollback. Each run records a deployment id, image tag and digest,
+  migration and Forge state-schema results, health, smoke checks and rollback outcome in
+  `project.json`. Missing rollback images block the step once a previous deployment exists; the
+  first deployment records a clean skip. Release history is retained and the previous release is
+  attached to each publish.
 - Performance gate: `src/forge/performance.py` and `forge performance` run a deterministic
   smoke load test against a declared p95 latency and error-rate budget using the standard library,
   with no k6 or external load generator. The opt-in `performance.json` at the root or under
