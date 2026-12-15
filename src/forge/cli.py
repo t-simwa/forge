@@ -910,6 +910,17 @@ def cmd_telemetry(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     )
 
 
+def cmd_portfolio(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    projects = []
+    for row in list_projects(config, args.all):
+        try:
+            project, _root = resolve_project(config, row["id"])
+        except ForgeError:
+            continue
+        projects.append(project)
+    return telemetry.portfolio(projects)
+
+
 def cmd_eval(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     action = args.eval_action
     if action == "list":
@@ -1725,6 +1736,10 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--limit", type=int, default=50)
     x.set_defaults(func=cmd_telemetry)
 
+    x = sub.add_parser("portfolio")
+    x.add_argument("--all", action="store_true", help="include archived projects")
+    x.set_defaults(func=cmd_portfolio)
+
     x = sub.add_parser("eval")
     eval_commands = x.add_subparsers(dest="eval_action", required=True)
     y = eval_commands.add_parser("list")
@@ -2014,6 +2029,8 @@ def main() -> int:
             text = renderer(result)
         if not args.json and args.func is cmd_telemetry:
             text = telemetry.render(result)
+        if not args.json and args.func is cmd_portfolio:
+            text = telemetry.render_portfolio(result)
         if not args.json and args.func is cmd_eval:
             if args.eval_action == "list":
                 text = f"{result.get('count', 0)} golden cases under {result.get('root')}"

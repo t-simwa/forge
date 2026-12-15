@@ -18,6 +18,11 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Portfolio dashboard: `telemetry.portfolio` aggregates stage duration, cost, runs, attempts, tokens and
+  recorded escaped defects across registered projects. `forge portfolio` renders a text comparison and
+  `GET /api/portfolio` feeds a new Portfolio tab in the inspector. Escaped defects are recorded from
+  `.forge/defects.json` (list or count) and project telemetry now reports them instead of
+  `not_recorded` when that evidence exists.
 - Brownfield mode: `src/forge/brownfield.py` and `forge brownfield` add baseline test capture,
   context-backed risk mapping with reverse dependents, baseline test digest preservation, a full
   current test rerun, API contract compatibility checks, and `.forge/brownfield` JSON/Markdown

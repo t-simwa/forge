@@ -104,6 +104,11 @@ changed files and reverse dependents, then `check` to rerun the suite, detect ba
 and validate contracts. `--record` stores compatibility evidence. Brownfield gates require baseline
 and risk from build and compatibility from verification onward.
 
+`forge portfolio` compares registered projects by current stage, runs, captured cost, stage
+duration and recorded escaped defects. Add defects from `.forge/defects.json`; missing evidence is
+shown as not recorded and excluded from totals. The inspector adds the same data under the
+Portfolio tab via `GET /api/portfolio`.
+
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 `forge review diff` shows the real working-tree patch and `forge review evidence` shows the artifact,

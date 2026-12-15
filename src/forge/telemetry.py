@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .core import ForgeError, append_jsonl, digest, now, read_jsonl, redact
+from .core import ForgeError, append_jsonl, digest, now, read_json, read_jsonl, redact
 
 SCHEMA_VERSION = 1
 FILE_NAME = "telemetry.jsonl"
@@ -632,6 +632,35 @@ def _not_recorded(reason: str) -> dict[str, Any]:
     return {"value": None, "status": "not_recorded", "reason": reason}
 
 
+def _escaped_defects(project: dict[str, Any]) -> dict[str, Any]:
+    path = Path(project["root"]) / ".forge" / "defects.json"
+    if not path.exists():
+        return _not_recorded("requires post-release defect data")
+    data = read_json(path, None)
+    count: int | None = None
+    if isinstance(data, list):
+        count = len(data)
+    elif isinstance(data, dict):
+        for key in ("escaped", "count", "total"):
+            raw = data.get(key)
+            if raw is None:
+                continue
+            if isinstance(raw, bool):
+                return _not_recorded("defects.json count is not numeric")
+            if isinstance(raw, (int, float)) or (isinstance(raw, str) and raw.strip().isdigit()):
+                count = int(raw)
+            else:
+                return _not_recorded("defects.json count is not numeric")
+            break
+        if count is None:
+            rows = data.get("defects")
+            if isinstance(rows, list):
+                count = len(rows)
+    if count is None:
+        return _not_recorded("defects.json does not declare a defect count")
+    return {"value": max(0, count), "status": "recorded", "source": str(path)}
+
+
 def _mutation_score(project: dict[str, Any]) -> dict[str, Any]:
     from . import mutation
 
@@ -801,7 +830,7 @@ def metrics(project: dict[str, Any]) -> dict[str, Any]:
         "approval_reversal_rate": _pct(
             rejected / decisions if decisions else None, rejected, decisions
         ),
-        "escaped_defects": _not_recorded("requires post-release defect data"),
+        "escaped_defects": _escaped_defects(project),
         "spec_coverage": _not_recorded("requires requirement-to-test mapping"),
         "mutation_score": _mutation_score(project),
         "contract_status": _contract_status(project),
@@ -920,6 +949,126 @@ def render(data: dict[str, Any]) -> str:
             lines.append(
                 f"  {span.get('trace_id')} {span.get('name')} {span.get('status')} "
                 f"{span.get('duration_ms') or 0}ms"
+            )
+    return "\n".join(lines)
+
+
+def portfolio(projects: list[dict[str, Any]]) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    stages: dict[str, dict[str, Any]] = {}
+    totals: dict[str, Any] = {
+        "projects": len(projects),
+        "runs": 0,
+        "attempts": 0,
+        "cost": empty_cost(),
+        "tokens": empty_tokens(),
+        "escaped_defects": 0,
+    }
+    for project in projects:
+        data = metrics(project)
+        total = data.get("total") or {}
+        escaped = data.get("escaped_defects") or {}
+        escaped_value = escaped.get("value") if escaped.get("status") == "recorded" else None
+        time_per_stage: dict[str, Any] = data.get("time_per_stage") or {}
+        cost_per_stage: dict[str, Any] = data.get("cost_per_stage") or {}
+        row: dict[str, Any] = {
+            "id": project.get("id"),
+            "slug": project.get("slug"),
+            "name": project.get("name"),
+            "profile": project.get("profile"),
+            "status": project.get("status"),
+            "current_stage": project.get("current_stage"),
+            "runs": _int(total.get("runs")),
+            "attempts": _int(total.get("attempts")),
+            "cost": total.get("cost") or empty_cost(),
+            "tokens": total.get("tokens") or empty_tokens(),
+            "escaped_defects": escaped,
+            "time_per_stage": time_per_stage,
+            "cost_per_stage": cost_per_stage,
+        }
+        rows.append(row)
+        totals["runs"] += row["runs"]
+        totals["attempts"] += row["attempts"]
+        totals["cost"] = merge_cost(totals["cost"], row["cost"])
+        totals["tokens"] = merge_tokens(totals["tokens"], row["tokens"])
+        if escaped_value is not None:
+            totals["escaped_defects"] += _int(escaped_value)
+        for stage, duration in (row["time_per_stage"] or {}).items():
+            cost_row = (row["cost_per_stage"] or {}).get(stage) or {}
+            bucket = stages.setdefault(
+                stage,
+                {
+                    "stage": stage,
+                    "projects": [],
+                    "duration_ms": 0,
+                    "cost": empty_cost(),
+                    "escaped_defects": 0,
+                },
+            )
+            project_cost = cost_row.get("cost") or empty_cost()
+            bucket["duration_ms"] += _int(duration)
+            bucket["cost"] = merge_cost(bucket["cost"], project_cost)
+            if escaped_value is not None:
+                bucket["escaped_defects"] += _int(escaped_value)
+            bucket["projects"].append(
+                {
+                    "id": row["id"],
+                    "name": row["name"],
+                    "duration_ms": _int(duration),
+                    "cost": project_cost,
+                    "escaped_defects": escaped_value,
+                }
+            )
+    stage_rows: list[dict[str, Any]] = []
+    for bucket in stages.values():
+        count = len(bucket["projects"]) or 1
+        bucket["avg_duration_ms"] = round(bucket["duration_ms"] / count)
+        bucket["avg_cost"] = round(float(bucket["cost"].get("amount") or 0) / count, 8)
+        stage_rows.append(bucket)
+    return {
+        "ok": True,
+        "generated_at": now(),
+        "projects": rows,
+        "stages": sorted(stage_rows, key=lambda row: row["stage"]),
+        "totals": totals,
+    }
+
+
+def render_portfolio(data: dict[str, Any]) -> str:
+    totals = data.get("totals") or {}
+    cost = totals.get("cost") or empty_cost()
+    lines = [
+        f"Portfolio: {totals.get('projects', 0)} projects, {totals.get('runs', 0)} runs, "
+        f"{totals.get('attempts', 0)} attempts",
+        f"Total cost: ${float(cost.get('amount') or 0):.6f} "
+        f"({'captured' if cost.get('captured') else 'not captured'})",
+        f"Escaped defects: {totals.get('escaped_defects', 0)} recorded",
+        "",
+        "Project                        Stage          Runs   Time       Cost       Defects",
+    ]
+    for row in data.get("projects") or []:
+        total_time = sum(int(value) for value in (row.get("time_per_stage") or {}).values())
+        project_cost = row.get("cost") or {}
+        escaped = row.get("escaped_defects") or {}
+        value = escaped.get("value") if escaped.get("status") == "recorded" else "n/r"
+        lines.append(
+            f"{str(row.get('name'))[:30]:30} {str(row.get('current_stage'))[:13]:13} "
+            f"{row.get('runs', 0):>4}   {total_time:>8}ms  "
+            f"${float(project_cost.get('amount') or 0):>8.6f}  {value:>7}"
+        )
+    if data.get("stages"):
+        lines.extend(
+            [
+                "",
+                "Stage comparison:",
+                "Stage          Average time   Total cost   Defects   Projects",
+            ]
+        )
+        for row in data["stages"]:
+            lines.append(
+                f"{row['stage'][:13]:13} {row.get('avg_duration_ms', 0):>9}ms  "
+                f"${float((row.get('cost') or {}).get('amount') or 0):>8.6f}  "
+                f"{row.get('escaped_defects', 0):>7}  {len(row.get('projects') or [])}"
             )
     return "\n".join(lines)
 

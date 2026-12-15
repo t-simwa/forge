@@ -54,6 +54,12 @@ def test_server_status_and_projects(forge: Forge, project: tuple[dict, Path]) ->
             projects = json.loads(response.read())
         assert len(projects) == 1
         with urllib.request.urlopen(
+            f"http://127.0.0.1:{port}/api/portfolio", timeout=5
+        ) as response:
+            portfolio = json.loads(response.read())
+        assert portfolio["ok"] is True
+        assert portfolio["totals"]["projects"] == 1
+        with urllib.request.urlopen(
             f"http://127.0.0.1:{port}/api/artifacts", timeout=5
         ) as response:
             artifacts = json.loads(response.read())
@@ -74,6 +80,8 @@ def test_server_status_and_projects(forge: Forge, project: tuple[dict, Path]) ->
             page = response.read().decode("utf-8")
         assert "tabTelemetry" in page
         assert "/api/telemetry" in page
+        assert "tabPortfolio" in page
+        assert "/api/portfolio" in page
         request = urllib.request.Request(
             f"http://127.0.0.1:{port}/api/run",
             data=json.dumps({"action": "next"}).encode(),

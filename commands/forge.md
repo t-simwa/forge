@@ -635,6 +635,18 @@ verification, production, release and operate. Missing or failed evidence blocks
 `artifacts.gate_ready` and independent verification. Migration and rollback evidence still comes
 from the release and deploy paths.
 
+## Step 7h — Portfolio dashboard
+
+`forge portfolio` compares every registered project without a project argument. It reports each
+project's current stage, runs, attempts, total cost, stage duration and escaped defects, plus a
+stage comparison with average duration, total cost, escaped defects and participating projects. `--all` includes
+archived projects; `--json` returns the same data for tooling.
+
+Escaped defects are read from `.forge/defects.json` in each project. Accept a list of defects, a
+list under `defects`, or a numeric `escaped`, `count` or `total`. Missing evidence stays
+`not_recorded` and is excluded from the portfolio total rather than treated as zero. The inspector
+adds a Portfolio tab backed by `GET /api/portfolio`.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:

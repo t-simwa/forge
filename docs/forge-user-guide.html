@@ -88,6 +88,10 @@ That records the passing test baseline, counts, commit and test-file hashes. Use
 changed files and reverse dependents, then <code>check</code> to rerun the suite, detect baseline test drift
 and validate contracts. <code>--record</code> stores compatibility evidence. Brownfield gates require baseline
 and risk from build and compatibility from verification onward.</p>
+<p><code>forge portfolio</code> compares registered projects by current stage, runs, captured cost, stage
+duration and recorded escaped defects. Add defects from <code>.forge/defects.json</code>; missing evidence is
+shown as not recorded and excluded from totals. The inspector adds the same data under the
+Portfolio tab via <code>GET /api/portfolio</code>.</p>
 <p><code>forge run next</code> prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 <code>forge review diff</code> shows the real working-tree patch and <code>forge review evidence</code> shows the artifact,

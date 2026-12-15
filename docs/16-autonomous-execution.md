@@ -321,6 +321,9 @@ forge policy <project> --kind research
   dependents to risk, preserves baseline test digests, reruns the suite, checks contracts and records
   compatibility evidence. Baseline and risk are required from build and compatibility from
   verification onward; missing or failed evidence blocks the gate and independent verification.
+- Portfolio metrics aggregate registered projects without changing their state. Stage duration,
+  total cost, runs and recorded escaped defects are compared by `forge portfolio` and the
+  inspector Portfolio tab; missing defect evidence is excluded rather than treated as zero.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -378,7 +381,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 174 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 178 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

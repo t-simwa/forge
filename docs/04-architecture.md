@@ -527,7 +527,19 @@ evidence. `lifecycle.brownfield_requirements` requires baseline and risk from bu
 from verification onward. `artifacts.gate_ready` and `verification.validate_result` block when the
 evidence is missing or failing. Migration and rollback evidence remains owned by release and deploy.
 
-## 4.22 Package runtime shape
+## 4.22 Portfolio metrics and dashboard
+
+`telemetry.portfolio` aggregates registered projects without changing their state. Each row reports
+current stage, runs, attempts, tokens, total captured cost, stage duration, stage cost and escaped
+defects. A stage comparison combines average duration, total cost, escaped defects and participating projects.
+Escaped defects are read from `.forge/defects.json` as a list, a `defects` list, or an `escaped`,
+`count` or `total` number; missing evidence remains `not_recorded` and is excluded from totals.
+
+`forge portfolio` renders the text report and `--all` includes archived projects. The inspector
+serves `GET /api/portfolio` and adds a Portfolio tab. The dashboard is read-only and does not change
+the active project.
+
+## 4.23 Package runtime shape
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately.
 No server is required.
