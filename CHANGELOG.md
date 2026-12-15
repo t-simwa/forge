@@ -18,6 +18,12 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Model router: `src/forge/router.py` and `forge router` select models by task, risk and minimum
+  capability tier, enforce project, stage, step and attempt cost/token budgets, honor a configurable fallback
+  order, and pass the chosen `--model` to the Kilo executor. Failed attempts fall back until a model
+  succeeds or the route is exhausted; step or attempt overspend fails the attempt. The decision card now shows
+  the selected model, remaining budget and a token-cap cost preview. Router config lives at `router.json` or
+  `.forge/router.json`.
 - Stage skills: `src/forge/skills.py` and `forge skill` generate one portable Agent Skill per
   lifecycle stage under `skills/<stage>/SKILL.md`. Each skill declares `name`, `description` and
   `allowed-tools`, documents the stage purpose, gate, required artifacts, research queries,

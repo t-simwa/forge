@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import policy, sandbox, telemetry, verification
+from . import policy, router, sandbox, telemetry, verification
 from .core import ForgeError, now, redact
 
 
@@ -120,18 +120,18 @@ def run_prompt(
             approval={"id": approval["hash"], "source": "agent"},
         )
     tracing_step = trace_step_id or step_id
-    began = time.monotonic()
-    attempt = telemetry.start_attempt(
-        project,
-        run,
-        step_id=tracing_step,
-        kind=kind,
-        executor=mode,
-        prompt=prompt,
-        title=title,
-        cwd=str(run_root),
-    )
     if mode == "manual" or (mode == "auto" and kilo_command() is None):
+        began = time.monotonic()
+        attempt = telemetry.start_attempt(
+            project,
+            run,
+            step_id=tracing_step,
+            kind=kind,
+            executor=mode,
+            prompt=prompt,
+            title=title,
+            cwd=str(run_root),
+        )
         attempt_done = telemetry.finish_attempt(
             project,
             run,
@@ -157,6 +157,17 @@ def run_prompt(
         }
     executable = kilo_command()
     if not executable:
+        began = time.monotonic()
+        attempt = telemetry.start_attempt(
+            project,
+            run,
+            step_id=tracing_step,
+            kind=kind,
+            executor=mode,
+            prompt=prompt,
+            title=title,
+            cwd=str(run_root),
+        )
         telemetry.finish_attempt(
             project,
             run,
@@ -170,89 +181,155 @@ def run_prompt(
             "Kilo CLI is not available; set FORGE_EXECUTOR=manual or install Kilo",
             "agent_unavailable",
         )
+    routed = router.route(project, kind, project.get("current_stage"))
+    if routed.get("configured") and not routed.get("budget", {}).get("allowed", True):
+        raise ForgeError(
+            "routing budget is exhausted; approve a larger budget or stop", "router_budget"
+        )
+    if routed.get("configured") and not routed.get("models"):
+        raise ForgeError("no eligible model is available for this task", "router_no_model")
+    specs = routed.get("models") or [None]
+    if not routed.get("fallback", True):
+        specs = specs[:1]
     instruction = (
         "Read and execute the Forge step prompt at the absolute path below. "
         "Follow it exactly. Do not modify .forge/project.json, .forge/events.jsonl or the artifact "
         "registry directly. Write every required output into the step workspace.\n\n"
         f"{path}"
     )
-    command = [
-        executable,
-        "run",
-        "--format",
-        "json",
-        "--title",
-        f"Forge: {title}",
-        instruction,
-    ]
-    started = now()
-    raw_stdout = ""
-    try:
-        result = subprocess.run(
-            _windows_command(command),
+    base_command = [executable, "run", "--format", "json"]
+    timeout_seconds = timeout
+    if routed.get("timeout"):
+        timeout_seconds = min(timeout, int(routed["timeout"]))
+    attempts_log = []
+    final_attempt = None
+    final_command: list[str] = []
+    stdout = ""
+    stderr = ""
+    code = 1
+    status = "failed"
+    for spec in specs:
+        began = time.monotonic()
+        attempt = telemetry.start_attempt(
+            project,
+            run,
+            step_id=tracing_step,
+            kind=kind,
+            executor=mode,
+            prompt=prompt,
+            title=title,
             cwd=str(run_root),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            env=agent_env,
-            check=False,
         )
-        code = result.returncode
-        raw_stdout = result.stdout or ""
-        stdout = redact(raw_stdout)
-        stderr = redact(result.stderr or "")
-    except subprocess.TimeoutExpired:
-        code = 124
-        stdout = ""
+        command = list(base_command)
+        if spec:
+            command.extend(["--model", str(spec["selector"])])
+        command.extend(["--title", f"Forge: {title}", instruction])
+        final_command = command
+        started = now()
         raw_stdout = ""
-        stderr = f"agent timed out after {timeout}s"
-    parsed = telemetry.parse_kilo_events(
-        raw_stdout,
-        run_id=run["id"],
-        attempt_id=attempt["id"],
-        trace=run["trace_id"],
-        parent=attempt["span_id"],
-    )
-    telemetry.record_spans(project, parsed["spans"])
-    status = "complete" if code == 0 and not parsed["errors"] else "failed"
-    error_text = stderr.strip()
-    if parsed["errors"]:
-        error_text = " | ".join([error_text, *parsed["errors"]]).strip(" |")
-    attempt_done = telemetry.finish_attempt(
-        project,
-        run,
-        attempt,
-        status=status,
-        outcome="complete" if status == "complete" else ("timeout" if code == 124 else "error"),
-        duration_ms=int((time.monotonic() - began) * 1000),
-        tokens=parsed["tokens"],
-        cost=parsed["cost"],
-        model=parsed["model"],
-        provider=parsed["provider"],
-        exit_code=code,
-        error=error_text,
-        tool_calls=parsed["tool_calls"],
-        span_count=len(parsed["spans"]),
-    )
+        try:
+            result = subprocess.run(
+                _windows_command(command),
+                cwd=str(run_root),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout_seconds,
+                env=agent_env,
+                check=False,
+            )
+            code = result.returncode
+            raw_stdout = result.stdout or ""
+            stdout = redact(raw_stdout)
+            stderr = redact(result.stderr or "")
+        except subprocess.TimeoutExpired:
+            code = 124
+            stdout = ""
+            raw_stdout = ""
+            stderr = f"agent timed out after {timeout_seconds}s"
+        parsed = telemetry.parse_kilo_events(
+            raw_stdout,
+            run_id=run["id"],
+            attempt_id=attempt["id"],
+            trace=run["trace_id"],
+            parent=attempt["span_id"],
+        )
+        telemetry.record_spans(project, parsed["spans"])
+        status = "complete" if code == 0 and not parsed["errors"] else "failed"
+        error_text = stderr.strip()
+        if parsed["errors"]:
+            error_text = " | ".join([error_text, *parsed["errors"]]).strip(" |")
+        step_budget = router.within_step(
+            project, project.get("current_stage"), parsed["cost"], parsed["tokens"]
+        )
+        if status == "complete" and not step_budget["ok"]:
+            status = "failed"
+            error_text = (
+                "step budget exceeded: "
+                f"cost {step_budget['cost']}/{step_budget['cost_limit']} "
+                f"tokens {step_budget['tokens']}/{step_budget['token_limit']}"
+            )
+        attempt_done = telemetry.finish_attempt(
+            project,
+            run,
+            attempt,
+            status=status,
+            outcome="complete" if status == "complete" else ("timeout" if code == 124 else "error"),
+            duration_ms=int((time.monotonic() - began) * 1000),
+            tokens=parsed["tokens"],
+            cost=parsed["cost"],
+            model=parsed["model"] or (spec.get("model") if spec else None),
+            provider=parsed["provider"] or (spec.get("provider") if spec else None),
+            exit_code=code,
+            error=error_text,
+            tool_calls=parsed["tool_calls"],
+            span_count=len(parsed["spans"]),
+        )
+        attempts_log.append(
+            {
+                "attempt_id": attempt_done["id"],
+                "model": attempt_done.get("model"),
+                "provider": attempt_done.get("provider"),
+                "status": status,
+                "exit_code": code,
+                "error": error_text[:1000] if error_text else None,
+                "budget": step_budget,
+                "started_at": started,
+                "finished_at": now(),
+            }
+        )
+        final_attempt = attempt_done
+        if status == "complete":
+            break
+        if not step_budget["ok"]:
+            break
+    if final_attempt is None:
+        raise ForgeError("agent did not execute an attempt", "agent_attempt")
     log = workspace(project, step_id) / "logs" / "agent.log"
     log.write_text(
         json.dumps(
             {
-                "command": " ".join(command[:-1]),
+                "command": " ".join(final_command[:-1]),
                 "prompt": str(path),
                 "exit_code": code,
                 "stdout": stdout,
                 "stderr": stderr,
-                "started_at": started,
+                "started_at": attempts_log[0]["started_at"] if attempts_log else None,
                 "finished_at": now(),
                 "policy": profile,
                 "sandbox": str(run_root),
                 "approval": approval["hash"],
                 "approval_rules": rules,
+                "router": {
+                    "configured": routed.get("configured"),
+                    "primary": routed.get("primary"),
+                    "fallback": routed.get("fallback"),
+                    "budget": routed.get("budget"),
+                },
+                "attempts": attempts_log,
                 "run_id": run["id"],
-                "attempt_id": attempt_done["id"],
+                "attempt_id": final_attempt["id"],
                 "trace_id": run["trace_id"],
             },
             indent=2,
@@ -275,9 +352,11 @@ def run_prompt(
         "stderr_excerpt": stderr[-4000:],
         "timestamp": now(),
         "run_id": run["id"],
-        "attempt_id": attempt_done["id"],
+        "attempt_id": final_attempt["id"],
         "trace_id": run["trace_id"],
-        "telemetry": telemetry_summary(run, attempt_done),
+        "router": routed,
+        "attempts": attempts_log,
+        "telemetry": telemetry_summary(run, final_attempt),
     }
 
 

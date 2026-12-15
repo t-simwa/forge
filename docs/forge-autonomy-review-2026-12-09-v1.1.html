@@ -81,11 +81,11 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
     <div><b>Prepared for</b><br>Ted Simwa</div>
     <div><b>Version</b><br>1.1</div>
     <div><b>Scope</b><br>Architecture, autonomy, identity, evaluation, security, delivery, operations and Kilo UX</div>
-    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 14 December checkpoint: 183 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract, accessibility, performance, deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard and stage-skill packaging/evaluation</div>
+    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 14 December checkpoint: 190 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract, accessibility, performance, deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation and model routing/budgets</div>
   </div>
   <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit; 12 December adds golden evaluation, the experience/service-design stage, architecture invariants, the context plane and task-level test-impact selection; 13–14 December adds mutation testing, contract testing, the accessibility gate, the performance
 gate, deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield
-compatibility mode, the portfolio dashboard and portable stage skills.</div>
+compatibility mode, the portfolio dashboard, portable stage skills and model routing/budgets.</div>
 </section>
 <main>
 <section class="toc">
@@ -165,13 +165,13 @@ compatibility mode, the portfolio dashboard and portable stage skills.</div>
 </tr>
 <tr>
 <td>Implementation status</td>
-<td>F-01 through F-26 delivered. Trajectory evaluation and external observability remain open.</td>
+<td>F-01 through F-27 delivered. Trajectory evaluation and external observability remain open.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="sec-impl">Implementation status — 14 December 2026</h2>
 <p>This addendum records what has been implemented since the 9 December 2026 review. It preserves the original audit as the baseline and adds the checkpoint that matters for the decision: which P0 controls now exist, how they are enforced, and what is still open.</p>
-<blockquote><strong>Checkpoint.</strong> F-01 through F-26 are implemented; F-01 through F-25 are on <code>main</code>, and F-26 is committed in this change. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 183 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, the browser journey is audited against WCAG 2.2 AA, a deterministic smoke load test enforces p95 and error-rate budgets, the deploy step rehearses migration, health, smoke and rollback to the previous release image, approved remote deployments run through command or webhook adapters with a mandatory health check, declarative presets, extensions and overlays add gate requirements without core edits, brownfield mode proves a preserved baseline, risk map and compatibility evidence, the portfolio dashboard compares stage duration, cost and escaped defects across projects, and every lifecycle stage ships as a validated portable skill. This is a material improvement, not a v1.0 declaration: trajectory evaluation and external observability export remain open.</blockquote>
+<blockquote><strong>Checkpoint.</strong> F-01 through F-27 are implemented; F-01 through F-26 are on <code>main</code>, and F-27 is committed in this change. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 190 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, the browser journey is audited against WCAG 2.2 AA, a deterministic smoke load test enforces p95 and error-rate budgets, the deploy step rehearses migration, health, smoke and rollback to the previous release image, approved remote deployments run through command or webhook adapters with a mandatory health check, declarative presets, extensions and overlays add gate requirements without core edits, brownfield mode proves a preserved baseline, risk map and compatibility evidence, the portfolio dashboard compares stage duration, cost and escaped defects across projects, every lifecycle stage ships as a validated portable skill, and model routing enforces task tiers and cost/token budgets with fallback. This is a material improvement, not a v1.0 declaration: trajectory evaluation and external observability export remain open.</blockquote>
 <h3>Checkpoint summary</h3>
 <table class="checkpoint">
 <thead>
@@ -366,6 +366,13 @@ compatibility mode, the portfolio dashboard and portable stage skills.</div>
 <td><code>src/forge/skills.py</code>, <code>cli.py</code>, <code>skills/</code>; one portable Agent Skill per stage with tools, gate, artifacts, process and handoff, plus structural validation and golden-project coverage evaluation</td>
 <td><code>tests/test_skills.py</code>; all 17 skills, line limit, metadata, gates and artifacts, placeholder and missing-stage rejection, golden evaluation and CLI persistence</td>
 </tr>
+<tr>
+<td>F-27</td>
+<td>Model router and budgets</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/router.py</code>, <code>agent.py</code>, <code>card.py</code>, <code>cli.py</code>; task/risk/tier selection, project/stage/step budgets, fallback attempts, model flags and card budget visibility</td>
+<td><code>tests/test_router.py</code>; route order, verification tier guard, budget exhaustion, step budget, card model and fallback with model flags</td>
+</tr>
 </tbody>
 </table>
 <h3>F-01 — Gates are bound to evidence packets</h3>
@@ -550,13 +557,25 @@ loads the same five golden projects as the engine, checks full stage coverage an
 are portable instructions, not a replacement for approvals, evidence, policy or gates.</p>
 <p><code>tests/test_skills.py</code> covers generation, metadata and structure, line limits, missing stages,
 placeholder rejection, golden-case coverage and CLI build/validate/eval.</p>
+<h3>F-27 — Model router and budgets</h3>
+<p><code>src/forge/router.py</code> selects models by task, risk and minimum capability tier from
+<code>router.json</code> or <code>.forge/router.json</code>. Verification requires the review tier, so a cheaper
+model cannot approve a critical gate. Project and stage cost/token budgets block a route before an attempt;
+step and attempt cost/token budgets are enforced after the attempt and their minutes limits cap the executor
+timeout.</p>
+<p><code>agent.run_prompt</code> passes <code>--model provider/model</code>, records each attempt's model and
+follows the configured fallback order until a model succeeds or the route is exhausted. A step or attempt budget
+breach fails the attempt. <code>forge router status|route|budget</code> exposes routes and remaining budget, and the
+decision card shows the selected model, remaining stage budget and a token-cap cost preview.
+<code>tests/test_router.py</code> covers task ordering, the verification tier guard, budget exhaustion, step budget,
+card visibility and fallback model flags.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>
 <li><strong>Security and release evidence are part of the runbook.</strong> <code>toolchain.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>autonomy.py</code>, <code>delivery.py</code> and <code>cli.py</code> were updated so security and supply-chain evidence are stage gates, verifier inputs and recorded evidence sources rather than side commands.</li>
 <li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card, run telemetry, golden evaluation, the experience/service-design stage, architecture invariants, the context plane, affected-test selection, mutation testing, contract testing, the accessibility gate,
 the performance gate, deployment/rollback rehearsal, remote deployment adapters, the extension catalog, brownfield
-compatibility mode, the portfolio dashboard, stage-skill packaging and the 183-test suite.</li>
+compatibility mode, the portfolio dashboard, stage-skill packaging, model routing/budgets and the 190-test suite.</li>
 </ul>
 <h3>What this changes in the audit</h3>
 <p>The original findings remain the correct description of the 9 December baseline, but their status is now mixed:</p>
@@ -585,7 +604,7 @@ is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
 <tbody>
 <tr>
 <td><code>python -m pytest -q</code></td>
-<td>183 passed</td>
+<td>190 passed</td>
 </tr>
 <tr>
 <td><code>python -m ruff check src tests</code></td>
@@ -2231,7 +2250,7 @@ than rewritten.</blockquote>
 </tr>
 <tr>
 <td>F-27</td>
-<td>Model router with budgets, fallback and task-based selection</td>
+<td>Model router with budgets, fallback and task-based selection <em>(delivered)</em></td>
 <td>3</td>
 <td>Cost and quality control</td>
 </tr>
@@ -2828,7 +2847,7 @@ than rewritten.</blockquote>
 <li>F-25 portfolio dashboard (delivered)</li>
 <li>F-12 evaluation harness (delivered)</li>
 <li>F-26 skill packaging (delivered)</li>
-<li>F-27 model router and budgets</li>
+<li>F-27 model router and budgets (delivered)</li>
 <li>F-28 context compression</li>
 </ul>
 <p><strong>Exit criteria:</strong></p>
@@ -3440,7 +3459,7 @@ forge agent register --name release --role deployer --scope env:staging
 </tr>
 <tr>
 <td>G-16</td>
-<td>Add cost, token and latency budgets per step</td>
+<td>Add cost, token and latency budgets per step <em>(delivered)</em></td>
 <td>P0</td>
 </tr>
 <tr>
@@ -3455,7 +3474,7 @@ forge agent register --name release --role deployer --scope env:staging
 </tr>
 <tr>
 <td>G-19</td>
-<td>Add provider fallback through a gateway</td>
+<td>Add provider fallback through a gateway <em>(delivered)</em></td>
 <td>P2</td>
 </tr>
 </tbody>
@@ -4442,7 +4461,7 @@ forge policy explain &lt;project&gt; --step &lt;id&gt;
 <li>durable execution and deployment proof.</li>
 </ul>
 <p>If Forge implements the v1.1 P0 set, it moves from “a promising step-approved orchestrator” to “a credible software factory.” If it implements only the v1.0 list, it will still produce projects that look complete but cannot prove they are safe, compliant or reproducible.</p>
-<blockquote><strong>Post-review note — 14 December 2026.</strong> The P0 controls now extend through portable stage skills: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry, a five-project hidden-test suite with a strict regression gate, an explicit experience/service-design stage, architecture invariants checked against a deterministic code graph, a local deploy step that proves migration, health, smoke and rollback to the previous release, separately approved command and webhook deployments with artifact-bound approvals and health checks, a validated extension/preset/overlay catalog that adds gate requirements without core edits, brownfield baseline, risk-map and compatibility evidence enforced by gates, cross-project stage duration, cost and escaped-defect reporting, and a validated Agent Skill for every lifecycle stage evaluated against the golden suite. The verdict is therefore revised from “all controls missing” to “the trust core, release proof, evaluation baseline, architecture constraints, local deployment proof, remote deployment adapters, the extension catalog, brownfield compatibility, portfolio metrics and portable stage skills exist; hosted rollback, environment promotion, trajectory grading and external observability are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
+<blockquote><strong>Post-review note — 14 December 2026.</strong> The P0 controls now extend through model routing: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry, a five-project hidden-test suite with a strict regression gate, an explicit experience/service-design stage, architecture invariants checked against a deterministic code graph, a local deploy step that proves migration, health, smoke and rollback to the previous release, separately approved command and webhook deployments with artifact-bound approvals and health checks, a validated extension/preset/overlay catalog that adds gate requirements without core edits, brownfield baseline, risk-map and compatibility evidence enforced by gates, cross-project stage duration, cost and escaped-defect reporting, a validated Agent Skill for every lifecycle stage evaluated against the golden suite, and task/risk tier routing with cost, token and time budgets plus fallback. The verdict is therefore revised from “all controls missing” to “the trust core, release proof, evaluation baseline, architecture constraints, local deployment proof, remote deployment adapters, the extension catalog, brownfield compatibility, portfolio metrics, portable stage skills and model routing/budgets exist; hosted rollback, environment promotion, trajectory grading and external observability are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
 <hr />
 <h2 id="sec-32">Appendix A — Forty-repository shortlist</h2>
 <p>The following repositories were screened from the 500-repository landscape and read for relevance to Forge. “Adopt” is a pattern recommendation, not a code-reuse decision.</p>

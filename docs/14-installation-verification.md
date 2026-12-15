@@ -49,7 +49,7 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 183 passed |
+| `python -m pytest` | 190 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Mutation, contract, accessibility and performance checks | skip cleanly without rules, a budget or a runnable app; fail on declared errors, blocking violations and budget breaches |
@@ -59,6 +59,7 @@ forge --json stack --action detect  stack detected
 | Brownfield mode | exercises baseline capture, risk classification, preserved test digests, full test rerun, contract compatibility, gate requirements and CLI persistence |
 | Portfolio dashboard | exercises cross-project stage duration, cost, defect aggregation, CLI output and the `/api/portfolio` endpoint |
 | Stage skills | exercises skill generation, metadata and gate/artifact validation, placeholder rejection, golden-case coverage and CLI output |
+| Model router | exercises task and risk routing, tier filtering, project/stage/step budgets, fallback attempts and decision-card visibility |
 | Package build | wheel and sdist |
 | Local pre-push | Ruff, format, mypy, pytest, package build and full-history secret scan |
 | Private repository | confirmed |

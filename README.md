@@ -52,6 +52,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Brownfield mode** | Captures a passing baseline, maps changed files and reverse dependents to risk, preserves baseline tests, reruns the suite, checks API contracts, records compatibility evidence and blocks brownfield gates when any evidence is missing. |
 | **Portfolio dashboard** | Aggregates stage duration, cost, runs and recorded escaped defects across registered projects through `forge portfolio` and the inspector Portfolio tab. |
 | **Stage skills** | Generates a portable Agent Skill per lifecycle stage with declared tools, gate, artifacts and process, validates metadata and structure, and evaluates coverage against the five golden projects. |
+| **Model router** | Selects models by task, risk and capability tier, enforces project, stage, step and attempt budgets, applies fallback on failed attempts, and exposes the route, remaining budget and cost preview in the decision card. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
@@ -171,6 +172,7 @@ forge brownfield "Acme Books" --action risk --changed src/api/orders.py
 forge brownfield "Acme Books" --action check --record
 forge portfolio
 forge skill build --output skills
+forge router status "Acme Books"
 forge stack "Acme Books" --action baseline
 forge github "Acme Books" --action status
 forge desktop --project "Acme Books"
@@ -240,6 +242,7 @@ public publishing and cloud deployment.
 | `forge brownfield` | Capture a baseline, map risk and prove compatibility for an existing project |
 | `forge portfolio` | Compare stage duration, cost and escaped defects across registered projects |
 | `forge skill` | Build, validate, list or evaluate portable stage skills against the golden suite |
+| `forge router` | Inspect model routes and budgets, or resolve a route for a task and risk |
 | `forge desktop` | Open the native desktop inspector |
 | `forge research` | Record stage research |
 | `forge recommend` | Record evidence-backed recommendations |
@@ -313,7 +316,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 183 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard and stage-skill packaging/evaluation |
+| Unit and integration tests | 190 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation and model routing/budgets |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

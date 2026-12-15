@@ -96,6 +96,11 @@ Portfolio tab via <code>GET /api/portfolio</code>.</p>
 <code>forge skill validate</code> checks metadata, gates, artifacts, placeholders and the 500-line limit;
 <code>forge skill eval --golden-root tests\golden</code> checks full stage coverage against the golden suite.
 Skills are portable instructions and do not replace approvals, evidence or gates.</p>
+<p>Model routes live in <code>router.json</code> or <code>.forge/router.json</code>. <code>forge router status</code> shows models,
+tasks and remaining budget; <code>forge router route --kind implementation</code> shows the selected model
+and fallbacks. The executor passes the selected model and retries fallback models when enabled.
+Project and stage budgets block a route when exhausted, and step or attempt cost/token overruns fail the
+attempt. Verification always requires the review tier.</p>
 <p><code>forge run next</code> prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 <code>forge review diff</code> shows the real working-tree patch and <code>forge review evidence</code> shows the artifact,

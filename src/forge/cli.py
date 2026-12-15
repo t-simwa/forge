@@ -20,6 +20,7 @@ from . import (
     github,
     performance,
     policy,
+    router,
     skills,
     stacks,
     supply_chain,
@@ -911,6 +912,17 @@ def cmd_telemetry(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     )
 
 
+def cmd_router(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    if args.action == "status":
+        return router.status(project)
+    if args.action == "budget":
+        return {"ok": True, **router.budget(project, args.stage)}
+    if args.action == "route":
+        return router.route(project, args.kind or "implementation", args.stage, args.risk)
+    raise ForgeError("router action must be status, route or budget", "router_action")
+
+
 def cmd_skill(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     root = Path(args.path) if args.path else Path(args.output) if args.output else None
     if args.action == "build":
@@ -1750,6 +1762,15 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--limit", type=int, default=50)
     x.set_defaults(func=cmd_telemetry)
 
+    x = sub.add_parser("router")
+    x.add_argument("action", choices=["status", "route", "budget"])
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--kind")
+    x.add_argument("--stage")
+    x.add_argument("--risk", choices=["low", "medium", "high", "critical"])
+    x.set_defaults(func=cmd_router)
+
     x = sub.add_parser("skill")
     x.add_argument("action", choices=["build", "validate", "eval", "list"])
     x.add_argument("--path")
@@ -2053,6 +2074,16 @@ def main() -> int:
             text = telemetry.render(result)
         if not args.json and args.func is cmd_portfolio:
             text = telemetry.render_portfolio(result)
+        if not args.json and args.func is cmd_router:
+            if args.action == "route":
+                primary = result.get("primary") or {}
+                text = (
+                    f"route {args.kind or 'implementation'}: "
+                    f"{primary.get('selector', 'executor default')} "
+                    f"with {max(0, len(result.get('models') or []) - 1)} fallback(s)"
+                )
+            else:
+                text = router.render(result)
         if not args.json and args.func is cmd_skill:
             if args.action == "build":
                 text = f"built {result.get('count', 0)} stage skills under {result.get('root')}"
@@ -2090,6 +2121,8 @@ def main() -> int:
         if args.func is cmd_brownfield and not result.get("ok"):
             return 2
         if args.func is cmd_skill and args.action in ("validate", "eval") and not result.get("ok"):
+            return 2
+        if args.func is cmd_router and args.action == "route" and not result.get("ok"):
             return 2
         return 0
 

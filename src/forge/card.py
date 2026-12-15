@@ -5,7 +5,7 @@ import textwrap
 from pathlib import Path
 from typing import Any
 
-from . import browser, policy, security, supply_chain
+from . import browser, policy, router, security, supply_chain
 from . import evidence as evidence_store
 from .artifacts import audit as artifact_audit
 from .artifacts import specs_for
@@ -357,6 +357,23 @@ def build(
     stage = stage_def(step["stage"])
     candidate = evidence_store.candidate(project, stage.id)
     settings = settings or {}
+    budget_state = router.budget(project, step.get("stage"))
+    try:
+        routed = router.route(project, str(step.get("kind") or "implementation"), step.get("stage"))
+    except ForgeError as exc:
+        routed = {"ok": False, "reason": str(exc), "primary": None, "budget": budget_state}
+    primary_model = routed.get("primary") or {}
+    token_caps = [
+        value
+        for value in (
+            (budget_state.get("step") or {}).get("token_limit"),
+            (budget_state.get("attempt") or {}).get("token_limit"),
+        )
+        if value is not None
+    ]
+    cost_preview = None
+    if primary_model.get("cost_per_1k") is not None and token_caps:
+        cost_preview = round(float(primary_model["cost_per_1k"]) * min(token_caps) / 1000, 6)
     tree = working_tree(project)
     planned = _planned(project, step)
     artifact_paths = [
@@ -415,12 +432,26 @@ def build(
         "evidence": _evidence(project, step),
         "policy": _policy(project, step),
         "budget": {
-            "tracked": False,
+            "tracked": bool(budget_state.get("limits")) or bool(routed.get("configured")),
             "executor": settings.get("executor"),
             "repair_attempts": settings.get("repair_attempts"),
             "workers": settings.get("workers"),
             "spend": settings.get("spend"),
-            "note": "Token, cost and elapsed-time budgets are not tracked yet.",
+            "model": (routed.get("primary") or {}).get("selector"),
+            "route": routed.get("kind"),
+            "fallback": routed.get("fallback"),
+            "project_remaining": (budget_state.get("project") or {}).get("cost_remaining"),
+            "stage_remaining": (budget_state.get("stage") or {}).get("cost_remaining"),
+            "cost_per_1k": primary_model.get("cost_per_1k"),
+            "step_limit": budget_state.get("step"),
+            "attempt_limit": budget_state.get("attempt"),
+            "cost_preview": cost_preview,
+            "allowed": budget_state.get("allowed", True),
+            "note": (
+                "Model and remaining budget are selected by the router."
+                if routed.get("configured")
+                else "No router config; the executor default model is used and budgets are unset."
+            ),
         },
         "approval": {
             "required": True,
@@ -522,12 +553,16 @@ def render(card: dict[str, Any]) -> str:
         )
     )
     budget = card["budget"]
+    routed_model = budget.get("model") or "executor default"
+    remaining = budget.get("stage_remaining")
+    preview = budget.get("cost_preview")
+    preview_text = f" · cost preview {preview}" if preview is not None else ""
     lines.extend(
         _wrap(
             "BUDGET",
-            "not tracked · "
-            f"executor {budget.get('executor')} · repair attempts {budget.get('repair_attempts')}"
-            f" · spend {budget.get('spend')}",
+            f"model {routed_model} · remaining {remaining if remaining is not None else 'unset'}"
+            f"{preview_text} · executor {budget.get('executor')} · repair attempts "
+            f"{budget.get('repair_attempts')} · spend {budget.get('spend')}",
         )
     )
     approval = card["approval"]

@@ -327,6 +327,10 @@ forge policy <project> --kind research
 - Stage skills package every lifecycle playbook as a portable `SKILL.md` with declared tools, gate,
   artifacts and handoff. `forge skill validate` checks structure and coverage; `forge skill eval`
   checks the skill set against the five golden projects and records the report under `.forge/skills`.
+- Model routing selects a model by task and risk tier, blocks project or stage budget exhaustion,
+  enforces step cost/token limits after an attempt, caps the timeout from step minutes, and follows
+  the configured fallback order with `--model` on the executor. Verification requires the review
+  tier. The decision card shows the selected model and remaining budget.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -384,7 +388,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 183 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 190 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

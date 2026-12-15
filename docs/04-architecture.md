@@ -552,7 +552,20 @@ the five golden projects and writes `.forge/skills/evaluation.json`. `list` repo
 the latest evaluation. Skills are portable process knowledge; they do not replace approvals, gates,
 evidence or policy.
 
-## 4.24 Package runtime shape
+## 4.24 Model routing and budgets
+
+`src/forge/router.py` reads `router.json` or `.forge/router.json`. Models declare a provider,
+model id, capability tier (`fast`, `standard`, `review`) and optional cost. Task routes list models
+in preference order and may set a minimum tier; risk can raise the requirement. Verification
+requires the review tier so a cheaper model cannot approve a critical gate.
+
+Project and stage cost/token budgets are checked before a route is returned. Step and attempt cost/token
+budgets are enforced after each attempt against captured cost and tokens, and their minutes values cap the
+executor timeout. `agent.run_prompt` passes `--model provider/model`, records each attempt's model,
+and follows the fallback order only when enabled. `forge router status|route|budget` and the
+decision card expose routes, remaining budget and a token-cap cost preview.
+
+## 4.25 Package runtime shape
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately.
 No server is required.

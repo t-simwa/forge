@@ -114,6 +114,12 @@ Portfolio tab via `GET /api/portfolio`.
 `forge skill eval --golden-root tests\golden` checks full stage coverage against the golden suite.
 Skills are portable instructions and do not replace approvals, evidence or gates.
 
+Model routes live in `router.json` or `.forge/router.json`. `forge router status` shows models,
+tasks and remaining budget; `forge router route --kind implementation` shows the selected model
+and fallbacks. The executor passes the selected model and retries fallback models when enabled.
+Project and stage budgets block a route when exhausted, and step or attempt cost/token overruns fail the
+attempt. Verification always requires the review tier.
+
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 `forge review diff` shows the real working-tree patch and `forge review evidence` shows the artifact,

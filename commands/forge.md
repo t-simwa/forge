@@ -666,6 +666,41 @@ every stage artifact key, non-empty metadata and fewer than 500 lines, and rejec
 Evaluation checks the skill set against the five golden projects and records
 `.forge/skills/evaluation.json`. Skills are portable instructions, not a replacement for the gate.
 
+## Step 7j — Model routing and budgets
+
+Declare models and task routes in `router.json` or `.forge/router.json`:
+
+```json
+{
+  "models": {
+    "fast": {"provider": "test", "model": "fast", "tier": "fast", "cost_per_1k": 0.1},
+    "standard": {"provider": "test", "model": "standard", "tier": "standard", "cost_per_1k": 1.0},
+    "reviewer": {"provider": "test", "model": "reviewer", "tier": "review", "cost_per_1k": 2.0}
+  },
+  "tasks": {
+    "research": ["fast", "standard"],
+    "implementation": ["standard", "reviewer"],
+    "verification": ["reviewer"],
+    "artifacts": {"models": ["standard"], "min_tier": "standard"}
+  },
+  "budgets": {
+    "project": {"cost": 10, "tokens": 100000},
+    "stage": {"cost": 5, "tokens": 50000},
+    "step": {"cost": 1, "tokens": 10000, "minutes": 5},
+    "attempt": {"cost": 0.75, "tokens": 8000, "minutes": 3}
+  },
+  "fallback": true
+}
+```
+
+The router filters models by the task's minimum tier and optional risk tier, so verification cannot
+fall to a cheaper model. If project or stage budget is exhausted, the route is blocked before an
+attempt. Step and attempt cost/token budgets are enforced after an attempt, and their minutes limits
+cap the executor timeout. The executor passes `--model provider/model` and retries the fallback
+order only when `fallback` is true. `forge router status|route|budget` exposes the route and
+remaining budget, and the decision card shows the selected model, remaining stage budget and a cost
+preview from the token cap.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:
