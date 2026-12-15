@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "stage": "production",
+  "name": "Production readiness",
+  "purpose": "Prove safe operation, observability and recovery.",
+  "gate": "G13",
+  "queries": [
+    "production readiness",
+    "observability"
+  ],
+  "artifacts": [
+    {
+      "key": "production-readiness",
+      "title": "Production Readiness Review",
+      "kind": "markdown",
+      "sections": [
+        "SLOs",
+        "Observability",
+        "Backup",
+        "Rollback",
+        "Operations"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

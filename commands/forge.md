@@ -647,6 +647,25 @@ list under `defects`, or a numeric `escaped`, `count` or `total`. Missing eviden
 `not_recorded` and is excluded from the portfolio total rather than treated as zero. The inspector
 adds a Portfolio tab backed by `GET /api/portfolio`.
 
+## Step 7i — Stage skills
+
+Forge ships its stage playbooks in the Agent Skills format so the process can travel across
+skill-aware hosts. Build them from the lifecycle and artifact contracts:
+
+```powershell
+forge skill build --output skills --force
+forge skill validate --path skills
+forge skill eval --path skills --golden-root tests\golden
+forge skill list --path skills
+```
+
+Every stage gets `skills/<stage>/SKILL.md` with YAML metadata (`name`, `description`,
+`allowed-tools`), a machine-readable `references/stage.json`, and sections for when to use it, inputs, required artifacts, process, gate rules,
+commands, evidence and handoff. The validator requires all lifecycle stages, the declared gate,
+every stage artifact key, non-empty metadata and fewer than 500 lines, and rejects placeholders.
+Evaluation checks the skill set against the five golden projects and records
+`.forge/skills/evaluation.json`. Skills are portable instructions, not a replacement for the gate.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:

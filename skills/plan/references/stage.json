@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "stage": "plan",
+  "name": "Delivery plan and backlog",
+  "purpose": "Decompose work into reviewable waves.",
+  "gate": "G10",
+  "queries": [
+    "delivery planning",
+    "task decomposition"
+  ],
+  "artifacts": [
+    {
+      "key": "delivery-plan",
+      "title": "Delivery Plan",
+      "kind": "markdown",
+      "sections": [
+        "Waves",
+        "Tasks",
+        "Test Strategy",
+        "Risks",
+        "Evidence"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    },
+    {
+      "key": "backlog",
+      "title": "Backlog",
+      "kind": "csv",
+      "profiles": [
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

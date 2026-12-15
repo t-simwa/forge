@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "stage": "users",
+  "name": "Users, jobs and domain evidence",
+  "purpose": "Understand users, jobs and domain constraints.",
+  "gate": "G2",
+  "queries": [
+    "user research",
+    "jobs to be done",
+    "domain workflow"
+  ],
+  "artifacts": [
+    {
+      "key": "user-research",
+      "title": "Users, Jobs and Domain Evidence",
+      "kind": "markdown",
+      "sections": [
+        "Personas",
+        "Jobs to be Done",
+        "Journey",
+        "Assumptions",
+        "Sources"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

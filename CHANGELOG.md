@@ -18,6 +18,13 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Stage skills: `src/forge/skills.py` and `forge skill` generate one portable Agent Skill per
+  lifecycle stage under `skills/<stage>/SKILL.md`. Each skill declares `name`, `description` and
+  `allowed-tools`, documents the stage purpose, gate, required artifacts, research queries,
+  process, commands, evidence and handoff, and stays under 500 lines. `forge skill validate`
+  checks every stage, frontmatter, gate and artifact coverage, placeholders and the line limit.
+  `forge skill eval` cross-checks skill coverage against the five golden projects and writes
+  `.forge/skills/evaluation.json`.
 - Portfolio dashboard: `telemetry.portfolio` aggregates stage duration, cost, runs, attempts, tokens and
   recorded escaped defects across registered projects. `forge portfolio` renders a text comparison and
   `GET /api/portfolio` feeds a new Portfolio tab in the inspector. Escaped defects are recorded from

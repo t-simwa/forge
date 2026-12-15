@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "stage": "release",
+  "name": "Release and migration",
+  "purpose": "Ship the exact verified artifact.",
+  "gate": "G14",
+  "queries": [
+    "release engineering",
+    "migration rollback"
+  ],
+  "artifacts": [
+    {
+      "key": "release-notes",
+      "title": "Release Notes",
+      "kind": "markdown",
+      "sections": [
+        "Version",
+        "Changes",
+        "Migration",
+        "Rollback",
+        "Artifact Digest"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    },
+    {
+      "key": "sbom",
+      "title": "CycloneDX SBOM",
+      "kind": "cyclonedx",
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "stage": "security",
+  "name": "Security, privacy and compliance",
+  "purpose": "Make trust boundaries and obligations explicit.",
+  "gate": "G8",
+  "queries": [
+    "threat modelling",
+    "privacy compliance"
+  ],
+  "artifacts": [
+    {
+      "key": "threat-model",
+      "title": "Threat Model",
+      "kind": "markdown",
+      "sections": [
+        "Trust Boundaries",
+        "STRIDE",
+        "Controls",
+        "ASVS",
+        "Residual Risk"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

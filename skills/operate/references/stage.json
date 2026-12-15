@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "stage": "operate",
+  "name": "Operate, learn and evolve",
+  "purpose": "Run, measure and feed evidence back.",
+  "gate": "G15",
+  "queries": [
+    "operations",
+    "incident review"
+  ],
+  "artifacts": [
+    {
+      "key": "operations-review",
+      "title": "Operations Review",
+      "kind": "markdown",
+      "sections": [
+        "Metrics",
+        "Incidents",
+        "Feedback",
+        "Backlog",
+        "Next Review"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "stage": "intake",
+  "name": "Intake and framing",
+  "purpose": "Bound the project and preserve provenance.",
+  "gate": "G0",
+  "queries": [
+    "problem framing",
+    "software product feasibility"
+  ],
+  "artifacts": [
+    {
+      "key": "project-brief",
+      "title": "Project Brief",
+      "kind": "markdown",
+      "sections": [
+        "Problem",
+        "Scope",
+        "Non-goals",
+        "Sources"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

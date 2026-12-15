@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "stage": "feasibility",
+  "name": "Feasibility and constraints",
+  "purpose": "Test technical, operational, legal and economic feasibility.",
+  "gate": "G3",
+  "queries": [
+    "technical feasibility",
+    "regulatory constraints"
+  ],
+  "artifacts": [
+    {
+      "key": "feasibility-report",
+      "title": "Feasibility and Constraints",
+      "kind": "markdown",
+      "sections": [
+        "Technical",
+        "Legal",
+        "Economic",
+        "Risks",
+        "Recommendation"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

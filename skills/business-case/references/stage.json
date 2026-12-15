@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "stage": "business-case",
+  "name": "Business case and success metrics",
+  "purpose": "Define value, cost and measurement.",
+  "gate": "G4",
+  "queries": [
+    "unit economics",
+    "success metrics"
+  ],
+  "artifacts": [
+    {
+      "key": "business-case",
+      "title": "Business Case",
+      "kind": "markdown",
+      "sections": [
+        "Value",
+        "Costs",
+        "Metrics",
+        "Kill Criteria",
+        "Assumptions"
+      ],
+      "profiles": [
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

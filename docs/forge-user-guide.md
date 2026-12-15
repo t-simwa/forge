@@ -109,6 +109,11 @@ duration and recorded escaped defects. Add defects from `.forge/defects.json`; m
 shown as not recorded and excluded from totals. The inspector adds the same data under the
 Portfolio tab via `GET /api/portfolio`.
 
+`forge skill build --output skills` writes a portable `SKILL.md` for every lifecycle stage.
+`forge skill validate` checks metadata, gates, artifacts, placeholders and the 500-line limit;
+`forge skill eval --golden-root tests\golden` checks full stage coverage against the golden suite.
+Skills are portable instructions and do not replace approvals, evidence or gates.
+
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 `forge review diff` shows the real working-tree patch and `forge review evidence` shows the artifact,

@@ -20,6 +20,7 @@ from . import (
     github,
     performance,
     policy,
+    skills,
     stacks,
     supply_chain,
     telemetry,
@@ -910,6 +911,19 @@ def cmd_telemetry(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     )
 
 
+def cmd_skill(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    root = Path(args.path) if args.path else Path(args.output) if args.output else None
+    if args.action == "build":
+        return skills.build(root, args.force)
+    if args.action == "eval":
+        return skills.evaluate(root, args.golden_root)
+    if args.action == "list":
+        return {"ok": True, **skills.status(root)}
+    if args.action == "validate":
+        return skills.validate(root)
+    raise ForgeError("skill action must be build, validate, eval or list", "skill_action")
+
+
 def cmd_portfolio(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     projects = []
     for row in list_projects(config, args.all):
@@ -1736,6 +1750,14 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--limit", type=int, default=50)
     x.set_defaults(func=cmd_telemetry)
 
+    x = sub.add_parser("skill")
+    x.add_argument("action", choices=["build", "validate", "eval", "list"])
+    x.add_argument("--path")
+    x.add_argument("--output")
+    x.add_argument("--golden-root")
+    x.add_argument("--force", action="store_true")
+    x.set_defaults(func=cmd_skill)
+
     x = sub.add_parser("portfolio")
     x.add_argument("--all", action="store_true", help="include archived projects")
     x.set_defaults(func=cmd_portfolio)
@@ -2031,6 +2053,21 @@ def main() -> int:
             text = telemetry.render(result)
         if not args.json and args.func is cmd_portfolio:
             text = telemetry.render_portfolio(result)
+        if not args.json and args.func is cmd_skill:
+            if args.action == "build":
+                text = f"built {result.get('count', 0)} stage skills under {result.get('root')}"
+            elif args.action == "eval":
+                totals = result.get("totals") or {}
+                text = (
+                    f"skill evaluation: {totals.get('skills', 0)}/{totals.get('stages', 0)} skills, "
+                    f"{totals.get('golden_cases', 0)} golden cases - "
+                    f"{'passed' if result.get('ok') else 'failed'}"
+                )
+            else:
+                text = (
+                    f"{result.get('count', 0)} stage skills under {result.get('root')} - "
+                    f"{'valid' if result.get('ok') else 'invalid'}"
+                )
         if not args.json and args.func is cmd_eval:
             if args.eval_action == "list":
                 text = f"{result.get('count', 0)} golden cases under {result.get('root')}"
@@ -2051,6 +2088,8 @@ def main() -> int:
         if args.func is cmd_context and args.action == "impact" and not result.get("ok"):
             return 2
         if args.func is cmd_brownfield and not result.get("ok"):
+            return 2
+        if args.func is cmd_skill and args.action in ("validate", "eval") and not result.get("ok"):
             return 2
         return 0
 

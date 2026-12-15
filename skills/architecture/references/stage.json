@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "stage": "architecture",
+  "name": "Domain model and architecture",
+  "purpose": "Define boundaries, data, interfaces and failure modes.",
+  "gate": "G7",
+  "queries": [
+    "software architecture",
+    "domain model"
+  ],
+  "artifacts": [
+    {
+      "key": "architecture-doc",
+      "title": "Architecture Document",
+      "kind": "markdown",
+      "sections": [
+        "Context",
+        "Containers",
+        "Components",
+        "Decisions",
+        "Quality Attributes"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    },
+    {
+      "key": "adr",
+      "title": "Architecture Decision Record",
+      "kind": "markdown",
+      "sections": [
+        "Context",
+        "Decision",
+        "Alternatives",
+        "Consequences"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

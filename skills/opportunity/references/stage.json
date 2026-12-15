@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "stage": "opportunity",
+  "name": "Opportunity and market research",
+  "purpose": "Establish whether the problem is real and worth solving.",
+  "gate": "G1",
+  "queries": [
+    "market demand",
+    "competitor landscape",
+    "pricing"
+  ],
+  "artifacts": [
+    {
+      "key": "market-research",
+      "title": "Market and Opportunity Research",
+      "kind": "markdown",
+      "sections": [
+        "Market",
+        "Competitors",
+        "Evidence",
+        "Recommendation",
+        "Sources"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    },
+    {
+      "key": "competitor-matrix",
+      "title": "Competitor Matrix",
+      "kind": "csv",
+      "profiles": [
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

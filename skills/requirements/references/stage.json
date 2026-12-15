@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "stage": "requirements",
+  "name": "Requirements and acceptance properties",
+  "purpose": "Convert intent into a testable specification.",
+  "gate": "G6",
+  "queries": [
+    "functional requirements",
+    "correctness properties"
+  ],
+  "artifacts": [
+    {
+      "key": "requirements-spec",
+      "title": "Requirements Specification",
+      "kind": "markdown",
+      "sections": [
+        "Scope",
+        "EARS Requirements",
+        "Properties",
+        "Acceptance",
+        "Traceability"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    },
+    {
+      "key": "spec",
+      "title": "Machine-readable Spec",
+      "kind": "json",
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

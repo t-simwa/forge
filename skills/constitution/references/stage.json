@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "stage": "constitution",
+  "name": "Product constitution",
+  "purpose": "Set quality, security, privacy and engineering standards.",
+  "gate": "G5",
+  "queries": [
+    "engineering standards",
+    "quality attributes"
+  ],
+  "artifacts": [
+    {
+      "key": "constitution",
+      "title": "Product Constitution",
+      "kind": "markdown",
+      "sections": [
+        "Principles",
+        "Quality Attributes",
+        "Security",
+        "Definition of Done"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

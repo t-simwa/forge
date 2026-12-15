@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "stage": "data",
+  "name": "Data and integration design",
+  "purpose": "Define persistence, migrations and integration contracts.",
+  "gate": "G9",
+  "queries": [
+    "database schema",
+    "idempotency integration"
+  ],
+  "artifacts": [
+    {
+      "key": "data-design",
+      "title": "Data and Integration Design",
+      "kind": "markdown",
+      "sections": [
+        "Entities",
+        "ERD",
+        "Migrations",
+        "Idempotency",
+        "Interfaces"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    },
+    {
+      "key": "openapi",
+      "title": "OpenAPI Contract",
+      "kind": "openapi",
+      "profiles": [
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

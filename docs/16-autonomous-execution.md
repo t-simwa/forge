@@ -324,6 +324,9 @@ forge policy <project> --kind research
 - Portfolio metrics aggregate registered projects without changing their state. Stage duration,
   total cost, runs and recorded escaped defects are compared by `forge portfolio` and the
   inspector Portfolio tab; missing defect evidence is excluded rather than treated as zero.
+- Stage skills package every lifecycle playbook as a portable `SKILL.md` with declared tools, gate,
+  artifacts and handoff. `forge skill validate` checks structure and coverage; `forge skill eval`
+  checks the skill set against the five golden projects and records the report under `.forge/skills`.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -381,7 +384,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 178 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 183 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

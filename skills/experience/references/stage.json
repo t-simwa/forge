@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "stage": "experience",
+  "name": "Experience and service design",
+  "purpose": "Design the end-to-end journey, interface states and human service handoffs.",
+  "gate": "G2.5",
+  "queries": [
+    "user journey",
+    "service blueprint",
+    "accessibility",
+    "usability testing"
+  ],
+  "artifacts": [
+    {
+      "key": "experience-design",
+      "title": "Experience and Service Design",
+      "kind": "ux",
+      "sections": [
+        "Primary Journey",
+        "Information Architecture",
+        "Interface States",
+        "Accessibility",
+        "Usability Evidence",
+        "Service Blueprint",
+        "Sources"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}

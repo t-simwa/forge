@@ -539,7 +539,20 @@ Escaped defects are read from `.forge/defects.json` as a list, a `defects` list,
 serves `GET /api/portfolio` and adds a Portfolio tab. The dashboard is read-only and does not change
 the active project.
 
-## 4.23 Package runtime shape
+## 4.23 Stage skills
+
+`src/forge/skills.py` generates a portable Agent Skill for every lifecycle stage under
+`skills/<stage>/SKILL.md`. Each file has YAML `name`, `description` and `allowed-tools`, a
+`references/stage.json` contract, and documents the stage purpose, gate, required artifacts, research queries, process, commands,
+evidence and handoff. Generated skills are under 500 lines and contain no project-specific state.
+
+`forge skill build` writes the set, `validate` checks all stage directories, frontmatter, gate and
+artifact coverage, placeholders and the line limit, and `eval` checks full stage coverage against
+the five golden projects and writes `.forge/skills/evaluation.json`. `list` reports validation and
+the latest evaluation. Skills are portable process knowledge; they do not replace approvals, gates,
+evidence or policy.
+
+## 4.24 Package runtime shape
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately.
 No server is required.

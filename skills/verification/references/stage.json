@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "stage": "verification",
+  "name": "Verification and evaluation",
+  "purpose": "Prove the product meets the specification.",
+  "gate": "G12",
+  "queries": [
+    "test strategy",
+    "acceptance testing"
+  ],
+  "artifacts": [
+    {
+      "key": "verification-report",
+      "title": "Verification Report",
+      "kind": "markdown",
+      "sections": [
+        "Scope",
+        "Tests",
+        "Results",
+        "Defects",
+        "Acceptance"
+      ],
+      "profiles": [
+        "brownfield",
+        "product",
+        "regulated"
+      ]
+    },
+    {
+      "key": "junit",
+      "title": "JUnit Results",
+      "kind": "junit",
+      "profiles": [
+        "product",
+        "regulated"
+      ]
+    }
+  ],
+  "mandatory": true
+}
