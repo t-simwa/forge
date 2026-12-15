@@ -690,6 +690,17 @@ def gate_ready(project: dict[str, Any], stage: str) -> dict[str, Any]:
     except ForgeError as exc:
         result["ok"] = False
         blockers.append(f"extension configuration is invalid: {exc}")
+    try:
+        from .brownfield import audit as brownfield_audit
+
+        brownfield = brownfield_audit(project, stage)
+        result["brownfield"] = brownfield
+        if not brownfield["ok"]:
+            result["ok"] = False
+            blockers.extend(brownfield["blockers"])
+    except ForgeError as exc:
+        result["ok"] = False
+        blockers.append(f"brownfield configuration is invalid: {exc}")
     if blockers:
         result["blockers"] = blockers
     return result

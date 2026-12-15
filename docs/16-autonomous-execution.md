@@ -29,7 +29,7 @@ Forge computes the next step for the current stage:
 | `questions` | Agent/user researches recommendations; the user answers. |
 | `implementation` | Task graph executes each task in an isolated worktree through red, green, review, commit and merge. |
 | `artifacts` | Agent writes every required artifact; Forge validates, versions and approves. |
-| `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; a real browser journey runs when an app is detected, WCAG 2.2 AA accessibility is audited on that journey, a smoke load test enforces p95 and error-rate budgets, declared architecture invariants are checked against the code graph, contract specifications are validated against the running service, and mutation testing runs for declared critical modules. Critical findings, a failed journey, blocking accessibility violations, a performance budget breach, an invariant violation, contract drift or a mutation score below threshold block. |
+| `verification` | A separate verifier reviews the spec, code, tests and evidence in a read-only copy; a real browser journey runs when an app is detected, WCAG 2.2 AA accessibility is audited on that journey, a smoke load test enforces p95 and error-rate budgets, declared architecture invariants are checked against the code graph, contract specifications are validated against the running service, and mutation testing runs for declared critical modules. Critical findings, a failed journey, blocking accessibility violations, a performance budget breach, an invariant violation, contract drift, a mutation score below threshold or missing/failed brownfield compatibility evidence block. |
 | `repository` | Git init, private GitHub repo bootstrap, PR-only ruleset, secret scanning and Dependabot. |
 | `ci` | Stack-aware workflow, Dockerfile and ignore files; commit on a review branch, open a pull request and wait for approval plus green `verify`. |
 | `supply-chain` | Generate and record the CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the current commit; verify artifact hashes. |
@@ -317,6 +317,10 @@ forge policy <project> --kind research
   relevant stage gates without core edits. Gate weakening, requirement-dropping upgrades, missing
   dependencies and modified manifests are rejected; removal requires an explicit `--force`.
   Optional HMAC signatures use `FORGE_EXTENSION_KEY`.
+- Brownfield mode captures a passing baseline before changes, maps changed files and reverse
+  dependents to risk, preserves baseline test digests, reruns the suite, checks contracts and records
+  compatibility evidence. Baseline and risk are required from build and compatibility from
+  verification onward; missing or failed evidence blocks the gate and independent verification.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -374,7 +378,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 165 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 174 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

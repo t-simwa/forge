@@ -81,10 +81,11 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
     <div><b>Prepared for</b><br>Ted Simwa</div>
     <div><b>Version</b><br>1.1</div>
     <div><b>Scope</b><br>Architecture, autonomy, identity, evaluation, security, delivery, operations and Kilo UX</div>
-    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 14 December checkpoint: 165 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract, accessibility, performance, deployment/rollback rehearsal, remote deployment adapters and the extension/preset/overlay catalog</div>
+    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 14 December checkpoint: 174 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract, accessibility, performance, deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog and brownfield compatibility mode</div>
   </div>
   <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit; 12 December adds golden evaluation, the experience/service-design stage, architecture invariants, the context plane and task-level test-impact selection; 13–14 December adds mutation testing, contract testing, the accessibility gate, the performance
-gate, deployment/rollback rehearsal, remote deployment adapters and the extension/preset/overlay catalog.</div>
+gate, deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog and brownfield
+compatibility mode.</div>
 </section>
 <main>
 <section class="toc">
@@ -164,13 +165,13 @@ gate, deployment/rollback rehearsal, remote deployment adapters and the extensio
 </tr>
 <tr>
 <td>Implementation status</td>
-<td>F-01 through F-23 delivered. Trajectory evaluation and external observability remain open.</td>
+<td>F-01 through F-24 delivered. Trajectory evaluation and external observability remain open.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="sec-impl">Implementation status — 14 December 2026</h2>
 <p>This addendum records what has been implemented since the 9 December 2026 review. It preserves the original audit as the baseline and adds the checkpoint that matters for the decision: which P0 controls now exist, how they are enforced, and what is still open.</p>
-<blockquote><strong>Checkpoint.</strong> F-01 through F-23 are implemented; F-01 through F-22 are on <code>main</code>, and F-23 is committed in this release. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 165 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, the browser journey is audited against WCAG 2.2 AA, a deterministic smoke load test enforces p95 and error-rate budgets, the deploy step rehearses migration, health, smoke and rollback to the previous release image, approved remote deployments run through command or webhook adapters with a mandatory health check, and declarative presets, extensions and overlays add gate requirements without core edits. This is a material improvement, not a v1.0 declaration: trajectory evaluation and external observability export remain open.</blockquote>
+<blockquote><strong>Checkpoint.</strong> F-01 through F-24 are implemented; F-01 through F-23 are on <code>main</code>, and F-24 is committed in this change. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 174 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, the browser journey is audited against WCAG 2.2 AA, a deterministic smoke load test enforces p95 and error-rate budgets, the deploy step rehearses migration, health, smoke and rollback to the previous release image, approved remote deployments run through command or webhook adapters with a mandatory health check, declarative presets, extensions and overlays add gate requirements without core edits, and brownfield mode proves a preserved baseline, risk map and compatibility evidence. This is a material improvement, not a v1.0 declaration: trajectory evaluation and external observability export remain open.</blockquote>
 <h3>Checkpoint summary</h3>
 <table class="checkpoint">
 <thead>
@@ -344,6 +345,13 @@ gate, deployment/rollback rehearsal, remote deployment adapters and the extensio
 <td><code>src/forge/extensions.py</code>, <code>artifacts.py</code>, <code>cli.py</code>; validated local catalog, preset/extension/workflow/overlay/bundle composition, additive gate requirements, digest-bound installs, HMAC signatures, dependency checks and hard gate-weakening blocks</td>
 <td><code>tests/test_extensions.py</code>; install and audit, gate weakening, requirement-dropping upgrade, dependency and forced removal, overlay composition, signatures, catalog errors, gate integration and CLI persistence</td>
 </tr>
+<tr>
+<td>F-24</td>
+<td>Brownfield baseline and compatibility</td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/brownfield.py</code>, <code>lifecycle.py</code>, <code>context.py</code>, <code>verification.py</code>, <code>artifacts.py</code>; baseline test capture, risk map with reverse dependents, baseline test preservation, full rerun, contract compatibility, gate requirements and evidence</td>
+<td><code>tests/test_brownfield.py</code>; baseline counts and hashes, risk classification, compatibility pass, test drift and override, gate blockers, failed baseline and CLI persistence</td>
+</tr>
 </tbody>
 </table>
 <h3>F-01 — Gates are bound to evidence packets</h3>
@@ -370,7 +378,7 @@ gate, deployment/rollback rehearsal, remote deployment adapters and the extensio
 <p><code>attestation.json</code> is an in-toto Statement v1 that binds the commit, tree hash, SBOM, JUnit report, coverage and every artifact hash through the <code>https://slsa.dev/provenance/v1</code> predicate. It is unsigned by default and reports <code>signed: false</code>; when <code>FORGE_COSIGN_KEY</code> is configured and <code>cosign</code> is installed, the statement is signed and the bundle is recorded. <code>release-manifest.json</code> stores the hashes used for verification.</p>
 <p>Artifacts are written under <code>.forge/release/evidence/</code> and recorded in state. <code>forge supply-chain &lt;project&gt; --stage release --record</code> generates and records; <code>--verify</code> re-hashes the artifacts and rejects a missing, tampered or stale record. The release gate requires current evidence for <code>pass</code> and <code>conditional</code>, so a waiver is the only bypass. The autonomy runbook runs <code>supply-chain</code> immediately before <code>publish</code>, and <code>github.publish</code> attaches the artifacts to the GitHub release. This closes the release-proof half of A-07 and A-12 and removes the hand-written SBOM and JUnit gap described in section 22.</p>
 <h3>F-09 — Real browser verification</h3>
-<p><code>src/forge/browser.py</code> runs a real headless browser journey against the app. <code>stacks.browser_plan</code> detects Vite (port 5173, strict port), Next (port 3000), a generic Node <code>dev</code> or <code>start</code> script, Django (<code>runserver 127.0.0.1:8000</code>) and a static <code>index.html</code> (<code>python -m http.server 4173</code>). The plan can be overridden with <code>--url</code>, <code>--start-command</code>, <code>--journey</code>, <code>--timeout</code> and <code>--no-start</code>; the browser channel defaults to <code>msedge</code>, then <code>chrome</code>, then Playwright Chromium, and can be pinned with <code>FORGE_BROWSER_CHANNEL</code>.</p>
+<p><code>src/forge/browser.py</code> runs a real headless browser journey against the app. <code>stacks.browser_plan</code> detects Vite (port 5174, strict port), Next (port 3000), a generic Node <code>dev</code> or <code>start</code> script, Django (<code>runserver 127.0.0.1:8000</code>) and a static <code>index.html</code> (<code>python -m http.server 4174</code>). The plan can be overridden with <code>--url</code>, <code>--start-command</code>, <code>--journey</code>, <code>--timeout</code> and <code>--no-start</code>; the browser channel defaults to <code>msedge</code>, then <code>chrome</code>, then Playwright Chromium, and can be pinned with <code>FORGE_BROWSER_CHANNEL</code>.</p>
 <p>A journey is declarative JSON. The smoke default opens <code>/</code>, waits for <code>body</code> and captures a screenshot. Supported steps are <code>goto</code>, <code>fill</code>, <code>click</code>, <code>press</code>, <code>expect_text</code>, <code>expect_selector</code>, <code>screenshot</code> and <code>wait_ms</code>. Every run writes <code>trace.zip</code>, <code>console.json</code>, <code>accessibility.json</code> and a screenshot under <code>.forge/browser/&lt;stage&gt;/</code>. Console errors other than a missing favicon fail the journey, and a page error fails it too.</p>
 <p><code>forge browser &lt;project&gt; --stage &lt;stage&gt; --record</code> runs and records the result as evidence. The build verification path runs the browser automatically, records it, and <code>verification.validate_result</code> now blocks when the journey fails. A failed journey therefore blocks the gate, while a project with no runnable app records <code>skipped</code> rather than a false pass. This closes F-09 and the acceptance criterion that the primary journey runs against the app with trace, console and accessibility evidence recorded.</p>
 <h3>F-10 — Approval card</h3>
@@ -488,27 +496,44 @@ are rejected. The composed settings are exposed but cannot alter core gates. HMA
 <p><code>tests/test_extensions.py</code> covers install and audit enforcement, gate weakening, requirement-dropping
 upgrades, dependencies and forced removal, preset/overlay composition, signatures and tamper detection, catalog
 errors, gate integration and CLI persistence.</p>
+<h3>F-24 — Brownfield baseline and compatibility</h3>
+<p><code>src/forge/brownfield.py</code> adds a real brownfield path for existing repositories. The baseline command
+runs the detected or explicit test suite before changes and records exit status, counts, duration, commit, tree
+hash and SHA-256 hashes of every existing test file in <code>.forge/brownfield/baseline.json</code>. The risk map
+uses the context graph and reverse dependents to label changed files low, medium, high or critical, with security,
+data, migration and public-interface paths treated as critical.</p>
+<p>Compatibility checks refuse missing baseline tests, changed baseline tests unless <code>--allow-test-change</code>
+is explicit, a lower passing-test count, a failing current suite or API contract drift. The result is written to
+<code>compatibility.json</code> and <code>compatibility.md</code> and can be recorded as <code>brownfield</code>
+evidence. <code>lifecycle.brownfield_requirements</code> requires baseline and risk from build and compatibility from
+verification onward; <code>artifacts.gate_ready</code> and <code>verification.validate_result</code> block when the
+evidence is missing or failing.</p>
+<p><code>tests/test_brownfield.py</code> covers baseline counts and digests, risk classification, a passing
+compatibility check, changed-test detection and explicit override, gate blockers, a failed baseline and CLI
+baseline/risk/check/status persistence.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>
 <li><strong>Security and release evidence are part of the runbook.</strong> <code>toolchain.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>autonomy.py</code>, <code>delivery.py</code> and <code>cli.py</code> were updated so security and supply-chain evidence are stage gates, verifier inputs and recorded evidence sources rather than side commands.</li>
 <li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card, run telemetry, golden evaluation, the experience/service-design stage, architecture invariants, the context plane, affected-test selection, mutation testing, contract testing, the accessibility gate,
-the performance gate, deployment/rollback rehearsal, remote deployment adapters, the extension catalog and the 165-test suite.</li>
+the performance gate, deployment/rollback rehearsal, remote deployment adapters, the extension catalog, brownfield
+compatibility mode and the 174-test suite.</li>
 </ul>
 <h3>What this changes in the audit</h3>
 <p>The original findings remain the correct description of the 9 December baseline, but their status is now mixed:</p>
 <ul>
-<li><strong>Substantially addressed:</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-08, A-09, A-11, A-13, A-14 and A-19.</li>
+<li><strong>Substantially addressed:</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-08, A-09, A-11, A-13, A-14, A-18 and A-19.</li>
 <li><strong>Partially addressed:</strong> A-07, A-10 and A-12. Secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, run/attempt/model/tool telemetry with cost and metrics is recorded locally, and the golden evaluation harness supplies a regression baseline. F-14 adds a code graph plus architecture invariants; F-15 adds symbol and documentation indexes, dependency versions, decision lookup, reverse impact analysis and a durable handoff; F-16 adds affected-test selection and full-suite integration; F-17 adds mutation testing with a threshold on declared critical modules; F-18 adds OpenAPI/AsyncAPI validation against the running service; F-19 adds the WCAG 2.2 AA accessibility gate on the
 primary journey; F-20 adds a deterministic performance smoke test with p95 and error-rate gates; F-21 proves a
 local image starts, passes health and smoke checks, and rolls back to the previous recorded release image; F-22
 adds explicit, artifact-bound command and webhook deployments with mandatory health checks. F-23 adds declarative
-presets, extensions and overlays whose requirements are enforced by stage gates and cannot weaken them. Durable
+presets, extensions and overlays whose requirements are enforced by stage gates and cannot weaken them. F-24 adds
+brownfield baseline tests, a context-backed risk map and compatibility evidence required by brownfield gates. Durable
 cross-session memory, trajectory, hosted rollback and external OpenTelemetry export remain open, and the attestation
 is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
-<li><strong>Still open:</strong> A-15 parallel workers, A-17 tool-led artifacts beyond security, A-18 brownfield and A-20 portfolio state.</li>
+<li><strong>Still open:</strong> A-15 parallel workers, A-17 tool-led artifacts beyond security and A-20 portfolio state.</li>
 </ul>
-<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings, prove a release with real artifacts and commit-bound provenance, rehearse local deployment and rollback, run approved remote deployments through command or webhook adapters with health verification, and add presets, extensions and overlays without core edits while blocking gate weakening. It still cannot demonstrate hosted rollback, environment promotion or trajectory grading, but it now shows a full decision card for every step, records run, attempt, model and tool telemetry with cost, and gates against a five-project golden evaluation baseline, with an explicit experience and service-design stage before solution feasibility.</p>
+<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings, prove a release with real artifacts and commit-bound provenance, rehearse local deployment and rollback, run approved remote deployments through command or webhook adapters with health verification, add presets, extensions and overlays without core edits while blocking gate weakening, and prove brownfield baseline, risk and compatibility evidence. It still cannot demonstrate hosted rollback, environment promotion or trajectory grading, but it now shows a full decision card for every step, records run, attempt, model and tool telemetry with cost, and gates against a five-project golden evaluation baseline, with an explicit experience and service-design stage before solution feasibility.</p>
 <h3>Verification snapshot</h3>
 <table>
 <thead>
@@ -520,7 +545,7 @@ is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
 <tbody>
 <tr>
 <td><code>python -m pytest -q</code></td>
-<td>165 passed</td>
+<td>174 passed</td>
 </tr>
 <tr>
 <td><code>python -m ruff check src tests</code></td>
@@ -1132,8 +1157,9 @@ local image starts, passes health and smoke checks and rolls back to the previou
 explicitly approved remote command and webhook deployments with artifact binding and mandatory health checks;
 hosted rollback and environment promotion remain open. A-19 is substantially addressed by F-23: a validated
 extension/preset/overlay catalog composes new gate requirements without core edits and blocks gate weakening.
-A-08, A-10, A-11, A-15 through A-18 and A-20 remain open. The original findings are retained as the audit baseline
-rather than rewritten.</blockquote>
+A-18 is substantially addressed by F-24: brownfield baseline tests, a reverse-dependency risk map and
+compatibility evidence are captured and enforced by brownfield gates. A-08, A-10, A-11, A-15 through A-17 and A-20
+remain open. The original findings are retained as the audit baseline rather than rewritten.</blockquote>
 <h3>4.3 What this means in practice</h3>
 <p>A typical current run can produce a project that looks complete:</p>
 <ul>
@@ -2128,11 +2154,11 @@ rather than rewritten.</blockquote>
 </tr>
 <tr>
 <td>F-24</td>
-<td>Add brownfield baseline and compatibility mode</td>
-<td><code>lifecycle.py</code>, <code>context.py</code>, <code>verification.py</code></td>
+<td>Add brownfield baseline and compatibility mode <em>(delivered)</em></td>
+<td><code>lifecycle.py</code>, <code>context.py</code>, <code>verification.py</code>, <code>brownfield.py</code> (new)</td>
 <td>4</td>
 <td>Medium</td>
-<td>Baseline tests, risk map and backward-compatibility evidence exist</td>
+<td>Baseline tests, risk map and compatibility evidence are captured and enforced by brownfield gates</td>
 </tr>
 <tr>
 <td>F-25</td>
@@ -2756,7 +2782,7 @@ rather than rewritten.</blockquote>
 <li>F-21 migration/rollback rehearsal (delivered)</li>
 <li>F-22 remote deployment adapters (delivered)</li>
 <li>F-23 extensions/presets/overlays (delivered)</li>
-<li>F-24 brownfield mode</li>
+<li>F-24 brownfield mode (delivered)</li>
 <li>F-25 portfolio dashboard</li>
 <li>F-12 evaluation harness (delivered)</li>
 <li>F-26 skill packaging</li>
@@ -4374,7 +4400,7 @@ forge policy explain &lt;project&gt; --step &lt;id&gt;
 <li>durable execution and deployment proof.</li>
 </ul>
 <p>If Forge implements the v1.1 P0 set, it moves from “a promising step-approved orchestrator” to “a credible software factory.” If it implements only the v1.0 list, it will still produce projects that look complete but cannot prove they are safe, compliant or reproducible.</p>
-<blockquote><strong>Post-review note — 14 December 2026.</strong> The P0 controls now extend through extensions: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry, a five-project hidden-test suite with a strict regression gate, an explicit experience/service-design stage, architecture invariants checked against a deterministic code graph, a local deploy step that proves migration, health, smoke and rollback to the previous release, separately approved command and webhook deployments with artifact-bound approvals and health checks, and a validated extension/preset/overlay catalog that adds gate requirements without core edits and cannot weaken them. The verdict is therefore revised from “all controls missing” to “the trust core, release proof, evaluation baseline, architecture constraints, local deployment proof, remote deployment adapters and the extension catalog exist; hosted rollback, environment promotion, trajectory grading and external observability are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
+<blockquote><strong>Post-review note — 14 December 2026.</strong> The P0 controls now extend through brownfield work: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry, a five-project hidden-test suite with a strict regression gate, an explicit experience/service-design stage, architecture invariants checked against a deterministic code graph, a local deploy step that proves migration, health, smoke and rollback to the previous release, separately approved command and webhook deployments with artifact-bound approvals and health checks, a validated extension/preset/overlay catalog that adds gate requirements without core edits, and brownfield baseline, risk-map and compatibility evidence enforced by gates. The verdict is therefore revised from “all controls missing” to “the trust core, release proof, evaluation baseline, architecture constraints, local deployment proof, remote deployment adapters, the extension catalog and brownfield compatibility exist; hosted rollback, environment promotion, trajectory grading and external observability are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
 <hr />
 <h2 id="sec-32">Appendix A — Forty-repository shortlist</h2>
 <p>The following repositories were screened from the 500-repository landscape and read for relevance to Forge. “Adopt” is a pattern recommendation, not a code-reuse decision.</p>

@@ -83,6 +83,11 @@ pending approval and <code>--action status</code> to inspect environments and re
 <code>forge extension catalog</code>, <code>validate</code>, <code>list</code> and <code>remove</code> manage the set. Gate weakening,
 requirement-dropping upgrades and unforced removal are refused. Sign manifests with
 <code>FORGE_EXTENSION_KEY</code> and use <code>--require-signature</code> when the catalog must be authenticated.</p>
+<p>Brownfield projects start with <code>forge brownfield &lt;project&gt; --action baseline</code> before code changes.
+That records the passing test baseline, counts, commit and test-file hashes. Use <code>risk</code> to map
+changed files and reverse dependents, then <code>check</code> to rerun the suite, detect baseline test drift
+and validate contracts. <code>--record</code> stores compatibility evidence. Brownfield gates require baseline
+and risk from build and compatibility from verification onward.</p>
 <p><code>forge run next</code> prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 <code>forge review diff</code> shows the real working-tree patch and <code>forge review evidence</code> shows the artifact,

@@ -107,6 +107,7 @@ def create_project(
         "deployments": [],
         "deployment_approvals": [],
         "extensions": {"installed": [], "requirements": {}, "settings": {}, "history": []},
+        "brownfield": {},
     }
     root.mkdir(parents=True, exist_ok=True)
     for directory in (

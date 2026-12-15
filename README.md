@@ -49,6 +49,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Deployment rehearsal** | Builds the release image, runs migrations, starts a candidate container, checks health and smoke paths, repeats the checks on the previous release image and records the deployment, rollback proof and image digest. |
 | **Remote deployment** | Runs approved staging or production deployments through a policy-checked command or authenticated webhook adapter, binds a single-use approval to environment, release, commit and artifact digest, requires a health check, and records the deployment result. |
 | **Extensions and presets** | Composes declarative preset, extension, workflow, overlay and bundle manifests from a validated catalog; installs new gate requirements without core edits; detects tampering; supports optional HMAC signatures; and refuses gate weakening or unforced removal. |
+| **Brownfield mode** | Captures a passing baseline, maps changed files and reverse dependents to risk, preserves baseline tests, reruns the suite, checks API contracts, records compatibility evidence and blocks brownfield gates when any evidence is missing. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
@@ -156,13 +157,16 @@ forge supply-chain "Acme Books" --stage release --record
 forge supply-chain "Acme Books" --stage release --verify
 forge browser "Acme Books" --stage build --record
 forge accessibility "Acme Books" --stage build --record
-forge performance "Acme Books" --stage build --url http://127.0.0.1:4173 --record
+forge performance "Acme Books" --stage build --url http://127.0.0.1:4174 --record
 forge deploy "Acme Books" --action approve --environment staging --reviewer <name>
 forge deploy "Acme Books" --action run --environment staging
 forge deploy "Acme Books" --action status
 forge extension catalog
 forge extension install "Acme Books" --source acme.performance
 forge extension list "Acme Books"
+forge brownfield "Acme Books" --action baseline
+forge brownfield "Acme Books" --action risk --changed src/api/orders.py
+forge brownfield "Acme Books" --action check --record
 forge stack "Acme Books" --action baseline
 forge github "Acme Books" --action status
 forge desktop --project "Acme Books"
@@ -229,6 +233,7 @@ public publishing and cloud deployment.
 | `forge performance` | Run a smoke load test against p95 and error-rate budgets; a breach blocks the gate |
 | `forge deploy` | Approve, run, revoke or inspect remote staging and production deployments |
 | `forge extension` | Discover, validate, sign, install, list or remove extension manifests |
+| `forge brownfield` | Capture a baseline, map risk and prove compatibility for an existing project |
 | `forge desktop` | Open the native desktop inspector |
 | `forge research` | Record stage research |
 | `forge recommend` | Record evidence-backed recommendations |
@@ -302,7 +307,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 165 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters and the extension/preset/overlay catalog |
+| Unit and integration tests | 174 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog and brownfield compatibility mode |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

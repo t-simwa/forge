@@ -48,6 +48,7 @@ Date: 2026-12-12
 | Local Docker deployment policy | Implemented | `forge run` deploy step; migration, health, smoke and previous-release rollback rehearsal with deployment records; explicit skip when Docker is absent |
 | Remote deployment adapters | Implemented | `src/forge/deploy.py`, `forge deploy`; command and webhook adapters, single-use environment/artifact approvals, config and artifact invalidation, mandatory health checks and deployment records |
 | Extension system | Implemented | `src/forge/extensions.py`, `forge extension`; validated catalog, preset/extension/workflow/overlay/bundle composition, additive gate requirements, tamper detection, HMAC signatures and gate-weakening blocks |
+| Brownfield mode | Implemented | `src/forge/brownfield.py`, `forge brownfield`; baseline test capture, context-backed risk map, test preservation, full rerun, contract compatibility, gate requirements and evidence |
 | Validation and evidence bridge | Implemented | `src/forge/toolchain.py`, `forge validate` |
 | Security gates | Implemented | `src/forge/security.py`, `forge security`; secret, SAST, SCA, licence and IaC findings in JSON/SARIF; high or critical findings block |
 | Supply-chain evidence | Implemented | `src/forge/supply_chain.py`, `forge supply-chain`; CycloneDX SBOM, JUnit, coverage, in-toto provenance, hash verification, release gate and GitHub asset attachment |
@@ -62,7 +63,7 @@ Date: 2026-12-12
 | Contract testing | Implemented | `src/forge/contract.py`, `forge contract`; OpenAPI 3.x/AsyncAPI 2.x/3.x structural validation, live spec comparison, response probes, report and evidence |
 | Accessibility gate | Implemented | `src/forge/accessibility.py`, `forge accessibility`; WCAG 2.2 AA audit of the primary journey with axe-core or a native fallback, blocking critical impacts, report and evidence |
 | Performance gate | Implemented | `src/forge/performance.py`, `forge performance`; deterministic smoke load test with p95 and error-rate budgets, report and evidence |
-| Test suite | Implemented | 165 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
+| Test suite | Implemented | 174 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, brownfield baseline/risk/compatibility, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
@@ -88,7 +89,7 @@ Date: 2026-12-12
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 165 passed |
+| `python -m pytest` | 174 passed |
 | Full 17-stage synthetic lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |

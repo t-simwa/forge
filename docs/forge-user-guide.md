@@ -98,6 +98,12 @@ Extensions and presets are declarative manifests discovered from `.forge/extensi
 requirement-dropping upgrades and unforced removal are refused. Sign manifests with
 `FORGE_EXTENSION_KEY` and use `--require-signature` when the catalog must be authenticated.
 
+Brownfield projects start with `forge brownfield <project> --action baseline` before code changes.
+That records the passing test baseline, counts, commit and test-file hashes. Use `risk` to map
+changed files and reverse dependents, then `check` to rerun the suite, detect baseline test drift
+and validate contracts. `--record` stores compatibility evidence. Brownfield gates require baseline
+and risk from build and compatibility from verification onward.
+
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 `forge review diff` shows the real working-tree patch and `forge review evidence` shows the artifact,

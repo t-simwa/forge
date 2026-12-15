@@ -13,6 +13,7 @@ from urllib.parse import urljoin
 from . import (
     accessibility,
     agent,
+    brownfield,
     browser,
     card,
     context,
@@ -939,6 +940,7 @@ def _execute_verification(
             "errors": [str(exc)],
         }
         performance_entries = []
+    brownfield_report = brownfield.audit(project, stage.id)
     checked = verification.validate_result(
         result,
         security_report,
@@ -948,6 +950,7 @@ def _execute_verification(
         contract_report,
         accessibility_report,
         performance_report,
+        brownfield_report,
     )
     state["verification"] = {
         "verdict": checked["verdict"],
@@ -959,6 +962,7 @@ def _execute_verification(
         "contract": checked["contract"],
         "accessibility": checked["accessibility"],
         "performance": checked["performance"],
+        "brownfield": checked["brownfield"],
         "browser": browser_report,
         "reviewer": result.get("reviewer", "independent-verifier"),
         "reviewed_at": result.get("reviewed_at", now()),

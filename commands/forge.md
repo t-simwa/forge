@@ -609,6 +609,32 @@ Signing uses HMAC-SHA256 with `FORGE_EXTENSION_KEY`. Set `FORGE_EXTENSION_REQUIR
 reject unsigned installs. This is local catalog integrity and authentication, not a public-key
 ecosystem; public-key trust remains F-35.
 
+## Step 7g — Brownfield baseline and compatibility
+
+Projects created with `--profile brownfield` start from an existing repository. Capture the
+passing test baseline before changing code:
+
+```powershell
+forge brownfield <project> --action baseline
+forge brownfield <project> --action risk --changed src/api/orders.py
+forge brownfield <project> --action check --record
+forge brownfield <project> --action status
+```
+
+`baseline` detects the stack test command or accepts `--command`, records exit status, counts,
+command, commit, tree hash and hashes of every existing test file in
+`.forge/brownfield/baseline.json`. `risk` uses the import graph and reverse dependents to label
+changed files low, medium, high or critical; security, data, migration and public-interface paths
+are critical. `check` refuses missing baseline test files, changed baseline tests unless
+`--allow-test-change` is explicit, a lower passing-test count, a failing current suite or API
+contract drift. It writes `compatibility.json` and `compatibility.md`, and `--record` stores the
+result as `brownfield` evidence.
+
+Brownfield gates require baseline and risk evidence from build and compatibility evidence from
+verification, production, release and operate. Missing or failed evidence blocks both
+`artifacts.gate_ready` and independent verification. Migration and rollback evidence still comes
+from the release and deploy paths.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:

@@ -10,6 +10,7 @@ from . import (
     __version__,
     accessibility,
     autonomy,
+    brownfield,
     browser,
     card,
     context,
@@ -532,6 +533,44 @@ def cmd_evidence(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     checkpoint(project)
 
     return {"ok": True, "evidence": entry}
+
+
+def cmd_brownfield(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, root = resolve(args, config)
+    if project.get("profile") != "brownfield":
+        raise ForgeError(
+            "brownfield commands require a project created with --profile brownfield",
+            "brownfield_profile",
+        )
+    if args.action == "status":
+        return {"ok": True, **brownfield.status(project)}
+    if args.action == "baseline":
+        result = brownfield.baseline(project, args.command)
+    elif args.action == "risk":
+        result = brownfield.risk_map(project, args.changed)
+    elif args.action == "check":
+        result = brownfield.check(
+            project,
+            args.command,
+            args.allow_test_change,
+            not args.no_run,
+        )
+    else:
+        raise ForgeError(
+            "brownfield action must be status, baseline, risk or check", "brownfield_action"
+        )
+    if args.record and args.action == "check" and result.get("ok"):
+        result["evidence"] = brownfield.record(project, args.stage)
+    save_project(project)
+    checkpoint(project)
+    append_event(
+        root,
+        project,
+        f"brownfield.{args.action}",
+        {"ok": result.get("ok"), "errors": result.get("errors") or []},
+    )
+    update_registry_row(config, project)
+    return {"ok": bool(result.get("ok")), **result}
 
 
 def cmd_gate(args: argparse.Namespace, config: Config) -> dict[str, Any]:
@@ -1550,6 +1589,18 @@ def parser() -> argparse.ArgumentParser:
 
     x.set_defaults(func=cmd_evidence)
 
+    x = sub.add_parser("brownfield")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--action", default="status", choices=["status", "baseline", "risk", "check"])
+    x.add_argument("--command")
+    x.add_argument("--changed", action="append")
+    x.add_argument("--allow-test-change", action="store_true")
+    x.add_argument("--no-run", action="store_true")
+    x.add_argument("--record", action="store_true")
+    x.add_argument("--stage", default="verification")
+    x.set_defaults(func=cmd_brownfield)
+
     x = sub.add_parser("gate")
 
     x.add_argument("project", nargs="?")
@@ -1981,6 +2032,8 @@ def main() -> int:
         if args.func is cmd_invariant and not result.get("ok"):
             return 2
         if args.func is cmd_context and args.action == "impact" and not result.get("ok"):
+            return 2
+        if args.func is cmd_brownfield and not result.get("ok"):
             return 2
         return 0
 

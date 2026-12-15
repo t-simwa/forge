@@ -18,6 +18,13 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Brownfield mode: `src/forge/brownfield.py` and `forge brownfield` add baseline test capture,
+  context-backed risk mapping with reverse dependents, baseline test digest preservation, a full
+  current test rerun, API contract compatibility checks, and `.forge/brownfield` JSON/Markdown
+  evidence. Brownfield projects require baseline and risk evidence from build and compatibility
+  evidence from verification onward; `artifacts.gate_ready` and independent verification block when
+  any required evidence is missing or failing. Explicit `--allow-test-change` records an intentional
+  baseline test change, and `--record` stores compatibility as `brownfield` evidence.
 - Extension system: `src/forge/extensions.py` and `forge extension` add declarative preset,
   extension, workflow, overlay and bundle manifests. A local catalog under
   `.forge/extensions/catalog`, `FORGE_EXTENSION_HOME` or `./extensions` is discovered, validated,

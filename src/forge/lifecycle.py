@@ -176,6 +176,18 @@ PROFILES = {
     "brownfield": [s.id for s in STAGES],
 }
 
+BROWNFIELD_REQUIREMENTS = {
+    "build": ("baseline", "risk"),
+    "verification": ("baseline", "risk", "compatibility"),
+    "production": ("baseline", "risk", "compatibility"),
+    "release": ("baseline", "risk", "compatibility"),
+    "operate": ("baseline", "risk", "compatibility"),
+}
+
+
+def brownfield_requirements(stage: str) -> list[str]:
+    return list(BROWNFIELD_REQUIREMENTS.get(stage, ()))
+
 
 def stage_def(ref: str) -> Stage:
     if ref in STAGE_BY_ID:

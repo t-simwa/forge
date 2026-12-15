@@ -49,13 +49,14 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 165 passed |
+| `python -m pytest` | 174 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Mutation, contract, accessibility and performance checks | skip cleanly without rules, a budget or a runnable app; fail on declared errors, blocking violations and budget breaches |
 | Deployment rehearsal | exercises image build, migration, candidate health, smoke and previous-release rollback through the deploy step; records a skip when Docker is absent |
 | Remote deployment | exercises command and webhook adapters, environment/artifact/config approval binding, revocation, health checks and both successful and failed deployment records |
 | Extensions and presets | exercises catalog discovery, manifest validation, signature verification, dependency checks, overlay composition, additive gate requirements, tamper detection and gate-weakening rejection |
+| Brownfield mode | exercises baseline capture, risk classification, preserved test digests, full test rerun, contract compatibility, gate requirements and CLI persistence |
 | Package build | wheel and sdist |
 | Local pre-push | Ruff, format, mypy, pytest, package build and full-history secret scan |
 | Private repository | confirmed |

@@ -1126,6 +1126,86 @@ def impact(
     }
 
 
+def risk_map(project: dict[str, Any], changed: list[str] | None = None) -> dict[str, Any]:
+    target_files = _normalize_paths(changed or _changed_files(project))
+    graph = build_graph(project)
+    reverse: dict[str, list[str]] = {}
+    for edge in graph["edges"]:
+        reverse.setdefault(str(edge["to"]), []).append(str(edge["from"]))
+    critical = (
+        "auth",
+        "security",
+        "payment",
+        "billing",
+        "migration",
+        "schema",
+        "openapi",
+        "public",
+        "api/",
+    )
+    high = ("config", "settings", "database", "repository", "service", "contract", "deploy")
+    low = ("docs/", "doc/", "readme", "changelog")
+    rows = []
+    for path in target_files:
+        lowered = path.lower()
+        dependents = sorted(set(reverse.get(path, [])))
+        name = Path(lowered).name
+        reasons: list[str] = []
+        if (
+            any(hint in name for hint in ("test", "spec"))
+            or "tests/" in lowered
+            or "spec/" in lowered
+        ):
+            level = "low"
+            reasons.append("test or specification file")
+        elif any(token in lowered for token in critical) or len(dependents) >= 15:
+            level = "critical"
+            if any(token in lowered for token in critical):
+                reasons.append("security, data, migration or public-interface path")
+            if len(dependents) >= 15:
+                reasons.append(f"{len(dependents)} reverse dependents")
+        elif any(token in lowered for token in high) or len(dependents) >= 5:
+            level = "high"
+            if any(token in lowered for token in high):
+                reasons.append("configuration, persistence or service boundary")
+            if len(dependents) >= 5:
+                reasons.append(f"{len(dependents)} reverse dependents")
+        elif any(token in lowered for token in low):
+            level = "low"
+            reasons.append("documentation-only change")
+        else:
+            level = "medium"
+            reasons.append(
+                f"{len(dependents)} reverse dependents"
+                if dependents
+                else "source change without direct dependents"
+            )
+        rows.append(
+            {
+                "path": path,
+                "risk": level,
+                "reasons": reasons,
+                "dependents": dependents[:20],
+                "dependent_count": len(dependents),
+            }
+        )
+    rank = {"low": 0, "medium": 1, "high": 2, "critical": 3}
+    overall = max((row["risk"] for row in rows), key=lambda value: rank[str(value)], default="low")
+    return {
+        "ok": True,
+        "changed": target_files,
+        "overall": overall,
+        "files": rows,
+        "summary": {
+            "critical": sum(row["risk"] == "critical" for row in rows),
+            "high": sum(row["risk"] == "high" for row in rows),
+            "medium": sum(row["risk"] == "medium" for row in rows),
+            "low": sum(row["risk"] == "low" for row in rows),
+        },
+        "graph": {"files": len(graph["nodes"]), "edges": len(graph["edges"])},
+    }
+
+
 def _changed_files(project: dict[str, Any]) -> list[str]:
     root = Path(project["root"])
     if not (root / ".git").exists():

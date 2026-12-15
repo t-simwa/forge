@@ -268,6 +268,7 @@ def validate_result(
     contract: dict[str, Any] | None = None,
     accessibility: dict[str, Any] | None = None,
     performance: dict[str, Any] | None = None,
+    brownfield: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     errors: list[str] = []
     verdict = str(result.get("verdict", "")).lower()
@@ -348,6 +349,9 @@ def validate_result(
                 f"against {thresholds.get('p95_ms')} ms / {thresholds.get('error_rate')}"
             )
         errors.append(f"performance gate failed: {details or 'budget exceeded'}")
+    if brownfield and not brownfield.get("ok", True):
+        details = "; ".join(str(row) for row in (brownfield.get("blockers") or [])[:5])
+        errors.append(f"brownfield compatibility is incomplete: {details or 'missing evidence'}")
     return {
         "ok": not errors,
         "errors": errors,
@@ -411,5 +415,13 @@ def validate_result(
             "requests": (performance or {}).get("requests", 0),
             "concurrency": (performance or {}).get("concurrency", 0),
             "errors": (performance or {}).get("errors") or [],
+        },
+        "brownfield": {
+            "status": "skipped"
+            if brownfield is None
+            else ("passed" if brownfield.get("ok", True) else "failed"),
+            "ok": bool((brownfield or {}).get("ok", True)),
+            "required": (brownfield or {}).get("required") or [],
+            "blockers": (brownfield or {}).get("blockers") or [],
         },
     }

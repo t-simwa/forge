@@ -225,6 +225,7 @@ forge context <project> --action graph|find|impact|test-plan|docs|decision|brief
 forge performance <project> --stage <stage> [--url <url>] [--record]
 forge deploy <project> --action status|approve|run|revoke [--environment <name>]
 forge extension <action> [project] [--path <file>] [--source <id|path>]
+forge brownfield <project> --action status|baseline|risk|check
 forge repo <project> --query <capability>
 forge export <project> --output <zip>
 forge import <zip> --root <path>
@@ -511,7 +512,22 @@ HMAC-SHA256 signatures over the canonical manifest are supported with `FORGE_EXT
 signature-required installs are available through the CLI or environment. Composed settings are
 exposed to consumers but cannot alter core gates. Public-key plugin trust remains F-35.
 
-## 4.21 Package runtime shape
+## 4.21 Brownfield baseline and compatibility
+
+`src/forge/brownfield.py` and `forge brownfield` handle existing repositories. `baseline` runs the
+detected test suite (or an explicit command), records exit status, counts, commit, tree hash and
+test-file hashes in `.forge/brownfield/baseline.json`, and writes a Markdown summary. `risk` uses
+the context graph to map changed files to low, medium, high or critical risk, including reverse
+dependent counts and security/data/migration/public-interface heuristics.
+
+`check` compares current test files with the baseline, reruns the suite, rejects a lower passing
+count or failures, validates API contracts, and writes `compatibility.json` plus a Markdown report.
+`--allow-test-change` is an explicit override; `--record` stores compatibility as `brownfield`
+evidence. `lifecycle.brownfield_requirements` requires baseline and risk from build and compatibility
+from verification onward. `artifacts.gate_ready` and `verification.validate_result` block when the
+evidence is missing or failing. Migration and rollback evidence remains owned by release and deploy.
+
+## 4.22 Package runtime shape
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately.
 No server is required.
