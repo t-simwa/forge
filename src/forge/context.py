@@ -11,6 +11,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from . import compression
 from .core import ForgeError, atomic_write, now, read_json, write_json
 
 IGNORE = {
@@ -1410,7 +1411,9 @@ def handoff(
             f"forge context --path {root} --action decision --query <topic>",
         ],
     }
-    markdown = render_handoff(data)
+    markdown = compression.compress_project(project, render_handoff(data), "handoff", "handoff")[
+        "text"
+    ]
     result: dict[str, Any] = {
         "ok": True,
         "path": None,

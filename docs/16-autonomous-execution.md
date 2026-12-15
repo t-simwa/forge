@@ -331,6 +331,9 @@ forge policy <project> --kind research
   enforces step cost/token limits after an attempt, caps the timeout from step minutes, and follows
   the configured fallback order with `--model` on the executor. Verification requires the review
   tier. The decision card shows the selected model and remaining budget.
+- Context compression bounds prompts, handoffs and agent logs while unconditionally retaining fatal,
+  error, traceback, failure, denial and timeout lines. Repeated lines are deduplicated, omissions
+  are marked, and fatal-only over-limit results are flagged instead of losing fatal evidence.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -388,7 +391,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 190 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 196 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

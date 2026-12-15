@@ -101,6 +101,8 @@ tasks and remaining budget; <code>forge router route --kind implementation</code
 and fallbacks. The executor passes the selected model and retries fallback models when enabled.
 Project and stage budgets block a route when exhausted, and step or attempt cost/token overruns fail the
 attempt. Verification always requires the review tier.</p>
+<p>Context limits live in <code>.forge/compression.json</code>. Oversized prompts, handoffs and agent logs are
+compressed while fatal, error, traceback and failure lines are preserved. <code>forge compress --path app.log --limit 12000</code> applies the same compressor to any log.</p>
 <p><code>forge run next</code> prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 <code>forge review diff</code> shows the real working-tree patch and <code>forge review evidence</code> shows the artifact,

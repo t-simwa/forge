@@ -18,6 +18,12 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Context compression: `src/forge/compression.py` bounds prompts, handoffs and agent logs while
+  preserving fatal, error, traceback, exception, failure, denial and timeout lines. Repeated lines
+  are deduplicated, omitted regions carry markers, and an over-limit fatal-only result is flagged
+  instead of dropping fatal evidence. Limits and head/tail line counts live in
+  `.forge/compression.json` or `compression.json`. `forge compress` compresses a file in place or
+  to `--output`, and agent logs record compression statistics.
 - Model router: `src/forge/router.py` and `forge router` select models by task, risk and minimum
   capability tier, enforce project, stage, step and attempt cost/token budgets, honor a configurable fallback
   order, and pass the chosen `--model` to the Kilo executor. Failed attempts fall back until a model

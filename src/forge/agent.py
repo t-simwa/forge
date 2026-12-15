@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import policy, router, sandbox, telemetry, verification
+from . import compression, policy, router, sandbox, telemetry, verification
 from .core import ForgeError, now, redact
 
 
@@ -62,7 +62,14 @@ def write_prompt(project: dict[str, Any], step_id: str, prompt: str) -> Path:
             + f"Read `{handoff_path}` before exploring. It indexes symbols, docs, decisions, "
             + "dependencies, artifacts and changed files.\n"
         )
+    compressed = compression.compress_project(project, prompt, "prompt", "prompt")
+    prompt = compressed["text"]
     path.write_text(prompt, encoding="utf-8")
+    stats_path = path.parent / "prompt.compression.json"
+    if compressed["stats"].get("truncated"):
+        stats_path.write_text(json.dumps(compressed["stats"], indent=2), encoding="utf-8")
+    elif stats_path.exists():
+        stats_path.unlink()
     return path
 
 
@@ -307,14 +314,19 @@ def run_prompt(
     if final_attempt is None:
         raise ForgeError("agent did not execute an attempt", "agent_attempt")
     log = workspace(project, step_id) / "logs" / "agent.log"
+    stdout_compressed = compression.compress_project(project, stdout, "log", "agent.stdout")
+    stderr_compressed = compression.compress_project(project, stderr, "log", "agent.stderr")
+    stdout_log = str(stdout_compressed["text"])
+    stderr_log = str(stderr_compressed["text"])
     log.write_text(
         json.dumps(
             {
                 "command": " ".join(final_command[:-1]),
                 "prompt": str(path),
                 "exit_code": code,
-                "stdout": stdout,
-                "stderr": stderr,
+                "stdout": stdout_log,
+                "stderr": stderr_log,
+                "compression": [stdout_compressed["stats"], stderr_compressed["stats"]],
                 "started_at": attempts_log[0]["started_at"] if attempts_log else None,
                 "finished_at": now(),
                 "policy": profile,
@@ -348,14 +360,15 @@ def run_prompt(
         "sandbox": str(run_root),
         "approval": approval["hash"],
         "approvals": str(approval_path),
-        "stdout_excerpt": stdout[-4000:],
-        "stderr_excerpt": stderr[-4000:],
+        "stdout_excerpt": stdout_log[-4000:],
+        "stderr_excerpt": stderr_log[-4000:],
         "timestamp": now(),
         "run_id": run["id"],
         "attempt_id": final_attempt["id"],
         "trace_id": run["trace_id"],
         "router": routed,
         "attempts": attempts_log,
+        "compression": [stdout_compressed["stats"], stderr_compressed["stats"]],
         "telemetry": telemetry_summary(run, final_attempt),
     }
 

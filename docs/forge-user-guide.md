@@ -120,6 +120,10 @@ and fallbacks. The executor passes the selected model and retries fallback model
 Project and stage budgets block a route when exhausted, and step or attempt cost/token overruns fail the
 attempt. Verification always requires the review tier.
 
+Context limits live in `.forge/compression.json`. Oversized prompts, handoffs and agent logs are
+compressed while fatal, error, traceback and failure lines are preserved. `forge compress --path
+app.log --limit 12000` applies the same compressor to any log.
+
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 `forge review diff` shows the real working-tree patch and `forge review evidence` shows the artifact,

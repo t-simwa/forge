@@ -565,7 +565,21 @@ executor timeout. `agent.run_prompt` passes `--model provider/model`, records ea
 and follows the fallback order only when enabled. `forge router status|route|budget` and the
 decision card expose routes, remaining budget and a token-cap cost preview.
 
-## 4.25 Package runtime shape
+## 4.25 Context compression
+
+`src/forge/compression.py` bounds prompts, handoffs and logs using `.forge/compression.json` or
+`compression.json` limits. Fatal, error, traceback, exception, failure, denial, panic, timeout and
+non-zero exit-code lines are retained unconditionally; headings are retained in prompts and
+handoffs. Repeated lines collapse with a count and omitted regions are marked. If fatal lines alone
+exceed the limit they are all kept and the result is flagged `over_limit` rather than silently
+dropping them.
+
+`agent.write_prompt` compresses oversized prompts and writes `prompt.compression.json` with
+statistics. Handoffs are compressed with heading and fatal-line preservation. Agent stdout/stderr
+are compressed into `logs/agent.log` with per-stream statistics. `forge compress` exposes the same
+compressor for arbitrary log files.
+
+## 4.26 Package runtime shape
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately.
 No server is required.

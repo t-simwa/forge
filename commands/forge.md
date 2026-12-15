@@ -701,6 +701,27 @@ order only when `fallback` is true. `forge router status|route|budget` exposes t
 remaining budget, and the decision card shows the selected model, remaining stage budget and a cost
 preview from the token cap.
 
+## Step 7k — Context compression
+
+Prompt, handoff and log limits live in `.forge/compression.json` or `compression.json`:
+
+```json
+{
+  "max_prompt_chars": 60000,
+  "max_handoff_chars": 60000,
+  "max_log_chars": 12000,
+  "head_lines": 20,
+  "tail_lines": 20
+}
+```
+
+Compression keeps fatal, error, traceback, exception, failure, denial, panic, timeout and
+non-zero exit-code lines unconditionally, deduplicates repeated lines, and marks omitted regions.
+When fatal lines alone exceed the limit, they are all retained and the report sets
+`over_limit`. Prompts keep headings and fatal lines, handoffs use the same rules, and agent logs
+store compressed stdout/stderr with statistics in `logs/agent.log`. `forge compress --path <file>
+[--limit N] [--output <file>]` applies the same compressor to an existing log.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:

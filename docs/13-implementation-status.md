@@ -52,6 +52,7 @@ Date: 2026-12-12
 | Portfolio dashboard | Implemented | `telemetry.portfolio`, `forge portfolio`, `GET /api/portfolio` and the inspector Portfolio tab; stage duration, cost, runs and escaped-defect comparison across projects |
 | Stage skills | Implemented | `src/forge/skills.py`, `forge skill`; generated Agent Skills for all 17 stages, structural validation and golden-project coverage evaluation |
 | Model router | Implemented | `src/forge/router.py`, `forge router`; task/risk/tier selection, project/stage/step budgets, fallback attempts and model flags |
+| Context compression | Implemented | `src/forge/compression.py`, `forge compress`; prompt, handoff and log limits with fatal-line preservation, deduplication and over-limit reporting |
 | Validation and evidence bridge | Implemented | `src/forge/toolchain.py`, `forge validate` |
 | Security gates | Implemented | `src/forge/security.py`, `forge security`; secret, SAST, SCA, licence and IaC findings in JSON/SARIF; high or critical findings block |
 | Supply-chain evidence | Implemented | `src/forge/supply_chain.py`, `forge supply-chain`; CycloneDX SBOM, JUnit, coverage, in-toto provenance, hash verification, release gate and GitHub asset attachment |
@@ -66,7 +67,7 @@ Date: 2026-12-12
 | Contract testing | Implemented | `src/forge/contract.py`, `forge contract`; OpenAPI 3.x/AsyncAPI 2.x/3.x structural validation, live spec comparison, response probes, report and evidence |
 | Accessibility gate | Implemented | `src/forge/accessibility.py`, `forge accessibility`; WCAG 2.2 AA audit of the primary journey with axe-core or a native fallback, blocking critical impacts, report and evidence |
 | Performance gate | Implemented | `src/forge/performance.py`, `forge performance`; deterministic smoke load test with p95 and error-rate budgets, report and evidence |
-| Test suite | Implemented | 190 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
+| Test suite | Implemented | 196 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, context compression, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
@@ -92,7 +93,7 @@ Date: 2026-12-12
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 190 passed |
+| `python -m pytest` | 196 passed |
 | Full 17-stage synthetic lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |

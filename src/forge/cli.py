@@ -13,6 +13,7 @@ from . import (
     brownfield,
     browser,
     card,
+    compression,
     context,
     contract,
     desktop,
@@ -912,6 +913,15 @@ def cmd_telemetry(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     )
 
 
+def cmd_compress(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    return compression.compress_file(
+        Path(args.path),
+        args.limit,
+        Path(args.output) if args.output else None,
+        None,
+    )
+
+
 def cmd_router(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
     if args.action == "status":
@@ -1762,6 +1772,12 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--limit", type=int, default=50)
     x.set_defaults(func=cmd_telemetry)
 
+    x = sub.add_parser("compress")
+    x.add_argument("--path", required=True)
+    x.add_argument("--limit", type=int)
+    x.add_argument("--output")
+    x.set_defaults(func=cmd_compress)
+
     x = sub.add_parser("router")
     x.add_argument("action", choices=["status", "route", "budget"])
     x.add_argument("project", nargs="?")
@@ -2084,6 +2100,13 @@ def main() -> int:
                 )
             else:
                 text = router.render(result)
+        if not args.json and args.func is cmd_compress:
+            stats = result.get("stats") or {}
+            text = (
+                f"compressed to {result.get('path')}: {stats.get('original_chars')} -> "
+                f"{stats.get('compressed_chars')} chars, "
+                f"{stats.get('fatal_preserved') or 0}/{stats.get('fatal_lines') or 0} fatal lines kept"
+            )
         if not args.json and args.func is cmd_skill:
             if args.action == "build":
                 text = f"built {result.get('count', 0)} stage skills under {result.get('root')}"
