@@ -312,6 +312,11 @@ forge policy <project> --kind research
   Missing, expired, revoked, consumed, artifact-mismatched or configuration-stale approvals are
   rejected. `--action revoke` invalidates pending approvals and `--action status` reports the
   configured environments and recent remote deployments.
+- Extensions compose preset, extension, workflow, overlay and bundle manifests from a local
+  catalog. Installed manifests are digest-bound and add artifact or evidence requirements to the
+  relevant stage gates without core edits. Gate weakening, requirement-dropping upgrades, missing
+  dependencies and modified manifests are rejected; removal requires an explicit `--force`.
+  Optional HMAC signatures use `FORGE_EXTENSION_KEY`.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -369,7 +374,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 155 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 165 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

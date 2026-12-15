@@ -49,12 +49,13 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 155 passed |
+| `python -m pytest` | 165 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Mutation, contract, accessibility and performance checks | skip cleanly without rules, a budget or a runnable app; fail on declared errors, blocking violations and budget breaches |
 | Deployment rehearsal | exercises image build, migration, candidate health, smoke and previous-release rollback through the deploy step; records a skip when Docker is absent |
 | Remote deployment | exercises command and webhook adapters, environment/artifact/config approval binding, revocation, health checks and both successful and failed deployment records |
+| Extensions and presets | exercises catalog discovery, manifest validation, signature verification, dependency checks, overlay composition, additive gate requirements, tamper detection and gate-weakening rejection |
 | Package build | wheel and sdist |
 | Local pre-push | Ruff, format, mypy, pytest, package build and full-history secret scan |
 | Private repository | confirmed |
@@ -78,3 +79,4 @@ forge --json stack --action detect  stack detected
 - Graphify, Archify and Playwright are external capabilities. `forge doctor` reports their availability but Forge does not vendor them.
 - Docker is absent on this host; the deploy step records a skip instead of claiming deployment.
 - Remote deployment adapters are verified with local command and webhook fixtures; live provider credentials and hosted rollback are not part of this verification.
+- Extension signatures are local HMAC-SHA256 catalog authentication; public-key plugin trust is not enabled.

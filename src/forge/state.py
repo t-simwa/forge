@@ -106,6 +106,7 @@ def create_project(
         "releases": [],
         "deployments": [],
         "deployment_approvals": [],
+        "extensions": {"installed": [], "requirements": {}, "settings": {}, "history": []},
     }
     root.mkdir(parents=True, exist_ok=True)
     for directory in (

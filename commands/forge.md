@@ -565,6 +565,50 @@ approval blocks deployment. The approval is consumed before the adapter runs, so
 a new approval. A successful adapter run must pass the required health check; both successful and
 failed attempts are recorded with the deployment id, artifact and health result.
 
+## Step 7f — Extensions, presets and overlays
+
+Forge composes declarative manifests instead of requiring core edits. A manifest declares its
+`kind` (`preset`, `extension`, `workflow`, `overlay` or `bundle`), tools, permissions, artifacts,
+evidence and gate changes:
+
+```json
+{
+  "schema_version": 1,
+  "id": "acme.performance",
+  "name": "Performance pack",
+  "version": "1.0.0",
+  "kind": "extension",
+  "description": "Require a performance report before the build gate can pass.",
+  "requires": [],
+  "tools": ["forge performance"],
+  "permissions": {"commands": ["forge performance"]},
+  "artifacts": [{"stage": "build", "path": ".forge/performance/report.json"}],
+  "evidence": [{"stage": "build", "kind": "performance"}],
+  "gates": [],
+  "settings": {}
+}
+```
+
+Discovery checks `.forge/extensions/catalog`, `FORGE_EXTENSION_HOME` and `./extensions`. Install
+copies the manifest into `.forge/extensions/<id>.json`, binds its digest and composes requirements
+into the project. Declared artifacts and evidence are enforced by the stage gate; manifests cannot
+remove, disable or make requirements optional. Upgrades that drop an existing requirement are
+rejected, dependency cycles and missing dependencies are rejected, modified installed manifests are
+detected, and removal requires `--force` because it can weaken a gate.
+
+```powershell
+forge extension catalog
+forge extension validate --path path\to\manifest.json --require-signature
+forge extension sign --path path\to\manifest.json
+forge extension install <project> --source acme.performance --require-signature
+forge extension list <project>
+forge extension remove <project> --id acme.performance --force
+```
+
+Signing uses HMAC-SHA256 with `FORGE_EXTENSION_KEY`. Set `FORGE_EXTENSION_REQUIRE_SIGNATURE=1` to
+reject unsigned installs. This is local catalog integrity and authentication, not a public-key
+ecosystem; public-key trust remains F-35.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:

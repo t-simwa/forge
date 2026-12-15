@@ -91,6 +91,13 @@ artifact digest and adapter configuration. A command or authenticated webhook ad
 deployment and a required health check records the result. Use `--action revoke` to invalidate a
 pending approval and `--action status` to inspect environments and recent deployments.
 
+Extensions and presets are declarative manifests discovered from `.forge/extensions/catalog`,
+`FORGE_EXTENSION_HOME` or `./extensions`. Install one with `forge extension install <project>
+--source <id-or-path>`; its declared artifacts and evidence become enforced gate requirements.
+`forge extension catalog`, `validate`, `list` and `remove` manage the set. Gate weakening,
+requirement-dropping upgrades and unforced removal are refused. Sign manifests with
+`FORGE_EXTENSION_KEY` and use `--require-signature` when the catalog must be authenticated.
+
 `forge run next` prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 `forge review diff` shows the real working-tree patch and `forge review evidence` shows the artifact,

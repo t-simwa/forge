@@ -224,6 +224,7 @@ forge docs <project> [--format html,pdf]
 forge context <project> --action graph|find|impact|test-plan|docs|decision|brief|index|handoff
 forge performance <project> --stage <stage> [--url <url>] [--record]
 forge deploy <project> --action status|approve|run|revoke [--environment <name>]
+forge extension <action> [project] [--path <file>] [--source <id|path>]
 forge repo <project> --query <capability>
 forge export <project> --output <zip>
 forge import <zip> --root <path>
@@ -493,7 +494,24 @@ adapters pass only the allowlisted credential environment names; webhook tokens 
 `token_env` and never written to state or logs. All health and webhook hosts must pass the project
 network policy.
 
-## 4.20 Package runtime shape
+## 4.20 Extensions, presets and overlays
+
+`src/forge/extensions.py` composes declarative manifests by layer: preset, extension, workflow,
+overlay and bundle. Discovery checks `.forge/extensions/catalog`, `FORGE_EXTENSION_HOME` and
+`./extensions`. Every manifest must declare tools, permissions, artifacts, evidence and gate
+changes. Installed manifests are copied to `.forge/extensions/<id>.json`, digest-bound and composed
+into `project["extensions"]`; their artifact and evidence declarations become stage-gate
+requirements enforced by `artifacts.gate_ready`.
+
+The validator rejects unknown keys, unknown stages and weakening keys such as `remove`, `disable`,
+`optional` and `allow_missing`. Upgrades are compared with the currently installed requirements and
+cannot drop an existing artifact or evidence requirement. Missing dependencies, self-dependencies
+and dependency cycles are rejected, and removal requires `--force` because it can weaken a gate.
+HMAC-SHA256 signatures over the canonical manifest are supported with `FORGE_EXTENSION_KEY`;
+signature-required installs are available through the CLI or environment. Composed settings are
+exposed to consumers but cannot alter core gates. Public-key plugin trust remains F-35.
+
+## 4.21 Package runtime shape
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately.
 No server is required.

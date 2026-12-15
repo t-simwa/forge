@@ -39,6 +39,9 @@ def _telemetry_defaults(project: dict[str, Any]) -> None:
     project.setdefault("releases", [])
     project.setdefault("deployments", [])
     project.setdefault("deployment_approvals", [])
+    project.setdefault(
+        "extensions", {"installed": [], "requirements": {}, "settings": {}, "history": []}
+    )
 
 
 def _missing_stage_ids(project: dict[str, Any]) -> list[str]:

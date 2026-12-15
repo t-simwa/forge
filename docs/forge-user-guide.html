@@ -78,6 +78,11 @@ No step executes without approval.</p>
 artifact digest and adapter configuration. A command or authenticated webhook adapter performs the
 deployment and a required health check records the result. Use <code>--action revoke</code> to invalidate a
 pending approval and <code>--action status</code> to inspect environments and recent deployments.</p>
+<p>Extensions and presets are declarative manifests discovered from <code>.forge/extensions/catalog</code>,
+<code>FORGE_EXTENSION_HOME</code> or <code>./extensions</code>. Install one with <code>forge extension install &lt;project&gt; --source &lt;id-or-path&gt;</code>; its declared artifacts and evidence become enforced gate requirements.
+<code>forge extension catalog</code>, <code>validate</code>, <code>list</code> and <code>remove</code> manage the set. Gate weakening,
+requirement-dropping upgrades and unforced removal are refused. Sign manifests with
+<code>FORGE_EXTENSION_KEY</code> and use <code>--require-signature</code> when the catalog must be authenticated.</p>
 <p><code>forge run next</code> prints the decision card: risk, acts-on scope, planned changes, working-tree diff
 headline, commands, evidence, policy, budget state, 30-minute approval expiry and failure recovery.
 <code>forge review diff</code> shows the real working-tree patch and <code>forge review evidence</code> shows the artifact,

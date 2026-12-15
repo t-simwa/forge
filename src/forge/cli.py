@@ -15,6 +15,7 @@ from . import (
     context,
     contract,
     desktop,
+    extensions,
     github,
     performance,
     policy,
@@ -923,6 +924,59 @@ def cmd_policy(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": True, "project": project["id"], **policy.describe(project, kind)}
 
 
+def cmd_extension(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    if args.action == "catalog":
+        return extensions.catalog(
+            None,
+            Path(args.path) if args.path else None,
+            args.require_signature,
+        )
+    if args.action == "validate":
+        if not args.path:
+            raise ForgeError("extension validate requires --path", "extension_source")
+        path = Path(args.path)
+        manifest, info = extensions.load_manifest(path, args.require_signature)
+        return {"ok": True, "path": str(path), "manifest": info, "name": manifest["name"]}
+    if args.action == "sign":
+        if not args.path:
+            raise ForgeError("extension sign requires --path", "extension_source")
+        return extensions.sign_file(Path(args.path))
+    project, root = resolve(args, config)
+    if args.action == "list":
+        return {"ok": True, **extensions.status(project)}
+    if args.action == "install":
+        if not args.source:
+            raise ForgeError("extension install requires --source", "extension_source")
+        result = extensions.install(project, args.source, args.require_signature)
+        save_project(project)
+        checkpoint(project)
+        append_event(
+            root,
+            project,
+            "extension.installed",
+            {
+                "extension": result["record"]["id"],
+                "version": result["record"]["version"],
+                "digest": result["record"]["digest"],
+            },
+        )
+        update_registry_row(config, project)
+        return result
+    if args.action == "remove":
+        if not args.id:
+            raise ForgeError("extension remove requires --id", "extension_source")
+        result = extensions.remove(project, args.id, args.force)
+        save_project(project)
+        checkpoint(project)
+        append_event(root, project, "extension.removed", {"extension": args.id})
+        update_registry_row(config, project)
+        return result
+    raise ForgeError(
+        "extension action must be list, catalog, validate, install, remove or sign",
+        "extension_action",
+    )
+
+
 def cmd_deploy(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, root = resolve(args, config)
     if args.action == "status":
@@ -1647,6 +1701,19 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--path")
     x.add_argument("--dry-run", action="store_true")
     x.set_defaults(func=cmd_migrate)
+
+    x = sub.add_parser("extension")
+    x.add_argument(
+        "action",
+        choices=["list", "catalog", "validate", "install", "remove", "sign"],
+    )
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument("--source")
+    x.add_argument("--id")
+    x.add_argument("--require-signature", action="store_true")
+    x.add_argument("--force", action="store_true")
+    x.set_defaults(func=cmd_extension)
 
     x = sub.add_parser("deploy")
     x.add_argument("project", nargs="?")

@@ -18,6 +18,15 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Extension system: `src/forge/extensions.py` and `forge extension` add declarative preset,
+  extension, workflow, overlay and bundle manifests. A local catalog under
+  `.forge/extensions/catalog`, `FORGE_EXTENSION_HOME` or `./extensions` is discovered, validated,
+  optionally HMAC-signed, and installed into `.forge/extensions`. Manifests must declare tools,
+  permissions, artifacts, evidence and gate changes. Artifact and evidence declarations become
+  enforced gate requirements, gate removals or unknown weakening keys are rejected, upgrades cannot
+  drop existing requirements, and removal requires `--force`. Installed manifests are digest-bound
+  and tampering blocks loading. `forge extension catalog|validate|sign|install|list|remove` exposes
+  the system.
 - Remote deployment adapters: `src/forge/deploy.py` and `forge deploy` add policy-checked
   `command` and authenticated `webhook` adapters for staging and production. Environments are
   declared under `environments` in `.forge/deploy.json` with an artifact (Docker image digest or

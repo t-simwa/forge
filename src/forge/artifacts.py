@@ -679,6 +679,17 @@ def gate_ready(project: dict[str, Any], stage: str) -> dict[str, Any]:
         if not files:
             result["ok"] = False
             blockers.append("no implementation source files found")
+    try:
+        from .extensions import audit as extension_audit
+
+        extension = extension_audit(project, stage)
+        result["extensions"] = extension
+        if not extension["ok"]:
+            result["ok"] = False
+            blockers.extend(extension["blockers"])
+    except ForgeError as exc:
+        result["ok"] = False
+        blockers.append(f"extension configuration is invalid: {exc}")
     if blockers:
         result["blockers"] = blockers
     return result
