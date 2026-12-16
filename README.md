@@ -54,6 +54,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Stage skills** | Generates a portable Agent Skill per lifecycle stage with declared tools, gate, artifacts and process, validates metadata and structure, and evaluates coverage against the five golden projects. |
 | **Model router** | Selects models by task, risk and capability tier, enforces project, stage, step and attempt budgets, applies fallback on failed attempts, and exposes the route, remaining budget and cost preview in the decision card. |
 | **Context compression** | Bounds prompts, handoffs and agent logs while deterministically preserving fatal, error, traceback and failure lines, with configurable limits and a `forge compress` utility. |
+| **Workspace graph** | Maps monorepo packages and multiple local repositories from a workspace manifest plus npm, uv/pyproject, go.work and Cargo discovery; checks dependency rules, cycles, build order and drift, makes context impact/test-plan workspace-aware, and blocks gates on violation. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
@@ -156,6 +157,8 @@ forge context "Acme Books" --action impact --changed <path>
 forge context "Acme Books" --action test-plan --changed <path>
 forge validate "Acme Books" --stage build --changed <path> --record
 forge context "Acme Books" --action handoff --write
+forge workspace "Acme Books" --action check
+forge workspace "Acme Books" --action graph
 forge security "Acme Books" --stage build --record
 forge supply-chain "Acme Books" --stage release --record
 forge supply-chain "Acme Books" --stage release --verify
@@ -232,6 +235,7 @@ public publishing and cloud deployment.
 | `forge validate` | Run the stack-aware validation commands; `--changed` limits tests to affected tests and `--full` forces the suite |
 | `forge invariant` | Build the code graph and check architecture boundaries, allow-lists and cycles |
 | `forge context` | Query symbols, docs, dependencies, decisions, impact, test plans and handoff; `index --write` persists them |
+| `forge workspace` | Map monorepo packages and multi-repository dependencies; check rules, cycles, build order and drift; query workspace impact and brief |
 | `forge security` | Run secret, SAST, SCA, licence and IaC gates; record JSON/SARIF evidence |
 | `forge mutation` | Measure the mutation score of declared critical Python modules and enforce the threshold |
 | `forge contract` | Validate OpenAPI/AsyncAPI specifications and compare them with a running service |
@@ -319,7 +323,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 196 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
+| Unit and integration tests | 203 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

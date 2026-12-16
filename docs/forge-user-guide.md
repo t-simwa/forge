@@ -465,6 +465,44 @@ a changed file into the affected test files; task green phases use it, and the f
 at integration. `forge validate --changed <path>` runs the same selection manually, while `--full`
 forces the complete suite.
 
+### Workspace and multi-repo graphs
+
+For projects that span packages or repositories, add `forge-workspace.json` (or
+`.forge/workspace.json`) at the project root. Declare local repository paths; optional `url` and
+`ref` are recorded but never cloned or fetched. Discovery reads npm workspaces, uv/pyproject
+workspace members, `go.work` modules and Cargo workspaces automatically.
+
+```json
+{
+  "name": "acme",
+  "repositories": [
+    {"id": "portal", "path": "."},
+    {"id": "billing", "path": "../billing"}
+  ],
+  "dependencies": [{"from": "portal", "to": "billing", "kind": "contract"}],
+  "rules": [{"id": "billing-only", "from": ["portal"], "deny": ["billing"]}],
+  "forbid_cycles": true,
+  "build_order": ["billing", "portal"]
+}
+```
+
+```powershell
+forge --json workspace "Biashara" --action graph
+forge --json workspace "Biashara" --action check --record
+forge --json workspace "Biashara" --action order
+forge --json workspace "Biashara" --action brief
+forge --json workspace "Biashara" --action impact --changed ../billing/index.ts
+```
+
+The graph combines declared dependencies, ecosystem dependency manifests and local imports across
+Python, JS/TS, Go and Rust. Checks cover missing members, duplicate names, declared-vs-discovered
+package drift, dependency rules, cycles, repository and package build order and version drift.
+Failures exit `2`; `check` writes `.forge/workspace/report.json` and `graph.json`. Workspace
+failures are merged into architecture invariants, so `forge invariant`, delivery gates and
+verification block until fixed. Context brief, handoff, impact and test-plan include workspace
+results; tests in packages outside the project root are reported as external test groups and force
+the full-suite fallback.
+
 ### Mutation testing
 
 Mutation testing checks whether the tests actually catch faulty logic in the modules that matter

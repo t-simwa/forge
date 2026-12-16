@@ -11,7 +11,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from . import compression
+from . import compression, workspace
 from .core import ForgeError, atomic_write, now, read_json, write_json
 
 IGNORE = {
@@ -439,6 +439,24 @@ def _rules_path(project: dict[str, Any], rules_file: str | Path | None = None) -
     return None
 
 
+def _with_workspace(project: dict[str, Any], report: dict[str, Any]) -> dict[str, Any]:
+    ws = workspace.check(project, write=False)
+    if ws.get("status") == "skipped":
+        report["workspace"] = {"ok": True, "status": "skipped"}
+        return report
+    report["workspace"] = ws
+    if not ws.get("ok"):
+        for row in ws.get("violations") or []:
+            item = dict(row)
+            item["workspace"] = True
+            report["violations"].append(item)
+        for error in ws.get("errors") or []:
+            report["errors"].append(f"workspace: {error}")
+        report["ok"] = False
+        report["status"] = "fail"
+    return report
+
+
 def check(
     project: dict[str, Any], rules_file: str | Path | None = None, write: bool = True
 ) -> dict[str, Any]:
@@ -465,6 +483,7 @@ def check(
                 "warnings": [f"no {RULES_FILE} declared"],
             }
         )
+        _with_workspace(project, report)
         if write:
             root = Path(project["root"]) / ".forge" / "architecture"
             write_json(root / "report.json", report)
@@ -534,6 +553,7 @@ def check(
     report["unresolved"] = graph["unresolved"]
     report["ok"] = not report["violations"] and not report["errors"]
     report["status"] = "pass" if report["ok"] else "fail"
+    _with_workspace(project, report)
     if write:
         write_json(Path(project["root"]) / ".forge" / "architecture" / "report.json", report)
     return report
@@ -573,6 +593,14 @@ def record(project: dict[str, Any], stage: str, report: dict[str, Any]) -> dict[
                     "violations": report.get("violations", []),
                     "cycles": report.get("cycles", []),
                     "errors": report.get("errors", []),
+                    "workspace": (
+                        {
+                            "status": (report.get("workspace") or {}).get("status"),
+                            "counts": (report.get("workspace") or {}).get("counts"),
+                        }
+                        if report.get("workspace")
+                        else None
+                    ),
                 },
                 indent=2,
             )[:8000],
@@ -1092,6 +1120,13 @@ def impact(
     combined = [*(targets or []), *(changed or [])]
     starts, symbols, missing = _resolve_files(root, files, combined)
     limit = max(0, min(int(depth), 12))
+    ws_impact: dict[str, Any] | None = None
+    if workspace.manifest_path(project):
+        ws_impact = workspace.impact(project, changed=combined, depth=limit)
+        ws_resolved = {
+            str(row.get("input")) for row in ws_impact.get("changed") or [] if row.get("node")
+        }
+        missing = [item for item in missing if item not in ws_resolved]
     reverse: dict[str, list[str]] = {}
     for edge in graph["edges"]:
         target = str(edge["to"])
@@ -1124,6 +1159,7 @@ def impact(
         "depth": limit,
         "files": len(files),
         "edges": len(graph["edges"]),
+        "workspace": ws_impact or {"configured": False},
     }
 
 
@@ -1312,54 +1348,98 @@ def test_plan(
     changed_rows = _normalize_paths(files)
     explicit = _normalize_paths(tests)
     available = test_files(project)
+    ws_plan = (
+        workspace.test_plan(project, changed=changed_rows, explicit=explicit, depth=depth)
+        if workspace.manifest_path(project)
+        else None
+    )
+
+    def attach(plan: dict[str, Any]) -> dict[str, Any]:
+        if ws_plan is not None and ws_plan.get("configured"):
+            plan["workspace"] = ws_plan
+        return plan
+
     if not changed_rows and not explicit:
-        return _test_plan_full(
-            "no changed files or tests supplied", changed_rows, explicit, available
+        return attach(
+            _test_plan_full("no changed files or tests supplied", changed_rows, explicit, available)
         )
     for value in changed_rows:
         path = Path(value)
         name = path.name.lower()
         if name in TEST_CONFIG_NAMES or path.suffix.lower() not in SOURCE_SUFFIXES:
-            return _test_plan_full(
-                f"{value} changes test configuration or non-source input",
+            return attach(
+                _test_plan_full(
+                    f"{value} changes test configuration or non-source input",
+                    changed_rows,
+                    explicit,
+                    available,
+                )
+            )
+    if ws_plan is not None and ws_plan.get("configured") and not ws_plan.get("ok", True):
+        return attach(
+            _test_plan_full("workspace graph is invalid", changed_rows, explicit, available)
+        )
+    graph = build_graph(project)
+    known = {str(row["id"]) for row in graph["nodes"]}
+    resolved, _, missing = _resolve_files(root, known, changed_rows)
+    if ws_plan is not None and ws_plan.get("configured"):
+        ws_resolved = {
+            str(row.get("input")) for row in ws_plan.get("changed") or [] if row.get("node")
+        }
+        missing = [item for item in missing if item not in ws_resolved]
+    if missing:
+        return attach(
+            _test_plan_full(
+                "changed files are not in the source graph",
                 changed_rows,
                 explicit,
                 available,
             )
-    graph = build_graph(project)
-    known = {str(row["id"]) for row in graph["nodes"]}
-    resolved, _, missing = _resolve_files(root, known, changed_rows)
-    if missing:
-        return _test_plan_full(
-            "changed files are not in the source graph", changed_rows, explicit, available
         )
     explicit_rows, _, missing_tests = _resolve_files(root, known, explicit)
     if missing_tests:
-        return {
-            "ok": False,
+        return attach(
+            {
+                "ok": False,
+                "full": False,
+                "strategy": "affected-tests",
+                "changed": changed_rows,
+                "explicit": explicit,
+                "selected": [],
+                "available": available,
+                "reason": (
+                    "explicit tests are not in the source graph: " + ", ".join(missing_tests)
+                ),
+            }
+        )
+    result = impact(project, changed=changed_rows, depth=depth)
+    selected = set(result["tests"]) | set(explicit_rows)
+    selected.update(path for path in resolved if _is_test_path(path))
+    if ws_plan is not None and ws_plan.get("configured"):
+        selected.update(str(item) for item in ws_plan.get("tests") or [])
+        if ws_plan.get("external_tests"):
+            plan = _test_plan_full(
+                "workspace impact includes tests outside the project root",
+                changed_rows,
+                explicit,
+                available,
+            )
+            plan["strategy"] = "workspace-full-suite"
+            return attach(plan)
+    if not selected:
+        return attach(_test_plan_full("no impacted tests found", changed_rows, explicit, available))
+    return attach(
+        {
+            "ok": True,
             "full": False,
             "strategy": "affected-tests",
             "changed": changed_rows,
             "explicit": explicit,
-            "selected": [],
+            "selected": sorted(selected),
             "available": available,
-            "reason": f"explicit tests are not in the source graph: {', '.join(missing_tests)}",
+            "reason": "selected impacted tests",
         }
-    result = impact(project, changed=changed_rows, depth=depth)
-    selected = set(result["tests"]) | set(explicit_rows)
-    selected.update(path for path in resolved if _is_test_path(path))
-    if not selected:
-        return _test_plan_full("no impacted tests found", changed_rows, explicit, available)
-    return {
-        "ok": True,
-        "full": False,
-        "strategy": "affected-tests",
-        "changed": changed_rows,
-        "explicit": explicit,
-        "selected": sorted(selected),
-        "available": available,
-        "reason": "selected impacted tests",
-    }
+    )
 
 
 def handoff(
@@ -1378,6 +1458,20 @@ def handoff(
     stage = project.get("current_stage")
     state = (project.get("stages") or {}).get(stage, {}) if isinstance(stage, str) else {}
     evidence = state.get("evidence") if isinstance(state, dict) else None
+    workspace_summary = workspace.summary(project, 10)
+    queries = [
+        f"forge context --path {root} --action find --query <symbol>",
+        f"forge context --path {root} --action impact --changed <path>",
+        f"forge context --path {root} --action docs --query <topic>",
+        f"forge context --path {root} --action decision --query <topic>",
+    ]
+    if workspace_summary:
+        queries.extend(
+            [
+                f"forge workspace --path {root} --action graph",
+                f"forge workspace --path {root} --action brief",
+            ]
+        )
     data = {
         "schema_version": CONTEXT_SCHEMA_VERSION,
         "generated_at": now(),
@@ -1404,12 +1498,8 @@ def handoff(
         "evidence": {
             "count": len(evidence) if isinstance(evidence, list) else 0,
         },
-        "queries": [
-            f"forge context --path {root} --action find --query <symbol>",
-            f"forge context --path {root} --action impact --changed <path>",
-            f"forge context --path {root} --action docs --query <topic>",
-            f"forge context --path {root} --action decision --query <topic>",
-        ],
+        "workspace": workspace_summary,
+        "queries": queries,
     }
     markdown = compression.compress_project(project, render_handoff(data), "handoff", "handoff")[
         "text"
@@ -1445,6 +1535,20 @@ def brief(
     current = stage or project.get("current_stage")
     state = (project.get("stages") or {}).get(current, {}) if isinstance(current, str) else {}
     evidence = state.get("evidence") if isinstance(state, dict) else None
+    workspace_summary = workspace.summary(project, min(max(0, limit), 12))
+    queries = [
+        f"forge context --path {project['root']} --action find --query <symbol>",
+        f"forge context --path {project['root']} --action impact --changed <path>",
+        f"forge context --path {project['root']} --action docs --query <topic>",
+        f"forge context --path {project['root']} --action decision --query <topic>",
+    ]
+    if workspace_summary:
+        queries.extend(
+            [
+                f"forge workspace --path {project['root']} --action graph",
+                f"forge workspace --path {project['root']} --action brief",
+            ]
+        )
     return {
         "project": project.get("name"),
         "stage": current,
@@ -1462,12 +1566,8 @@ def brief(
         "dependencies": _dependencies(project)[: max(0, limit)],
         "artifacts": _artifact_rows(project, limit),
         "evidence": {"count": len(evidence) if isinstance(evidence, list) else 0},
-        "queries": [
-            f"forge context --path {project['root']} --action find --query <symbol>",
-            f"forge context --path {project['root']} --action impact --changed <path>",
-            f"forge context --path {project['root']} --action docs --query <topic>",
-            f"forge context --path {project['root']} --action decision --query <topic>",
-        ],
+        "workspace": workspace_summary,
+        "queries": queries,
     }
 
 
@@ -1517,6 +1617,23 @@ def render_handoff(data: dict[str, Any]) -> str:
         f"{len(data.get('dependencies') or [])} dependencies",
     ]
     lines += ["## Indexed context", "", "- " + "\n- ".join(statements), ""]
+    ws = data.get("workspace")
+    if ws and ws.get("configured"):
+        lines += [
+            "## Workspace graph",
+            "",
+            f"- Name: {ws.get('name') or '(unnamed)'}",
+            f"- Repositories: {len(ws.get('repositories') or [])}; "
+            f"packages: {len(ws.get('packages') or [])}",
+            "- Repository build order: "
+            + (" -> ".join(str(item) for item in ws.get("repository_order") or []) or "_none_"),
+            "- Package build order: "
+            + (" -> ".join(str(item) for item in ws.get("package_order") or []) or "_none_"),
+            f"- Status: {ws.get('status')}",
+        ]
+        if ws.get("violations"):
+            lines.append(f"- Violations: {len(ws['violations'])}")
+        lines.append("")
     lines += ["## Changed files", ""]
     changed = data.get("changed") or []
     lines += [f"- {path}" for path in changed] if changed else ["_None._"]
@@ -1583,6 +1700,15 @@ def render_handoff_body(data: dict[str, Any]) -> list[str]:
         f"{data.get('graph', {}).get('files', 0)} files and "
         f"{data.get('graph', {}).get('edges', 0)} edges.",
     ]
+    ws = data.get("workspace")
+    if ws and ws.get("configured"):
+        order = " -> ".join(str(item) for item in ws.get("repository_order") or [])
+        lines += [
+            "",
+            f"Workspace: {len(ws.get('repositories') or [])} repos, "
+            f"{len(ws.get('packages') or [])} packages; build order {order or 'none'}"
+            + (f"; {len(ws['violations'])} violation(s)" if ws.get("violations") else ""),
+        ]
     changed = data.get("changed") or []
     if changed:
         lines += ["", "Changed files: " + ", ".join(f"`{path}`" for path in changed[:20])]

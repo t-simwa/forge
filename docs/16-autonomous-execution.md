@@ -334,6 +334,11 @@ forge policy <project> --kind research
 - Context compression bounds prompts, handoffs and agent logs while unconditionally retaining fatal,
   error, traceback, failure, denial and timeout lines. Repeated lines are deduplicated, omissions
   are marked, and fatal-only over-limit results are flagged instead of losing fatal evidence.
+- Workspace graphs cover monorepos and multiple local repositories through `forge-workspace.json` or
+  `.forge/workspace.json`. Discovery reads npm workspaces, uv/pyproject, go.work and Cargo members;
+  edges come from dependency manifests and local imports. Checks enforce boundaries, cycles, build
+  order, package inventory and version drift, and workspace failures block invariant, delivery gate
+  and verification paths. Context brief, handoff, impact and test-plan are workspace-aware.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -391,7 +396,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 196 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 203 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

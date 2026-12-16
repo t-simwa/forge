@@ -27,6 +27,7 @@ from . import (
     supply_chain,
     telemetry,
     toolchain,
+    workspace,
 )
 from . import (
     deploy as deploy_engine,
@@ -1270,6 +1271,50 @@ def cmd_context(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     raise ForgeError(f"unknown context action: {action}", "context_action")
 
 
+def cmd_workspace(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    action = args.action
+    stage = args.stage or project["current_stage"]
+    if action == "impact":
+        return context.impact(
+            project,
+            targets=list(args.target or []),
+            changed=list(args.changed or []),
+            depth=args.depth,
+        )
+    if action == "brief":
+        return workspace.brief(project, limit=args.limit)
+    if action == "order":
+        report = workspace.check(project, write=False)
+        return {
+            "ok": bool(report.get("ok")),
+            "status": report.get("status"),
+            "repository_order": report.get("repository_order", []),
+            "package_order": report.get("package_order", []),
+            "repository_order_complete": report.get("repository_order_complete", True),
+            "package_order_complete": report.get("package_order_complete", True),
+            "declared_build_order": report.get("declared_build_order"),
+            "declared_package_order": report.get("declared_package_order"),
+            "violations": report.get("violations", []),
+            "errors": report.get("errors", []),
+            "repositories": report.get("repositories", []),
+            "packages": report.get("packages", []),
+            "edges": report.get("edges", []),
+            "counts": report.get("counts", {}),
+        }
+    if action == "graph":
+        report = workspace.graph(project)
+        return {"action": "graph", **report}
+    report = workspace.check(project, write=True)
+    report["action"] = "check"
+    if args.record and report.get("status") != "skipped":
+        entry = workspace.record(project, stage, report)
+        save_project(project)
+        checkpoint(project)
+        report["evidence"] = entry
+    return report
+
+
 def cmd_security(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
     stage = args.stage or project["current_stage"]
@@ -1941,6 +1986,22 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--write", action="store_true")
     x.set_defaults(func=cmd_context)
 
+    x = sub.add_parser("workspace")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument(
+        "--action",
+        default="check",
+        choices=["graph", "check", "impact", "brief", "order"],
+    )
+    x.add_argument("--target", action="append")
+    x.add_argument("--changed", action="append")
+    x.add_argument("--stage")
+    x.add_argument("--depth", type=int, default=3)
+    x.add_argument("--limit", type=int, default=20)
+    x.add_argument("--record", action="store_true")
+    x.set_defaults(func=cmd_workspace)
+
     x = sub.add_parser("security")
     x.add_argument("project", nargs="?")
     x.add_argument("--path")
@@ -2100,6 +2161,8 @@ def main() -> int:
                 )
             else:
                 text = router.render(result)
+        if not args.json and args.func is cmd_workspace:
+            text = workspace.render(result, args.action)
         if not args.json and args.func is cmd_compress:
             stats = result.get("stats") or {}
             text = (
@@ -2140,6 +2203,12 @@ def main() -> int:
         if args.func is cmd_invariant and not result.get("ok"):
             return 2
         if args.func is cmd_context and args.action == "impact" and not result.get("ok"):
+            return 2
+        if (
+            args.func is cmd_workspace
+            and args.action in ("check", "graph", "order")
+            and not result.get("ok")
+        ):
             return 2
         if args.func is cmd_brownfield and not result.get("ok"):
             return 2

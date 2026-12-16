@@ -222,6 +222,7 @@ forge gate <project> --stage <stage> --action open|pass|conditional|fail|waive
 forge evidence <project> --stage <stage> --file <json>
 forge docs <project> [--format html,pdf]
 forge context <project> --action graph|find|impact|test-plan|docs|decision|brief|index|handoff
+forge workspace <project> --action graph|check|order|brief|impact
 forge performance <project> --stage <stage> [--url <url>] [--record]
 forge deploy <project> --action status|approve|run|revoke [--environment <name>]
 forge extension <action> [project] [--path <file>] [--source <id|path>]
@@ -579,7 +580,43 @@ statistics. Handoffs are compressed with heading and fatal-line preservation. Ag
 are compressed into `logs/agent.log` with per-stream statistics. `forge compress` exposes the same
 compressor for arbitrary log files.
 
-## 4.26 Package runtime shape
+## 4.26 Workspace graph
+
+`src/forge/workspace.py` and `forge workspace` add a project graph for monorepos and
+multi-repository products. A workspace opts in with `forge-workspace.json` or
+`.forge/workspace.json` at the project root. Repositories list local relative paths, including
+siblings such as `../billing`, with optional `url` and `ref` identity metadata. Forge records
+remotes but never clones or fetches. An implicit `root` repository is used when the root has package
+manifests or no repositories are declared.
+
+With discovery enabled by default, Forge reads ecosystem workspace manifests and follows their
+member patterns: `package.json` workspaces, `pyproject.toml` `[tool.uv.workspace]` members,
+`go.work` use directives and Cargo `[workspace]` members, including exclusions and inherited
+workspace dependency versions. Each discovered package becomes a graph node with name, kind,
+version, path, manifest and owning repository. A manifest `packages` list is compared with discovery
+as an exact inventory; `discover: false` limits the graph to declared packages. Invalid manifests,
+unknown settings, duplicate ids or names, missing member paths and malformed ecosystem manifests
+fail checks.
+
+Edges come from declared manifest `dependencies`, ecosystem manifests (npm, PEP 621/uv, Go
+`require` and Cargo dependencies) and local imports across Python, JS/TS, Go and Rust source files.
+The graph reports repository roll-up edges and dependency-first `repository_order` and
+`package_order`. Rules use the same `from`/`deny`/`allow` form as architecture invariants; cycles
+are forbidden by default; explicit `build_order` and `package_build_order` permutations must place
+dependencies first; package inventory drift and version/workspace dependency drift are reported for
+npm, Python and Cargo. Failures exit 2 and write `.forge/workspace/report.json` and `graph.json`;
+`forge workspace --action check --record` records `workspace` evidence.
+
+`context.check` merges workspace failures into architecture invariants, so `forge invariant`,
+delivery gates, high-risk evidence verification and independent verification all block on workspace
+violations. `context.impact` resolves changed workspace paths and reports affected packages and
+repositories; `context.test-plan` includes affected package tests and falls back to
+`workspace-full-suite` when impacted tests live outside the project root; `context.brief` and
+`handoff` summarize the workspace graph. `forge workspace --action graph|check|order|brief|impact`
+exposes the same data directly. This closes local monorepo and multi-repository impact and checks;
+multi-repository branch, clone and release orchestration remain open.
+
+## 4.27 Package runtime shape
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately.
 No server is required.

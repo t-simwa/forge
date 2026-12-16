@@ -385,6 +385,37 @@ project brief. <code>index</code> and <code>handoff</code> write <code>.forge/co
 a changed file into the affected test files; task green phases use it, and the full suite runs once
 at integration. <code>forge validate --changed &lt;path&gt;</code> runs the same selection manually, while <code>--full</code>
 forces the complete suite.</p>
+<h3>Workspace and multi-repo graphs</h3>
+<p>For projects that span packages or repositories, add <code>forge-workspace.json</code> (or
+<code>.forge/workspace.json</code>) at the project root. Declare local repository paths; optional <code>url</code> and
+<code>ref</code> are recorded but never cloned or fetched. Discovery reads npm workspaces, uv/pyproject
+workspace members, <code>go.work</code> modules and Cargo workspaces automatically.</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;acme&quot;,
+  &quot;repositories&quot;: [
+    {&quot;id&quot;: &quot;portal&quot;, &quot;path&quot;: &quot;.&quot;},
+    {&quot;id&quot;: &quot;billing&quot;, &quot;path&quot;: &quot;../billing&quot;}
+  ],
+  &quot;dependencies&quot;: [{&quot;from&quot;: &quot;portal&quot;, &quot;to&quot;: &quot;billing&quot;, &quot;kind&quot;: &quot;contract&quot;}],
+  &quot;rules&quot;: [{&quot;id&quot;: &quot;billing-only&quot;, &quot;from&quot;: [&quot;portal&quot;], &quot;deny&quot;: [&quot;billing&quot;]}],
+  &quot;forbid_cycles&quot;: true,
+  &quot;build_order&quot;: [&quot;billing&quot;, &quot;portal&quot;]
+}
+</code></pre>
+<pre><code class="language-powershell">forge --json workspace &quot;Biashara&quot; --action graph
+forge --json workspace &quot;Biashara&quot; --action check --record
+forge --json workspace &quot;Biashara&quot; --action order
+forge --json workspace &quot;Biashara&quot; --action brief
+forge --json workspace &quot;Biashara&quot; --action impact --changed ../billing/index.ts
+</code></pre>
+<p>The graph combines declared dependencies, ecosystem dependency manifests and local imports across
+Python, JS/TS, Go and Rust. Checks cover missing members, duplicate names, declared-vs-discovered
+package drift, dependency rules, cycles, repository and package build order and version drift.
+Failures exit <code>2</code>; <code>check</code> writes <code>.forge/workspace/report.json</code> and <code>graph.json</code>. Workspace
+failures are merged into architecture invariants, so <code>forge invariant</code>, delivery gates and
+verification block until fixed. Context brief, handoff, impact and test-plan include workspace
+results; tests in packages outside the project root are reported as external test groups and force
+the full-suite fallback.</p>
 <h3>Mutation testing</h3>
 <p>Mutation testing checks whether the tests actually catch faulty logic in the modules that matter
 most. Declare those modules in <code>mutation.json</code> at the project root or under <code>.forge/</code>:</p>

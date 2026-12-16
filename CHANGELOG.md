@@ -18,6 +18,17 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Workspace graphs: `src/forge/workspace.py` and `forge workspace` add monorepo and multi-repository
+  graphs from `forge-workspace.json` or `.forge/workspace.json`. Declared local members record optional
+  remote/ref metadata without cloning. Discovery reads package.json workspaces, uv/pyproject workspace
+  members, go.work use modules and Cargo workspaces. Edges come from declared dependencies, npm/Python/
+  Cargo/Go manifests and local Python/JS/TS/Go/Rust imports. Checks cover manifest shape, missing
+  members, duplicate names, declared-vs-discovered package drift, dependency boundaries, cycles, explicit
+  repository/package build order and version/workspace dependency drift; failures exit 2. Context brief,
+  handoff, impact and test-plan are workspace-aware, and workspace failures block invariant, delivery
+  gate and verification paths through the architecture report. `forge workspace` exposes graph, check,
+  order, brief and impact queries, writes `.forge/workspace/report.json` and `graph.json`, and records
+  `workspace` evidence.
 - Context compression: `src/forge/compression.py` bounds prompts, handoffs and agent logs while
   preserving fatal, error, traceback, exception, failure, denial and timeout lines. Repeated lines
   are deduplicated, omitted regions carry markers, and an over-limit fatal-only result is flagged

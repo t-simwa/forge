@@ -262,6 +262,56 @@ Task green phases use `test-plan` to run affected tests; `forge validate <projec
 --changed <path>` runs the same selection manually, and `--full` forces the full suite. Graph
 completion always runs the full suite once as integration evidence.
 
+## Step 6c2 — Workspace and multi-repo graphs
+
+Map real products that span packages or repositories. Opt in with `forge-workspace.json` or
+`.forge/workspace.json` at the project root:
+
+```json
+{
+  "name": "acme",
+  "repositories": [
+    {"id": "portal", "path": "."},
+    {"id": "billing", "path": "../billing", "url": "https://example.com/acme/billing.git", "ref": "main"}
+  ],
+  "dependencies": [
+    {"from": "portal", "to": "billing", "kind": "contract"}
+  ],
+  "rules": [
+    {"id": "portal-no-billing", "from": ["portal"], "deny": ["billing"]}
+  ],
+  "forbid_cycles": true,
+  "build_order": ["billing", "portal"]
+}
+```
+
+Repository paths must be local relative paths; `url` and `ref` are recorded metadata and Forge never
+clones or fetches. When enabled by default, discovery reads `package.json` workspaces,
+`pyproject.toml` `[tool.uv.workspace]` members, `go.work` use modules and Cargo workspace members.
+Each package becomes a graph node owned by its repository. `packages` may declare an exact package
+inventory to compare with discovery; `package_build_order` checks package order. Set
+`"discover": false` to graph only declared packages.
+
+Edges come from manifest `dependencies`, npm/Python/Go/Cargo dependency manifests and local imports
+across Python, JS/TS, Go and Rust sources. Version drift is checked for npm (`workspace:` and semver
+ranges), Python requirements and Cargo requirements. Missing member paths, duplicate ids or names,
+unknown dependency endpoints, denied or outside-allow edges, cycles, build-order violations,
+declared-vs-discovered package drift and version drift fail with exit code `2`.
+
+```powershell
+forge --json workspace <project> --action graph
+forge --json workspace <project> --action check --record
+forge --json workspace <project> --action order
+forge --json workspace <project> --action brief
+forge --json workspace <project> --action impact --changed ../billing/index.ts
+```
+
+`check` writes `.forge/workspace/report.json` and `graph.json`; `--record` stores `workspace`
+evidence. Workspace violations are merged into architecture invariants, so `forge invariant`,
+delivery gates, high-risk evidence verification and independent verification block until the graph is
+clean. `forge context` brief, handoff, impact and test-plan include workspace results; cross-repo
+tests outside the project root force a full-suite fallback and are listed as external test groups.
+
 ## Step 6d — Mutation testing
 
 Measure whether the tests catch deliberate logic faults in critical Python modules. Declare them in
