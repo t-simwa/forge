@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from . import signing
 from .core import (
     ForgeError,
     expires_at,
@@ -601,6 +602,11 @@ def _approval_valid(entry: dict[str, Any]) -> bool:
     approved_hash = approved.get("sha256")
     if approved_hash and approved_hash != entry.get("sha256"):
         return False
+    if approved.get("artifact_id") and approved.get("artifact_id") != entry.get("id"):
+        return False
+    signature = signing.verify_record(approved, label="artifact approval")
+    if not signature["ok"]:
+        return False
     return not is_expired(approved.get("expires_at"))
 
 
@@ -611,12 +617,15 @@ def approve(project: dict[str, Any], artifact_id: str, reviewer: str = "user") -
         raise ForgeError(f"unknown artifact: {artifact_id}", "artifact")
     if entry["status"] != "validated":
         raise ForgeError("artifact must validate before approval", "artifact_validation")
-    entry["approved"] = {
-        "at": now(),
-        "by": reviewer,
-        "sha256": entry["sha256"],
-        "expires_at": expires_at(days=30),
-    }
+    entry["approved"] = signing.sign_record(
+        {
+            "artifact_id": entry["id"],
+            "at": now(),
+            "by": reviewer,
+            "sha256": entry["sha256"],
+            "expires_at": expires_at(days=30),
+        }
+    )
     entry["status"] = "approved"
     save_registry(project, data)
     return entry

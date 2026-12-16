@@ -1666,6 +1666,7 @@ def approve(
         "consumed_at": approval["consumed_at"],
         "card_hash": scope["card_hash"],
         "scope": scope,
+        "signature": approval.get("signature"),
     }
     previous_status = step["status"]
     step["status"] = "running"

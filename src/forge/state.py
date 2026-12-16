@@ -4,7 +4,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from . import policy
+from . import policy, signing
 from .config import Config
 from .core import (
     FileLock,
@@ -51,6 +51,11 @@ def create_project(
 ) -> dict[str, Any]:
     if profile not in PROFILES:
         raise ForgeError(f"unknown profile: {profile}", "profile")
+    if signing.require_signatures() and signing.signing_key() is None:
+        raise ForgeError(
+            f"{signing.KEY_ENV} is required when signatures are required",
+            "signing_key",
+        )
     config.ensure()
     config.save()
     root = (root or config.projects_root / slugify(name)).resolve()
@@ -175,6 +180,7 @@ def append_event(
     event_type: str,
     payload: dict[str, Any],
     actor: str = "engine",
+    signing_key: str | None = None,
 ) -> dict[str, Any]:
     events = read_jsonl(event_file(root))
     previous = events[-1]["hash"] if events else "0" * 64
@@ -190,7 +196,10 @@ def append_event(
         "payload": payload,
         "prev_hash": previous,
     }
-    event["hash"] = digest({k: v for k, v in event.items() if k != "hash"})
+    event["hash"] = digest(
+        {key: value for key, value in event.items() if key not in ("hash", "signature")}
+    )
+    signing.sign_record(event, key=signing_key)
     append_jsonl(event_file(root), event)
     return event
 
@@ -217,19 +226,47 @@ def checkpoint(project: dict[str, Any]) -> dict[str, Any]:
     return cp
 
 
-def verify_chain(root: Path) -> dict[str, Any]:
+def verify_chain(
+    root: Path,
+    key: str | None = None,
+    require: bool | None = None,
+) -> dict[str, Any]:
     events = read_jsonl(event_file(root))
+    required = signing.require_signatures(require)
+    summary: dict[str, Any] = {
+        "ok": True,
+        "events": len(events),
+        "head": "0" * 64,
+        "signed": 0,
+        "unsigned": 0,
+        "required": required,
+        "key_id": signing.key_id(key),
+    }
     previous = "0" * 64
+
+    def fail(message: str) -> dict[str, Any]:
+        summary["ok"] = False
+        summary["error"] = message
+        return summary
+
     for index, event in enumerate(events, 1):
         if event.get("seq") != index:
-            return {"ok": False, "error": f"sequence mismatch at {index}"}
-        expected = digest({k: v for k, v in event.items() if k != "hash"})
+            return fail(f"sequence mismatch at {index}")
+        expected = digest({k: v for k, v in event.items() if k not in ("hash", "signature")})
         if event.get("hash") != expected:
-            return {"ok": False, "error": f"hash mismatch at {index}"}
+            return fail(f"hash mismatch at {index}")
         if event.get("prev_hash") != previous:
-            return {"ok": False, "error": f"previous hash mismatch at {index}"}
+            return fail(f"previous hash mismatch at {index}")
+        signature = signing.verify_record(event, key=key, required=required, label=f"event {index}")
+        if signature["signed"]:
+            summary["signed"] += 1
+        else:
+            summary["unsigned"] += 1
+        if not signature["ok"]:
+            return fail("; ".join(signature["errors"]))
         previous = expected
-    return {"ok": True, "events": len(events), "head": previous}
+    summary["head"] = previous
+    return summary
 
 
 def pending_work(project: dict[str, Any]) -> dict[str, Any]:

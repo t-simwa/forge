@@ -729,7 +729,38 @@ forge verify "Biashara"
 - event sequence;
 - event hash chain;
 - previous-hash links;
+- event HMAC signatures;
+- gate/step, deployment and artifact approval signatures;
 - file manifest.
+
+It exits `2` when any check fails.
+
+### Signed event log and approval records
+
+Set `FORGE_SIGNING_KEY` to sign new events and approvals with HMAC-SHA256. The key is read from the
+environment and never stored in the project; results show only a key-id fingerprint.
+
+```powershell
+$env:FORGE_SIGNING_KEY = "<secret from your password manager>"
+forge --json verify "Biashara"
+```
+
+Gate/step approvals, deployment approvals and artifact approvals are signed when created and
+re-signed when consumed, revoked or deployed, so tampering with reviewer, scope, artifact digest or
+state fields fails validation. Deployment matching, artifact audits, gates and `evidence.verify_gate`
+reject tampered signed approvals.
+
+Unsigned legacy events and approvals remain valid in normal mode. To require signatures on every
+record, including legacy ones, set `FORGE_SIGNING_REQUIRE=1` or pass `--require-signatures`:
+
+```powershell
+forge --json verify "Biashara" --require-signatures
+```
+
+Strict mode fails closed if the key is missing. Keep the key in an environment variable or secret
+store, note that removing signatures from a signed record is only detectable in strict mode, and keep
+the matching key available for verification. Rotating the key makes existing signatures fail to
+verify against the new key.
 
 ## 16. Export and import
 

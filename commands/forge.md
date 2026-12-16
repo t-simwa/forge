@@ -772,6 +772,40 @@ When fatal lines alone exceed the limit, they are all retained and the report se
 store compressed stdout/stderr with statistics in `logs/agent.log`. `forge compress --path <file>
 [--limit N] [--output <file>]` applies the same compressor to an existing log.
 
+## Step 7l — Signed event log and approval records
+
+Forge can sign the event log and every approval record with HMAC-SHA256. Set the key only for the
+process; it is never written into the project:
+
+```powershell
+$env:FORGE_SIGNING_KEY = "<secret from your password manager>"
+forge --json verify <project>
+```
+
+New events signed with the key include `signature: {alg: "hmac-sha256", key_id, value}`. The key id
+is a truncated SHA-256 fingerprint of the key, never the key itself. Gate/step approvals, deployment
+approvals and artifact approvals receive the same signature; approvals are re-signed when consumed,
+revoked or bound to a deployment so edits to those fields invalidate them.
+
+`forge verify` checks the event sequence and hash chain, each event signature, every project,
+deployment and artifact approval signature, and the file manifest. It reports `signed`/`unsigned`
+counts and signing status, and exits `2` on any failure. Without `FORGE_SIGNING_KEY`, unsigned legacy
+events and approvals remain valid in normal mode; a signed record cannot be verified without the key.
+
+Enable strict mode to reject unsigned records (including legacy ones):
+
+```powershell
+$env:FORGE_SIGNING_REQUIRE = "1"
+forge --json verify <project>
+forge --json verify <project> --require-signatures
+```
+
+Gate/step validation, deployment matching and revocation, and artifact audits verify signatures and
+reject tampered signed approvals. Strict mode fails closed when the key is missing. Because HMAC is a
+shared secret, keep the key in the environment or secret store, use one key for the project audit
+boundary, and plan that removing signatures from a signed record is only detectable with strict mode
+enabled. Rotating the key makes existing signatures unverifiable until the matching key is available.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:

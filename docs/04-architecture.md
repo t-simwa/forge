@@ -616,7 +616,33 @@ repositories; `context.test-plan` includes affected package tests and falls back
 exposes the same data directly. This closes local monorepo and multi-repository impact and checks;
 multi-repository branch, clone and release orchestration remain open.
 
-## 4.27 Package runtime shape
+## 4.28 Signed event log and approval records
+
+`src/forge/signing.py` adds optional tamper evidence beyond the event hash chain using HMAC-SHA256.
+`FORGE_SIGNING_KEY` supplies the shared secret; it is read from the environment and never stored in
+the project. Each signature records `alg`, a truncated SHA-256 key-id fingerprint and the hex MAC over
+the canonical JSON of the record without its `signature` field. Event hashes still cover the event
+body, excluding only `hash` and `signature`, so unsigned legacy chains keep their existing hashes.
+New events are signed after the hash is computed; the signature therefore commits to the position,
+payload and previous hash in the chain.
+
+Every approval record type is signed when a key is configured: evidence approvals used by gates and
+steps, deployment approvals, and artifact approvals (including the artifact id and digest). Approvals
+are re-signed when mutable state changes on consumption, revocation or deployment binding, so edits to
+`consumed_at`, `revoked_at` or `deployment_id` invalidate the signature. Approval validation checks
+signatures in `evidence.validate_approval`, `evidence.verify_gate`, deployment matching/revocation
+and artifact audits, so a tampered signed approval blocks those paths with exit code 2.
+
+`signing` is optional for existing projects: with no key, unsigned events and approvals remain valid
+in normal mode. `FORGE_SIGNING_REQUIRE=1` or `forge verify --require-signatures` makes missing
+signatures (including legacy unsigned records) fail; strict mode without a key fails closed.
+`forge verify` verifies the event chain, event signatures and all approval signatures, reports
+`signed`/`unsigned` counts and key-id status, and exits 2 on failure. Removing a signature from a
+signed record cannot be distinguished from a legacy unsigned record without strict mode, so projects
+relying on non-repudiation should enable strict mode and protect the key. HMAC is symmetric evidence
+for local verification, not public-key attestation.
+
+## 4.29 Package runtime shape
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately.
 No server is required.

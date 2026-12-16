@@ -22,6 +22,7 @@ from . import (
     performance,
     policy,
     router,
+    signing,
     skills,
     stacks,
     supply_chain,
@@ -715,10 +716,17 @@ def cmd_doctor(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
 
 def cmd_verify(args: argparse.Namespace, config: Config) -> dict[str, Any]:
-
-    _project, root = resolve(args, config)
-
-    return {"ok": True, "chain": verify_chain(root), "manifest": manifest(root)}
+    project, root = resolve(args, config)
+    required = True if getattr(args, "require_signatures", False) else None
+    chain = verify_chain(root, require=required)
+    approvals = signing.verify_approvals(project, required=required)
+    return {
+        "ok": bool(chain.get("ok")) and bool(approvals.get("ok")),
+        "chain": chain,
+        "approvals": approvals,
+        "signing": signing.status(required=required),
+        "manifest": manifest(root),
+    }
 
 
 def cmd_manifest(args: argparse.Namespace, config: Config) -> dict[str, Any]:
@@ -1553,6 +1561,9 @@ def parser() -> argparse.ArgumentParser:
         if name == "export":
             x.add_argument("--output")
 
+        if name == "verify":
+            x.add_argument("--require-signatures", action="store_true")
+
         x.set_defaults(func=func)
 
     x = sub.add_parser("pause")
@@ -2203,6 +2214,8 @@ def main() -> int:
         if args.func is cmd_invariant and not result.get("ok"):
             return 2
         if args.func is cmd_context and args.action == "impact" and not result.get("ok"):
+            return 2
+        if args.func is cmd_verify and not result.get("ok"):
             return 2
         if (
             args.func is cmd_workspace

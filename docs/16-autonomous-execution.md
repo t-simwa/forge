@@ -339,6 +339,12 @@ forge policy <project> --kind research
   edges come from dependency manifests and local imports. Checks enforce boundaries, cycles, build
   order, package inventory and version drift, and workspace failures block invariant, delivery gate
   and verification paths. Context brief, handoff, impact and test-plan are workspace-aware.
+- Signed event logs and approval records use optional HMAC-SHA256 with `FORGE_SIGNING_KEY`. New
+  events are signed after hashing; gate/step, deployment and artifact approvals are signed and
+  re-signed as their state changes. `forge verify` checks the chain, event signatures and approval
+  signatures and exits 2 on failure; `FORGE_SIGNING_REQUIRE=1` or `--require-signatures` rejects
+  unsigned records, while normal mode keeps legacy unsigned records valid. Tampered signed approvals
+  block gate, deployment and artifact validation.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -396,14 +402,14 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 203 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 211 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback
 
 - Rejecting a step leaves the last checkpoint intact.
 - `forge pause` and `forge resume` keep the event log.
-- `forge verify` checks the hash chain and manifest.
+- `forge verify` checks the hash/signature chain, approval signatures and manifest.
 - Git commits are checkpointed before repository and CI steps.
 - A failed release does not move the stage gate.
 - Delete a generated repository only with explicit user approval.

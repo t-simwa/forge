@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from . import policy, toolchain
+from . import policy, signing, toolchain
 from .core import (
     ForgeError,
     digest,
@@ -221,6 +221,7 @@ def approve(
         "revoked_at": None,
         "deployment_id": None,
     }
+    signing.sign_record(approval)
     _approvals(project).append(approval)
     return approval
 
@@ -236,7 +237,14 @@ def revoke(
             continue
         if row.get("consumed_at") or row.get("revoked_at"):
             continue
+        signature = signing.verify_record(row, label=f"deployment approval {row.get('id')}")
+        if not signature["ok"]:
+            raise ForgeError(
+                "deployment approval signature is invalid: " + "; ".join(signature["errors"]),
+                "deploy_approval",
+            )
         row["revoked_at"] = now()
+        signing.sign_record(row)
         revoked.append(row["id"])
     return {"ok": True, "environment": environment, "revoked": revoked}
 
@@ -253,6 +261,12 @@ def _matching_approval(
     config_digest = digest(env)
     errors: list[str] = []
     for row in reversed(_approvals(project)):
+        signature = signing.verify_record(row, label=f"deployment approval {row.get('id')}")
+        if not signature["ok"]:
+            raise ForgeError(
+                "deployment approval signature is invalid: " + "; ".join(signature["errors"]),
+                "deploy_approval",
+            )
         if approval_id and row.get("id") != approval_id:
             continue
         if row.get("consumed_at") or row.get("revoked_at"):
@@ -435,6 +449,7 @@ def run(
     }
     approval["consumed_at"] = now()
     approval["deployment_id"] = deployment["id"]
+    signing.sign_record(approval)
     try:
         if env["adapter"] == "command":
             deployment["adapter_result"] = _run_command(project, env)

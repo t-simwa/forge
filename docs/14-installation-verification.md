@@ -1,6 +1,6 @@
 # 14. Installation verification
 
-Verified: 2026-12-15
+Verified: 2026-12-16
 Host: Windows, Python 3.12.4
 
 ## Engine
@@ -41,6 +41,7 @@ forge --json verify           hash chain valid
 forge --json run --action next  research step presented
 forge --json context --action graph  graph indexed
 forge --json workspace --action check  workspace graph checked
+forge --json verify  signed audit verified
 forge --json stack --action detect  stack detected
 ```
 
@@ -50,7 +51,7 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 203 passed |
+| `python -m pytest` | 211 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Mutation, contract, accessibility and performance checks | skip cleanly without rules, a budget or a runnable app; fail on declared errors, blocking violations and budget breaches |
@@ -63,6 +64,7 @@ forge --json stack --action detect  stack detected
 | Model router | exercises task and risk routing, tier filtering, project/stage/step budgets, fallback attempts and decision-card visibility |
 | Context compression | exercises fatal-line preservation, deduplication, over-limit reporting, prompt limits, agent log compression and CLI file output |
 | Workspace graphs | exercises manifest and npm/uv/go.work/Cargo discovery, dependency and import edges, rules, cycles, repository/package build order, declared-package and version drift, workspace impact/test-plan, invariant/gate blocking and evidence |
+| Signed audit trail | exercises HMAC event signing, key-id fingerprints, tamper detection, legacy unsigned compatibility, strict mode, signed gate/step/deployment/artifact approvals, re-signing and gate/verify blocking |
 | Package build | wheel and sdist |
 | Local pre-push | Ruff, format, mypy, pytest, package build and full-history secret scan |
 | Private repository | confirmed |

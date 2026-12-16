@@ -55,6 +55,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Model router** | Selects models by task, risk and capability tier, enforces project, stage, step and attempt budgets, applies fallback on failed attempts, and exposes the route, remaining budget and cost preview in the decision card. |
 | **Context compression** | Bounds prompts, handoffs and agent logs while deterministically preserving fatal, error, traceback and failure lines, with configurable limits and a `forge compress` utility. |
 | **Workspace graph** | Maps monorepo packages and multiple local repositories from a workspace manifest plus npm, uv/pyproject, go.work and Cargo discovery; checks dependency rules, cycles, build order and drift, makes context impact/test-plan workspace-aware, and blocks gates on violation. |
+| **Signed audit trail** | Optionally signs the event hash chain and gate/step, deployment and artifact approvals with HMAC-SHA256 (`FORGE_SIGNING_KEY`), records key-id fingerprints, re-signs mutable approval state, rejects tampered signed records in gates and verification, and supports strict mode via `FORGE_SIGNING_REQUIRE=1` or `forge verify --require-signatures`. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
@@ -187,6 +188,11 @@ The executor is the installed Kilo CLI by default. Set `FORGE_EXECUTOR=manual` t
 without launching an agent. Free and local tools are preferred; Forge pauses before spend, secrets,
 public publishing and cloud deployment.
 
+Set `FORGE_SIGNING_KEY` to sign new events and approval records with HMAC-SHA256. The key is never
+stored in the project; reports show only its key-id fingerprint. `FORGE_SIGNING_REQUIRE=1` or
+`forge verify --require-signatures` requires signatures on all records, while normal mode keeps
+legacy unsigned events and approvals valid.
+
 ## Lifecycle
 
 <details>
@@ -264,7 +270,7 @@ public publishing and cloud deployment.
 | `forge repo` | Query or refresh repository intelligence |
 | `forge budget` | Check or approve research budget |
 | `forge export` / `forge import` | Move a project |
-| `forge verify` | Verify events and artifacts |
+| `forge verify` | Verify the event hash/signature chain, approval signatures and artifacts; exits 2 on failure; `--require-signatures` rejects unsigned legacy records |
 | `forge artifact` | Audit, scaffold, add or approve stage artifacts |
 | `forge upgrade` | Migrate and re-audit an existing project |
 | `forge serve` | Run the live web inspector and event stream |
@@ -314,7 +320,7 @@ metrics. The Kilo todo list is not used for Forge stages.
 ```powershell
 forge pause "Acme Books" --reason "end of day"
 forge resume "Acme Books"
-forge verify "Acme Books"
+forge verify "Acme Books" --require-signatures
 ```
 
 Resume works in a fresh process with no chat history.
@@ -323,7 +329,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 203 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
+| Unit and integration tests | 211 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

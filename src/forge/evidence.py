@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from . import signing
 from .artifacts import list_artifacts, specs_for
 from .core import (
     ForgeError,
@@ -200,6 +201,7 @@ def issue_approval(
         "expires_at": expires_at(minutes=ttl_minutes),
         "consumed_at": None,
     }
+    signing.sign_record(approval)
     project.setdefault("approvals", []).append(approval)
     return approval
 
@@ -218,7 +220,14 @@ def validate_approval(
         errors.append("approval already consumed")
     if packet and approval.get("packet_hash") != packet.get("sha256"):
         errors.append("approval does not match evidence packet")
-    return {"ok": not errors, "errors": errors, "approval": approval}
+    signature = signing.verify_record(approval, label=f"approval {approval_id}")
+    errors.extend(signature.get("errors") or [])
+    return {
+        "ok": not errors,
+        "errors": errors,
+        "approval": approval,
+        "signed": signature["signed"],
+    }
 
 
 def consume_approval(project: dict[str, Any], approval_id: str) -> dict[str, Any]:
@@ -227,6 +236,7 @@ def consume_approval(project: dict[str, Any], approval_id: str) -> dict[str, Any
         raise ForgeError("; ".join(result["errors"]), "approval")
     approval = result["approval"]
     approval["consumed_at"] = now()
+    signing.sign_record(approval)
     return approval
 
 

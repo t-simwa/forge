@@ -18,6 +18,14 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Signed audit trail: `src/forge/signing.py` adds optional HMAC-SHA256 signatures for
+  `events.jsonl` entries and all approval records (gate/step, deployment and artifact approvals) using
+  `FORGE_SIGNING_KEY`; signatures record the algorithm and a key-id fingerprint, never the key.
+  Approvals are re-signed when consumed, revoked or bound to a deployment. `forge verify` checks the
+  event hash chain, event signatures and approval signatures, reports signing status and exits 2 on
+  failure. `FORGE_SIGNING_REQUIRE=1` or `forge verify --require-signatures` rejects unsigned legacy
+  records; normal mode keeps existing unsigned records valid. Tampered signed approvals fail gate,
+  evidence, deployment and artifact validation.
 - Workspace graphs: `src/forge/workspace.py` and `forge workspace` add monorepo and multi-repository
   graphs from `forge-workspace.json` or `.forge/workspace.json`. Declared local members record optional
   remote/ref metadata without cloning. Discovery reads package.json workspaces, uv/pyproject workspace
