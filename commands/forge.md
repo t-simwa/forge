@@ -911,6 +911,55 @@ completion, and an unignored `.env.local` is a blocker. Autonomy shows a human s
 `2` while blocked. `forge status` and `forge verify` include wizard summaries. Projects with no
 wizard steps behave unchanged.
 
+## Step 7o — Provider-neutral model gateway
+
+Use an OpenAI-compatible gateway (LiteLLM proxy, OpenRouter, vLLM, Ollama and similar) so model access
+does not depend on one provider. Configure `.forge/gateway.json` (or `gateway.json`):
+
+```json
+{
+  "gateways": [
+    {"id": "litellm", "url": "http://127.0.0.1:4000", "api_key_env": "LITELLM_MASTER_KEY"},
+    {"id": "backup", "url": "https://openrouter.ai/api", "api_key_env": "OPENROUTER_API_KEY"}
+  ],
+  "models": {
+    "fast": {"model": "openai/gpt-4o-mini", "gateways": ["litellm", "backup"], "fallbacks": ["backup-fast"], "cost_per_1k": {"input": 0.00015, "output": 0.0006}},
+    "backup-fast": {"model": "anthropic/claude-haiku", "gateways": ["backup"]}
+  },
+  "default_model": "fast",
+  "fallback": true,
+  "timeout": 60,
+  "max_response_bytes": 2000000
+}
+```
+
+API keys are read only from the named environment variable; never put keys in URLs, config, prompts
+or reports. Remote gateway URLs must use HTTPS; HTTP is allowed only for `localhost`, `127.0.0.1` or
+`::1`. URLs with credentials, query strings, fragments and redirects are rejected. Gateway timeout,
+network errors, 429 and 5xx continue to the next candidate (gateway or fallback model); 400/401/403
+stop immediately. `fallback: false` uses only the first alias and gateway.
+
+```powershell
+forge --json gateway <project> --action status
+forge --json gateway <project> --action models
+forge --json gateway <project> --action complete --model fast --prompt "Summarise the release notes"
+forge --json gateway <project> --action chat --model fast --system "Be concise" --prompt "List risks"
+forge --json gateway <project> --action spend
+```
+
+`complete`/`chat` accept `--prompt`, `--prompt-file` or `--messages-file` (JSON list), optional
+`--system`, `--max-tokens`, `--temperature` and `--stage`. `status` checks config/budget/ledger
+locally; `models` queries `/models` and exits 2 if a configured gateway is unreachable.
+
+Every attempt is recorded in the project `gateway_calls` ledger with call id, stage, alias, gateway,
+requested/resolved model, status, HTTP status, duration, normalized tokens, cost and cost source.
+Cost comes from response headers such as `x-litellm-response-cost`, response usage cost, or configured
+per-1k input/output pricing; otherwise it is marked not captured. Prompts, response bodies and keys
+are never stored in ledger entries or `gateway.complete`/`gateway.failed` events. Gateway tokens and
+cost merge into `telemetry.metrics` totals, cost-per-stage, portfolio metrics and `router.budget`, and
+`complete` checks the router budget before calling a gateway. Failed CLI calls persist their redacted
+attempts. A successful call exposes content, tokens, cost, attempts and updated spend.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:

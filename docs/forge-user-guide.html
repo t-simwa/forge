@@ -648,6 +648,38 @@ a value or file disappears after completion, and an unignored <code>.env.local</
 shows a human step that pauses with <code>awaiting_human</code> instead of launching an agent. Use <code>audit</code> to
 write <code>.forge/wizard/report.json</code> and check readiness; it exits <code>2</code> while blocked. <code>forge status</code> and
 <code>forge verify</code> show wizard summaries.</p>
+<h3>Provider-neutral model gateway</h3>
+<p>Forge can call an OpenAI-compatible model gateway (LiteLLM proxy, OpenRouter, vLLM, Ollama and
+similar) configured in <code>.forge/gateway.json</code> or <code>gateway.json</code>. Reference API keys by environment
+variable name; keys never go in URLs or project state.</p>
+<pre><code class="language-json">{
+  &quot;gateways&quot;: [
+    {&quot;id&quot;: &quot;litellm&quot;, &quot;url&quot;: &quot;http://127.0.0.1:4000&quot;, &quot;api_key_env&quot;: &quot;LITELLM_MASTER_KEY&quot;},
+    {&quot;id&quot;: &quot;backup&quot;, &quot;url&quot;: &quot;https://openrouter.ai/api&quot;, &quot;api_key_env&quot;: &quot;OPENROUTER_API_KEY&quot;}
+  ],
+  &quot;models&quot;: {
+    &quot;fast&quot;: {&quot;model&quot;: &quot;openai/gpt-4o-mini&quot;, &quot;gateways&quot;: [&quot;litellm&quot;, &quot;backup&quot;], &quot;fallbacks&quot;: [&quot;backup-fast&quot;], &quot;cost_per_1k&quot;: {&quot;input&quot;: 0.00015, &quot;output&quot;: 0.0006}},
+    &quot;backup-fast&quot;: {&quot;model&quot;: &quot;anthropic/claude-haiku&quot;, &quot;gateways&quot;: [&quot;backup&quot;]}
+  },
+  &quot;default_model&quot;: &quot;fast&quot;,
+  &quot;fallback&quot;: true
+}
+</code></pre>
+<pre><code class="language-powershell">forge --json gateway &quot;Biashara&quot; --action status
+forge --json gateway &quot;Biashara&quot; --action models
+forge --json gateway &quot;Biashara&quot; --action complete --model fast --prompt &quot;Summarise the release notes&quot;
+forge --json gateway &quot;Biashara&quot; --action spend
+</code></pre>
+<p>Gateway timeout, network errors, 429 and 5xx fall back to the next gateway or fallback model; 400,
+401 and 403 stop immediately. <code>fallback: false</code> disables fallback. Remote URLs require HTTPS (HTTP is
+allowed for localhost), credentials in URLs, query strings/fragments and redirects are rejected, and
+responses and timeouts are bounded. <code>--messages-file</code> supplies a JSON message list; <code>--system</code>,
+<code>--max-tokens</code>, <code>--temperature</code> and <code>--stage</code> are optional.</p>
+<p>Each attempt is stored in the <code>gateway_calls</code> ledger with tokens, cost and cost source (response
+header, response usage or configured per-1k pricing). Prompt text, response bodies and keys are never
+stored in the ledger or events. Gateway tokens and cost are added to telemetry totals and
+cost-per-stage, portfolio metrics and router budgets; completion checks the router budget before
+calling. <code>models</code> exits <code>2</code> when a configured gateway is unreachable.</p>
 <h2>16. Export and import</h2>
 <pre><code class="language-powershell">forge export &quot;Biashara&quot; --output &quot;D:\backups\biashara.zip&quot;
 forge import &quot;D:\backups\biashara.zip&quot; --root &quot;D:\Projects\forge-projects\biashara-restored&quot;

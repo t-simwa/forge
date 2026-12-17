@@ -18,6 +18,7 @@ from . import (
     contract,
     desktop,
     extensions,
+    gateway,
     github,
     incidents,
     performance,
@@ -1545,6 +1546,79 @@ def cmd_wizard(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     }
 
 
+def cmd_gateway(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, root = resolve(args, config)
+    action = args.action
+    if action == "status":
+        return {"action": action, **gateway.status(project, args.stage)}
+    if action == "models":
+        return {"action": action, **gateway.models(project)}
+    if action == "spend":
+        return {"action": action, **gateway.spend(project)}
+    messages: list[dict[str, str]] = []
+    if args.messages_file:
+        raw = read_json(Path(args.messages_file).resolve(), None)
+        if not isinstance(raw, list):
+            raise ForgeError("messages file must contain a JSON list", "gateway_input")
+        messages = raw
+    else:
+        if args.prompt_file:
+            prompt = Path(args.prompt_file).read_text(encoding="utf-8")
+        elif args.prompt is not None:
+            prompt = args.prompt
+        else:
+            raise ForgeError(
+                "complete requires --prompt, --prompt-file or --messages-file",
+                "gateway_input",
+            )
+        if args.system:
+            messages.append({"role": "system", "content": args.system})
+        messages.append({"role": "user", "content": prompt})
+    try:
+        result = gateway.complete(
+            project,
+            model=args.model,
+            messages=messages,
+            stage=args.stage,
+            max_tokens=args.max_tokens,
+            temperature=args.temperature,
+        )
+    except ForgeError as exc:
+        append_event(
+            root,
+            project,
+            "gateway.failed",
+            {
+                "code": exc.code,
+                "error": str(exc)[:300],
+                "stage": args.stage or project.get("current_stage"),
+                "attempts": len(project.get("gateway_calls") or []),
+            },
+            actor="gateway",
+        )
+        save_project(project)
+        raise
+    append_event(
+        root,
+        project,
+        "gateway.complete",
+        {
+            "call_id": result["call_id"],
+            "gateway": result["gateway"],
+            "model": result["model"],
+            "alias": result["alias"],
+            "stage": args.stage or project.get("current_stage"),
+            "tokens": result["tokens"],
+            "cost": result["cost"],
+            "attempts": len(result["attempts"]),
+        },
+        actor="gateway",
+    )
+    save_project(project)
+    checkpoint(project)
+    return {"action": action, **result}
+
+
 def cmd_security(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
     stage = args.stage or project["current_stage"]
@@ -2264,6 +2338,24 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--waiver-reason")
     x.set_defaults(func=cmd_incident)
 
+    x = sub.add_parser("gateway")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument(
+        "--action",
+        default="status",
+        choices=["status", "models", "spend", "complete", "chat"],
+    )
+    x.add_argument("--model")
+    x.add_argument("--prompt")
+    x.add_argument("--prompt-file")
+    x.add_argument("--messages-file")
+    x.add_argument("--system")
+    x.add_argument("--max-tokens", type=int)
+    x.add_argument("--temperature", type=float)
+    x.add_argument("--stage")
+    x.set_defaults(func=cmd_gateway)
+
     x = sub.add_parser("wizard")
     x.add_argument("project", nargs="?")
     x.add_argument("--path")
@@ -2473,6 +2565,8 @@ def main() -> int:
                 )
             else:
                 text = router.render(result)
+        if not args.json and args.func is cmd_gateway:
+            text = gateway.render(result, args.action)
         if not args.json and args.func is cmd_wizard:
             text = wizard.render(result, args.action)
         if not args.json and args.func is cmd_workspace:
@@ -2529,6 +2623,19 @@ def main() -> int:
         if args.func is cmd_incident and args.action == "audit" and not result.get("ok"):
             return 2
         if args.func is cmd_wizard and args.action == "audit" and not result.get("ok"):
+            return 2
+        if (
+            args.func is cmd_gateway
+            and args.action in ("complete", "chat")
+            and not result.get("ok")
+        ):
+            return 2
+        if (
+            args.func is cmd_gateway
+            and args.action == "models"
+            and result.get("configured")
+            and not result.get("ok")
+        ):
             return 2
         if args.func is cmd_brownfield and not result.get("ok"):
             return 2

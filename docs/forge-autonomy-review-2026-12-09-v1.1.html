@@ -81,7 +81,7 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
     <div><b>Prepared for</b><br>Ted Simwa</div>
     <div><b>Version</b><br>1.1</div>
     <div><b>Scope</b><br>Architecture, autonomy, identity, evaluation, security, delivery, operations and Kilo UX</div>
-    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 17 December checkpoint: 220 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract, accessibility, performance, deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression</div>
+    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 17 December checkpoint: 224 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract, accessibility, performance, deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression</div>
   </div>
   <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit; 12 December adds golden evaluation, the experience/service-design stage, architecture invariants, the context plane and task-level test-impact selection; 13–14 December adds mutation testing, contract testing, the accessibility gate, the performance
 gate, deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield
@@ -165,13 +165,13 @@ compatibility mode, the portfolio dashboard, portable stage skills, model routin
 </tr>
 <tr>
 <td>Implementation status</td>
-<td>F-01 through F-32 delivered. Trajectory evaluation and external observability remain open.</td>
+<td>F-01 through F-33 delivered. Trajectory evaluation and external observability remain open.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="sec-impl">Implementation status — 17 December 2026</h2>
 <p>This addendum records what has been implemented since the 9 December 2026 review. It preserves the original audit as the baseline and adds the checkpoint that matters for the decision: which P0 controls now exist, how they are enforced, and what is still open.</p>
-<blockquote><strong>Checkpoint.</strong> F-01 through F-32 are implemented; F-01 through F-30 are on <code>main</code>, and F-31 and F-32 are committed in this change. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 220 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, the browser journey is audited against WCAG 2.2 AA, a deterministic smoke load test enforces p95 and error-rate budgets, the deploy step rehearses migration, health, smoke and rollback to the previous release image, approved remote deployments run through command or webhook adapters with a mandatory health check, declarative presets, extensions and overlays add gate requirements without core edits, brownfield mode proves a preserved baseline, risk map and compatibility evidence, the portfolio dashboard compares stage duration, cost and escaped defects across projects, every lifecycle stage ships as a validated portable skill, model routing enforces task tiers and cost/token budgets with fallback, validates package and repository dependency graphs for monorepos and multiple local repositories while enforcing boundaries, cycles, build order and drift, optional HMAC-SHA256 signatures bind the event chain and all gate/step, deployment and artifact approvals with key-id fingerprints, re-signing of approval state and tamper rejection in verification and gates, the incident and postmortem workflow keeps operate live with structured incidents, postmortem finalization and corrective-action tracking whose unresolved state and recurrence block and reopen the operate gate, the human-only credential and infrastructure wizard guides a person through sensitive setup with a built-in and custom catalog, keeps secret values only in a gitignored <code>.env.local</code> through hidden terminal input, checks presence or manual acknowledgement and blocks gates while pausing autonomy for human steps, and context compression bounds prompts, handoffs and logs while preserving fatal lines. This is a material improvement, not a v1.0 declaration: trajectory evaluation and external observability export remain open.</blockquote>
+<blockquote><strong>Checkpoint.</strong> F-01 through F-33 are implemented; F-01 through F-32 are on <code>main</code>, and F-33 is committed in this change. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 224 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, the browser journey is audited against WCAG 2.2 AA, a deterministic smoke load test enforces p95 and error-rate budgets, the deploy step rehearses migration, health, smoke and rollback to the previous release image, approved remote deployments run through command or webhook adapters with a mandatory health check, declarative presets, extensions and overlays add gate requirements without core edits, brownfield mode proves a preserved baseline, risk map and compatibility evidence, the portfolio dashboard compares stage duration, cost and escaped defects across projects, every lifecycle stage ships as a validated portable skill, model routing enforces task tiers and cost/token budgets with fallback, validates package and repository dependency graphs for monorepos and multiple local repositories while enforcing boundaries, cycles, build order and drift, optional HMAC-SHA256 signatures bind the event chain and all gate/step, deployment and artifact approvals with key-id fingerprints, re-signing of approval state and tamper rejection in verification and gates, the incident and postmortem workflow keeps operate live with structured incidents, postmortem finalization and corrective-action tracking whose unresolved state and recurrence block and reopen the operate gate, the human-only credential and infrastructure wizard guides a person through sensitive setup with a built-in and custom catalog, keeps secret values only in a gitignored <code>.env.local</code> through hidden terminal input, checks presence or manual acknowledgement and blocks gates while pausing autonomy for human steps, a provider-neutral OpenAI-compatible model gateway adds ordered gateway and model fallback, strict URL/key/redirect hygiene, bounded responses and a gateway_calls spend ledger merged into telemetry totals, cost-per-stage, portfolio metrics and router budgets, and context compression bounds prompts, handoffs and logs while preserving fatal lines. This is a material improvement, not a v1.0 declaration: trajectory evaluation and external observability export remain open.</blockquote>
 <h3>Checkpoint summary</h3>
 <table class="checkpoint">
 <thead>
@@ -407,6 +407,13 @@ compatibility mode, the portfolio dashboard, portable stage skills, model routin
 <td><span class="status done">Complete</span></td>
 <td><code>src/forge/wizard.py</code>, <code>delivery.py</code>, <code>evidence.py</code>, <code>autonomy.py</code>, <code>policy.py</code>, <code>state.py</code>, <code>cli.py</code>; built-in + manifest catalog, runbook mode, hidden input to gitignored <code>.env.local</code>, env/file/manual completion checks, statuses, human-step evidence, gate/verify/autonomy blocking and agent command denial</td>
 <td><code>tests/test_wizard.py</code>; catalog/manifest/status/runbook, hidden capture without secret leakage, env/file checks, manual acknowledgement, skip/block validation, gate/verify_gate blocking, autonomy awaiting-human pause and policy denial</td>
+</tr>
+<tr>
+<td>F-33</td>
+<td>Provider-neutral gateway integration (LiteLLM or equivalent) <em>(delivered)</em></td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/gateway.py</code>, <code>telemetry.py</code>, <code>router.py</code>, <code>cli.py</code>; OpenAI-compatible gateway config, ordered gateway/model fallback, HTTPS/key/redirect/size hygiene, gateway_calls ledger with normalized tokens/cost/source, telemetry and budget merge, status/models/complete/spend commands</td>
+<td><code>tests/test_gateway.py</code>; config/URL/key validation, mocked chat and models calls, header/usage/configured pricing, ledger/telemetry/budget merge, gateway and model fallback, non-fallback and 4xx, timeout fallback, redirect refusal, missing keys and redaction</td>
 </tr>
 </tbody>
 </table>
@@ -734,13 +741,40 @@ human step that pauses instead of launching an agent, and agent command policy d
 <code>tests/test_wizard.py</code> covers the catalog, manifest/runbook, hidden capture and
 non-leakage, manual acknowledgement, skip/block validation, env/file presence checks, gate and
 verify blocking, autonomy pausing, policy denial and manifest validation.</p>
+<h3>F-33 — Provider-neutral gateway integration (LiteLLM or equivalent)</h3>
+<p><code>src/forge/gateway.py</code> and <code>forge gateway</code> add a zero-dependency
+OpenAI-compatible HTTP gateway client for LiteLLM proxy, OpenRouter, vLLM, Ollama and similar
+gateways. <code>.forge/gateway.json</code> or <code>gateway.json</code> configures ordered gateways
+(id, base URL, optional API-key environment variable, timeout, API prefix, health path and pricing)
+and model aliases with explicit gateway order, fallbacks and optional per-1k pricing.
+<code>status</code> reports config/budget/ledger locally, <code>models</code> queries
+<code>/models</code>, <code>complete</code>/<code>chat</code> calls <code>/chat/completions</code>,
+and <code>spend</code> reports gateway and merged telemetry totals.</p>
+<p>Fallback tries each model alias and its fallback chain across allowed gateways on timeout,
+network error, 429 and 5xx; caller/config errors such as 400 stop immediately, and
+<code>fallback: false</code> pins the first alias and gateway. Remote URLs require HTTPS (HTTP is
+allowed only for localhost/127.0.0.1/::1); URL credentials, query/fragment URLs and redirects are
+rejected; API keys are read only from named environment variables; environment proxies are disabled;
+response size and timeout are bounded. Upstream error bodies, prompts, response bodies and keys are
+not copied into ledger entries or events.</p>
+<p>Each attempt is appended to the project <code>gateway_calls</code> ledger with call/attempt ids,
+stage, alias, gateway, requested and resolved model, status, HTTP status, duration, normalized token
+counts, normalized cost (response header, response usage or configured per-1k pricing) and cost
+source. Failed CLI attempts are persisted with redacted errors and
+<code>gateway.complete</code>/<code>gateway.failed</code> events. <code>telemetry.metrics</code>
+merges gateway calls into total cost/tokens, cost-per-stage and time-per-stage and exposes a gateway
+roll-up, so portfolio metrics and <code>router.budget</code> include gateway spend; completion checks
+the router budget before calling. Projects without gateway config behave unchanged.
+<code>tests/test_gateway.py</code> covers config and URL/key validation, mocked calls and model
+listing, all cost sources, ledger/telemetry/budget integration, gateway and model fallback,
+non-fallback and 4xx behavior, timeout fallback, redirect refusal, missing keys and redaction.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>
 <li><strong>Security and release evidence are part of the runbook.</strong> <code>toolchain.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>autonomy.py</code>, <code>delivery.py</code> and <code>cli.py</code> were updated so security and supply-chain evidence are stage gates, verifier inputs and recorded evidence sources rather than side commands.</li>
 <li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card, run telemetry, golden evaluation, the experience/service-design stage, architecture invariants, the context plane, affected-test selection, mutation testing, contract testing, the accessibility gate,
 the performance gate, deployment/rollback rehearsal, remote deployment adapters, the extension catalog, brownfield
-compatibility mode, the portfolio dashboard, stage-skill packaging, model routing/budgets, context compression, workspace and multi-repository graphs, signed event logs and approval records, incident and postmortem workflow, human-only credential/infrastructure wizard and the 220-test suite.</li>
+compatibility mode, the portfolio dashboard, stage-skill packaging, model routing/budgets, context compression, workspace and multi-repository graphs, signed event logs and approval records, incident and postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway and the 224-test suite.</li>
 </ul>
 <h3>What this changes in the audit</h3>
 <p>The original findings remain the correct description of the 9 December baseline, but their status is now mixed:</p>
@@ -769,7 +803,7 @@ is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
 <tbody>
 <tr>
 <td><code>python -m pytest -q</code></td>
-<td>220 passed</td>
+<td>224 passed</td>
 </tr>
 <tr>
 <td><code>python -m ruff check src tests</code></td>
@@ -2451,7 +2485,7 @@ than rewritten.</blockquote>
 </tr>
 <tr>
 <td>F-33</td>
-<td>Provider-neutral gateway integration (LiteLLM or equivalent)</td>
+<td>Provider-neutral gateway integration (LiteLLM or equivalent) <em>(delivered)</em></td>
 <td>2</td>
 <td>Avoid provider lock-in and track spend</td>
 </tr>
@@ -3018,6 +3052,7 @@ than rewritten.</blockquote>
 <li>F-30 signed event log and approval records (delivered)</li>
 <li>F-31 incident and postmortem workflow (delivered)</li>
 <li>F-32 human-only wizard for credentials and infrastructure (delivered)</li>
+<li>F-33 provider-neutral gateway integration (delivered)</li>
 </ul>
 <p><strong>Exit criteria:</strong></p>
 <ul>
@@ -4630,7 +4665,7 @@ forge policy explain &lt;project&gt; --step &lt;id&gt;
 <li>durable execution and deployment proof.</li>
 </ul>
 <p>If Forge implements the v1.1 P0 set, it moves from “a promising step-approved orchestrator” to “a credible software factory.” If it implements only the v1.0 list, it will still produce projects that look complete but cannot prove they are safe, compliant or reproducible.</p>
-<blockquote><strong>Post-review note — 17 December 2026.</strong> The implemented controls now extend through workspace graphs, signed event and approval records, incident and postmortem workflow, human-only credential/infrastructure wizard and context compression: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry, a five-project hidden-test suite with a strict regression gate, an explicit experience/service-design stage, architecture invariants checked against a deterministic code graph, a local deploy step that proves migration, health, smoke and rollback to the previous release, separately approved command and webhook deployments with artifact-bound approvals and health checks, a validated extension/preset/overlay catalog that adds gate requirements without core edits, brownfield baseline, risk-map and compatibility evidence enforced by gates, cross-project stage duration, cost and escaped-defect reporting, a validated Agent Skill for every lifecycle stage evaluated against the golden suite, task/risk tier routing with cost, token and time budgets plus fallback, and prompt, handoff and log compression that preserves fatal lines. The verdict is therefore revised from “all controls missing” to “the trust core, release proof, evaluation baseline, architecture constraints, local deployment proof, remote deployment adapters, the extension catalog, brownfield compatibility, portfolio metrics, portable stage skills, model routing/budgets, context compression, multi-repo and monorepo graphs that enforce dependency boundaries, build order and drift and feed workspace-aware context, optional HMAC-signed event and approval records with tamper checks in verification and gates, an incident and postmortem workflow with gate blocking, corrective actions and recurrence looping, and a human-only credential and infrastructure wizard that keeps secret values out of agent context and blocks gates until people complete required setup exist; hosted rollback, environment promotion, cross-repository branch orchestration, trajectory grading and external observability are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
+<blockquote><strong>Post-review note — 17 December 2026.</strong> The implemented controls now extend through workspace graphs, signed event and approval records, incident and postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway and context compression: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry, a five-project hidden-test suite with a strict regression gate, an explicit experience/service-design stage, architecture invariants checked against a deterministic code graph, a local deploy step that proves migration, health, smoke and rollback to the previous release, separately approved command and webhook deployments with artifact-bound approvals and health checks, a validated extension/preset/overlay catalog that adds gate requirements without core edits, brownfield baseline, risk-map and compatibility evidence enforced by gates, cross-project stage duration, cost and escaped-defect reporting, a validated Agent Skill for every lifecycle stage evaluated against the golden suite, task/risk tier routing with cost, token and time budgets plus fallback, and prompt, handoff and log compression that preserves fatal lines. The verdict is therefore revised from “all controls missing” to “the trust core, release proof, evaluation baseline, architecture constraints, local deployment proof, remote deployment adapters, the extension catalog, brownfield compatibility, portfolio metrics, portable stage skills, model routing/budgets, context compression, multi-repo and monorepo graphs that enforce dependency boundaries, build order and drift and feed workspace-aware context, optional HMAC-signed event and approval records with tamper checks in verification and gates, an incident and postmortem workflow with gate blocking, corrective actions and recurrence looping, a human-only credential and infrastructure wizard that keeps secret values out of agent context and blocks gates until people complete required setup, and a provider-neutral gateway with strict fallback and spend tracking merged into telemetry and budgets exist; hosted rollback, environment promotion, cross-repository branch orchestration, trajectory grading and external observability are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
 <hr />
 <h2 id="sec-32">Appendix A — Forty-repository shortlist</h2>
 <p>The following repositories were screened from the 500-repository landscape and read for relevance to Forge. “Adopt” is a pattern recommendation, not a code-reuse decision.</p>

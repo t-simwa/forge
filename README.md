@@ -58,6 +58,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Signed audit trail** | Optionally signs the event hash chain and gate/step, deployment and artifact approvals with HMAC-SHA256 (`FORGE_SIGNING_KEY`), records key-id fingerprints, re-signs mutable approval state, rejects tampered signed records in gates and verification, and supports strict mode via `FORGE_SIGNING_REQUIRE=1` or `forge verify --require-signatures`. |
 | **Incident and postmortem workflow** | Tracks open/investigating/mitigated/resolved/closed incidents with severity, owner, timeline and deployment links; drafts/finalizes postmortems with root cause, contributing factors, lessons and corrective actions; blocks the operate gate while incidents are unresolved, high-severity postmortems are missing or high-severity actions remain open; reopens the operate loop on recurrence. |
 | **Human-only wizard** | Guides a person through credential and infrastructure steps with a built-in catalog plus custom `human-steps.json`; hidden terminal input writes only to gitignored `.env.local` and never into prompts, state, events or evidence; completion checks env/file presence or manual acknowledgement, blocks stage gates on incomplete required steps and pauses autonomy with an awaiting-human step. |
+| **Provider-neutral gateway** | OpenAI-compatible HTTP client for LiteLLM/OpenRouter/vLLM/Ollama-style gateways configured in `.forge/gateway.json`; ordered gateway/model fallback, strict URL/key handling, no redirects, bounded responses, and a gateway spend ledger merged into telemetry totals, cost-per-stage, portfolio metrics and router budgets. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
@@ -200,6 +201,12 @@ gitignored `.env.local`; project state, prompts, events, evidence and reports ke
 and presence booleans. Required steps block stage gates and pause autonomy until a person completes
 them.
 
+Model calls can go through a provider-neutral OpenAI-compatible gateway (LiteLLM proxy, OpenRouter,
+vLLM, Ollama and similar) configured in `.forge/gateway.json`. API keys are referenced by environment
+variable name only. Ordered gateways and model aliases fall back on timeout, network errors, 429 and
+5xx; gateway cost and tokens are recorded in `gateway_calls` and merged into telemetry, portfolio
+metrics and router budgets.
+
 ## Lifecycle
 
 <details>
@@ -280,6 +287,7 @@ them.
 | `forge verify` | Verify the event hash/signature chain, approval signatures and artifacts; exits 2 on failure; `--require-signatures` rejects unsigned legacy records |
 | `forge incident` | Open, update, mitigate, resolve, close or reopen incidents; author postmortems, track corrective actions and audit operate gate readiness |
 | `forge wizard` | Run the human-only credential/infrastructure wizard, print runbooks, configure hidden local secrets, complete/skip/block steps and audit gate readiness |
+| `forge gateway` | Inspect OpenAI-compatible gateway config/spend, list gateway models, run chat completions with fallback and record normalized cost/tokens |
 | `forge artifact` | Audit, scaffold, add or approve stage artifacts |
 | `forge upgrade` | Migrate and re-audit an existing project |
 | `forge serve` | Run the live web inspector and event stream |
@@ -340,6 +348,10 @@ forge wizard "Acme Books" --action runbook --step github-auth
 forge wizard "Acme Books" --action configure --step github-auth
 forge wizard "Acme Books" --action complete --step github-auth --reviewer "Alice"
 forge wizard "Acme Books" --action audit --stage release
+forge gateway "Acme Books" --action status
+forge gateway "Acme Books" --action models
+forge gateway "Acme Books" --action complete --model fast --prompt "Summarise the release notes"
+forge gateway "Acme Books" --action spend
 ```
 
 Resume works in a fresh process with no chat history.
@@ -348,7 +360,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 220 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
+| Unit and integration tests | 224 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

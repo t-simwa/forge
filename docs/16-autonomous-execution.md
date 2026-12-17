@@ -357,6 +357,12 @@ forge policy <project> --kind research
   reports. Completion checks env/file presence or manual acknowledgement with a reviewer. Required
   steps block stage gates and verify_gate, autonomy pauses with an awaiting-human step, and agent
   command policy denies `forge wizard`.
+- Provider-neutral model gateway calls OpenAI-compatible endpoints from `.forge/gateway.json`
+  (LiteLLM or equivalent). Ordered gateways and model aliases fall back on timeout, network errors,
+  429 and 5xx; URLs, redirects, keys, response size and timeouts are constrained. Every attempt is
+  recorded in `gateway_calls` with tokens, normalized cost and source, merged into telemetry totals,
+  cost-per-stage, portfolio metrics and router budgets. No configured gateway leaves existing
+  behavior unchanged.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -414,7 +420,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 220 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 224 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

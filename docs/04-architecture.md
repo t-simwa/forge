@@ -714,3 +714,34 @@ pausing, policy denial and manifest validation.
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately.
 No server is required.
+
+
+## 4.31 Provider-neutral gateway
+
+`src/forge/gateway.py` and `forge gateway` add an OpenAI-compatible HTTP gateway client with no SDK
+dependency. `.forge/gateway.json` or `gateway.json` configures ordered `gateways` (id, base url,
+optional `api_key_env`, timeout, API prefix, health path and pricing) and model aliases (`model`,
+`gateways`, `fallbacks`, `cost_per_1k`). `status` reports configuration and ledger spend without
+network calls; `models` queries `/models`; `complete`/`chat` posts `/chat/completions`; `spend`
+reports gateway and merged telemetry totals.
+
+Fallback walks each model alias and its fallbacks across the allowed gateways. Gateway timeout,
+network error, 429 and 5xx failures continue to the next candidate; caller/config errors such as 400
+stop immediately. `fallback: false` restricts execution to the first alias and gateway. Security
+hygiene rejects credentials in URLs, remote plain HTTP (HTTP is allowed only for localhost/127.0.0.1/
+::1), query/fragment URLs and redirects; API keys are read only from named environment variables,
+never persisted, and requests disable environment proxies. Response size and timeouts are bounded,
+and upstream error bodies, prompts and keys are not copied into ledger entries or events.
+
+Each attempt is written to the project `gateway_calls` ledger with call/attempt ids, stage, alias,
+gateway, requested and resolved model, HTTP status, duration, normalized token counts, cost
+(amount/currency/captured/source) and a redacted error. Cost comes from response headers (LiteLLM/
+gateway/OpenRouter cost), response usage cost, or configured per-1k pricing, otherwise it is marked
+not captured. `telemetry.metrics` merges gateway calls into total cost/tokens, cost-per-stage and
+time-per-stage and exposes a gateway roll-up; portfolio metrics and `router.budget` therefore
+include gateway spend. `gateway.complete` checks the router budget before calling a gateway. The CLI
+persists successful and failed attempts and appends `gateway.complete`/`gateway.failed` events.
+Projects without gateway config behave unchanged; `tests/test_gateway.py` covers configuration
+validation, mocked OpenAI-compatible calls, models listing, pricing sources, ledger/telemetry/budget
+integration, gateway and model fallback, non-fallback and 4xx behavior, timeouts, redirect refusal,
+missing keys and non-leakage.

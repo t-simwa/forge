@@ -44,6 +44,7 @@ forge --json workspace --action check  workspace graph checked
 forge --json verify  signed audit verified
 forge --json incident --action audit --stage operate  incidents checked
 forge --json wizard --action audit --stage operate  human-only steps checked
+forge --json gateway --action status  gateway status checked
 forge --json stack --action detect  stack detected
 ```
 
@@ -53,7 +54,7 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 220 passed |
+| `python -m pytest` | 224 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Mutation, contract, accessibility and performance checks | skip cleanly without rules, a budget or a runnable app; fail on declared errors, blocking violations and budget breaches |
@@ -69,6 +70,7 @@ forge --json stack --action detect  stack detected
 | Signed audit trail | exercises HMAC event signing, key-id fingerprints, tamper detection, legacy unsigned compatibility, strict mode, signed gate/step/deployment/artifact approvals, re-signing and gate/verify blocking |
 | Incident workflow | exercises incident lifecycle, timeline and deployment links, postmortem draft/finalize/immutability, action done/waive/overdue, operate gate/verify_gate blocking, non-operate isolation, recurrence loop, evidence, status/verify summaries and audit exit 2 |
 | Human-only wizard | exercises built-in catalog, manifest/custom steps, runbook mode, hidden .env.local capture, non-leakage, env/file/manual checks, skip/block rules, gate/verify_gate blocking, autonomy awaiting-human pause, agent policy denial and manifest validation |
+| Provider-neutral gateway | exercises config/URL/key validation, mocked OpenAI-compatible chat and models calls, header/usage/configured-pricing costs, gateway_calls ledger merged into telemetry and budgets, gateway and model fallback, non-fallback and 4xx behavior, timeout fallback, redirect refusal, missing keys and redaction |
 | Package build | wheel and sdist |
 | Local pre-push | Ruff, format, mypy, pytest, package build and full-history secret scan |
 | Private repository | confirmed |

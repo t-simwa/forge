@@ -747,7 +747,9 @@ def _performance_status(project: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _stage_totals(runs: list[dict[str, Any]]) -> dict[str, Any]:
+def _stage_totals(
+    runs: list[dict[str, Any]], gateway_calls: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
     rows: dict[str, dict[str, Any]] = {}
     for run in runs:
         stage = str(run.get("stage") or "unknown")
@@ -759,6 +761,15 @@ def _stage_totals(runs: list[dict[str, Any]]) -> dict[str, Any]:
         row["duration_ms"] += _int(run.get("duration_ms"))
         row["tokens"] = merge_tokens(row["tokens"], run.get("tokens"))
         row["cost"] = merge_cost(row["cost"], run.get("cost"))
+    for call in gateway_calls or []:
+        stage = str(call.get("stage") or "unknown")
+        row = rows.setdefault(
+            stage,
+            {"runs": 0, "duration_ms": 0, "tokens": empty_tokens(), "cost": empty_cost()},
+        )
+        row["duration_ms"] += _int(call.get("duration_ms"))
+        row["tokens"] = merge_tokens(row["tokens"], call.get("tokens"))
+        row["cost"] = merge_cost(row["cost"], call.get("cost"))
     return dict(sorted(rows.items()))
 
 
@@ -773,9 +784,45 @@ def _model_totals(attempts: list[dict[str, Any]]) -> dict[str, Any]:
     return dict(sorted(rows.items()))
 
 
+def _gateway_totals(gateway_calls: list[dict[str, Any]]) -> dict[str, Any]:
+    tokens = empty_tokens()
+    cost = empty_cost()
+    by_gateway: dict[str, dict[str, Any]] = {}
+    for call in gateway_calls:
+        tokens = merge_tokens(tokens, call.get("tokens"))
+        cost = merge_cost(cost, call.get("cost"))
+        name = str(call.get("gateway") or "unknown")
+        row = by_gateway.setdefault(
+            name,
+            {
+                "attempts": 0,
+                "complete": 0,
+                "failed": 0,
+                "tokens": empty_tokens(),
+                "cost": empty_cost(),
+            },
+        )
+        row["attempts"] += 1
+        if call.get("status") == "complete":
+            row["complete"] += 1
+        else:
+            row["failed"] += 1
+        row["tokens"] = merge_tokens(row["tokens"], call.get("tokens"))
+        row["cost"] = merge_cost(row["cost"], call.get("cost"))
+    return {
+        "attempts": len(gateway_calls),
+        "complete": sum(1 for call in gateway_calls if call.get("status") == "complete"),
+        "failed": sum(1 for call in gateway_calls if call.get("status") != "complete"),
+        "tokens": tokens,
+        "cost": cost,
+        "by_gateway": dict(sorted(by_gateway.items())),
+    }
+
+
 def metrics(project: dict[str, Any]) -> dict[str, Any]:
     runs = list(project.get("runs", []))
     attempts = list(project.get("attempts", []))
+    gateway_calls = [row for row in project.get("gateway_calls", []) if isinstance(row, dict)]
     steps = list((project.get("autonomy") or {}).get("steps", []))
     finished = [step for step in steps if step.get("status") in ("complete", "failed")]
     succeeded = [step for step in finished if step.get("status") == "complete"]
@@ -810,6 +857,10 @@ def metrics(project: dict[str, Any]) -> dict[str, Any]:
     for run in runs:
         cost_total = merge_cost(cost_total, run.get("cost"))
         tokens_total = merge_tokens(tokens_total, run.get("tokens"))
+    for call in gateway_calls:
+        cost_total = merge_cost(cost_total, call.get("cost"))
+        tokens_total = merge_tokens(tokens_total, call.get("tokens"))
+    stages = _stage_totals(runs, gateway_calls)
     return {
         "step_success_rate": _pct(
             len(succeeded) / len(finished) if finished else None, len(succeeded), len(finished)
@@ -822,8 +873,8 @@ def metrics(project: dict[str, Any]) -> dict[str, Any]:
         "rework_rate": _pct(
             len(rework) / len(attempted) if attempted else None, len(rework), len(attempted)
         ),
-        "cost_per_stage": _stage_totals(runs),
-        "time_per_stage": {stage: row["duration_ms"] for stage, row in _stage_totals(runs).items()},
+        "cost_per_stage": stages,
+        "time_per_stage": {stage: row["duration_ms"] for stage, row in stages.items()},
         "approval_latency_seconds": _pct(
             sum(latencies) / len(latencies) if latencies else None, len(latencies), len(latencies)
         ),
@@ -839,9 +890,11 @@ def metrics(project: dict[str, Any]) -> dict[str, Any]:
         "total": {
             "runs": len(runs),
             "attempts": len(attempts),
+            "gateway_calls": len(gateway_calls),
             "tokens": tokens_total,
             "cost": cost_total,
         },
+        "gateway": _gateway_totals(gateway_calls),
     }
 
 

@@ -831,6 +831,46 @@ shows a human step that pauses with `awaiting_human` instead of launching an age
 write `.forge/wizard/report.json` and check readiness; it exits `2` while blocked. `forge status` and
 `forge verify` show wizard summaries.
 
+### Provider-neutral model gateway
+
+Forge can call an OpenAI-compatible model gateway (LiteLLM proxy, OpenRouter, vLLM, Ollama and
+similar) configured in `.forge/gateway.json` or `gateway.json`. Reference API keys by environment
+variable name; keys never go in URLs or project state.
+
+```json
+{
+  "gateways": [
+    {"id": "litellm", "url": "http://127.0.0.1:4000", "api_key_env": "LITELLM_MASTER_KEY"},
+    {"id": "backup", "url": "https://openrouter.ai/api", "api_key_env": "OPENROUTER_API_KEY"}
+  ],
+  "models": {
+    "fast": {"model": "openai/gpt-4o-mini", "gateways": ["litellm", "backup"], "fallbacks": ["backup-fast"], "cost_per_1k": {"input": 0.00015, "output": 0.0006}},
+    "backup-fast": {"model": "anthropic/claude-haiku", "gateways": ["backup"]}
+  },
+  "default_model": "fast",
+  "fallback": true
+}
+```
+
+```powershell
+forge --json gateway "Biashara" --action status
+forge --json gateway "Biashara" --action models
+forge --json gateway "Biashara" --action complete --model fast --prompt "Summarise the release notes"
+forge --json gateway "Biashara" --action spend
+```
+
+Gateway timeout, network errors, 429 and 5xx fall back to the next gateway or fallback model; 400,
+401 and 403 stop immediately. `fallback: false` disables fallback. Remote URLs require HTTPS (HTTP is
+allowed for localhost), credentials in URLs, query strings/fragments and redirects are rejected, and
+responses and timeouts are bounded. `--messages-file` supplies a JSON message list; `--system`,
+`--max-tokens`, `--temperature` and `--stage` are optional.
+
+Each attempt is stored in the `gateway_calls` ledger with tokens, cost and cost source (response
+header, response usage or configured per-1k pricing). Prompt text, response bodies and keys are never
+stored in the ledger or events. Gateway tokens and cost are added to telemetry totals and
+cost-per-stage, portfolio metrics and router budgets; completion checks the router budget before
+calling. `models` exits `2` when a configured gateway is unreachable.
+
 ## 16. Export and import
 
 ```powershell

@@ -18,6 +18,16 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Provider-neutral model gateway: `src/forge/gateway.py` and `forge gateway` add an
+  OpenAI-compatible HTTP client for LiteLLM, OpenRouter, vLLM, Ollama and similar gateways configured
+  in `.forge/gateway.json` or `gateway.json`. Ordered gateways and model aliases support fallback on
+  timeout, network errors, 429 and 5xx; remote URLs require HTTPS, localhost may use HTTP, embedded
+  credentials, query/fragment URLs and redirects are rejected, keys come only from named environment
+  variables, and response size/timeouts are capped. Calls record a dedicated `gateway_calls` ledger
+  with tokens, normalized cost (response header/usage or configured per-1k pricing) and cost source;
+  gateway spend and tokens merge into telemetry totals, cost-per-stage, portfolio metrics and router
+  budgets. `forge gateway` exposes status, models, complete/chat and spend actions; failed attempts are
+  persisted with redacted errors and prompts/keys never enter ledger entries or events.
 - Human-only credential and infrastructure wizard: `src/forge/wizard.py` and `forge wizard` add a
   built-in catalog (GitHub, cloud, deployment, domain/DNS, database, payment, messaging/OAuth) plus
   custom steps from `human-steps.json` or `.forge/human-steps.json` with stage prerequisites. The
