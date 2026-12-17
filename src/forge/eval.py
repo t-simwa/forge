@@ -29,6 +29,8 @@ IGNORE = shutil.ignore_patterns(
     "__pycache__",
     "node_modules",
     "*.pyc",
+    ".env",
+    ".env.*",
 )
 
 

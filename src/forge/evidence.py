@@ -317,6 +317,25 @@ def verify_gate(project: dict[str, Any], stage: str) -> dict[str, Any]:
     else:
         approved = validate_approval(project, approval, packet=packet, allow_consumed=True)
         result["errors"].extend(approved["errors"])
+    from . import wizard as wizard_engine
+
+    wizard_report = wizard_engine.audit(project, stage)
+    result["wizard"] = wizard_report
+    if not wizard_report["ok"]:
+        result["errors"].append(
+            "human-only steps blocked: "
+            + "; ".join(str(item.get("message")) for item in wizard_report["blockers"])
+        )
+    if stage == "operate":
+        from . import incidents
+
+        incident_report = incidents.audit(project, stage)
+        result["incidents"] = incident_report
+        if not incident_report["ok"]:
+            result["errors"].append(
+                "incident workflow blocked: "
+                + "; ".join(str(item.get("message")) for item in incident_report["blockers"])
+            )
     if stage == "release" and state.get("gate_status") in ("pass", "conditional"):
         from . import supply_chain
 

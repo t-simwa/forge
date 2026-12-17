@@ -509,6 +509,9 @@ def _iter_files(root: Path, suffixes: set[str] | None = None) -> Iterable[Path]:
             continue
         if any(part in IGNORE for part in rel.parts):
             continue
+        name = path.name.lower()
+        if name == ".env.local" or (name.startswith(".env.") and name.endswith(".local")):
+            continue
         suffix = path.suffix.lower()
         if suffix in BINARY_SUFFIXES:
             continue

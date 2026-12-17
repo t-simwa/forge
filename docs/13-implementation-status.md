@@ -1,7 +1,7 @@
 # 13. Implementation status
 
 Version: 0.3.1  
-Date: 2026-12-16
+Date: 2026-12-17
 
 ## Implemented surfaces
 
@@ -55,6 +55,8 @@ Date: 2026-12-16
 | Context compression | Implemented | `src/forge/compression.py`, `forge compress`; prompt, handoff and log limits with fatal-line preservation, deduplication and over-limit reporting |
 | Workspace graph | Implemented | `src/forge/workspace.py`, `forge workspace`; workspace manifest plus npm/uv/go.work/Cargo discovery, dependency/import graph, build order, rules, cycles, drift checks, workspace-aware context and gate enforcement |
 | Signed event log and approvals | Implemented | `src/forge/signing.py`, `forge verify`; optional HMAC-SHA256 event and gate/step/deployment/artifact approval signatures, key-id fingerprints, strict mode, tamper rejection in gates and verification |
+| Incident and postmortem workflow | Implemented | `src/forge/incidents.py`, `forge incident`; incident lifecycle, timeline, deployment links, postmortems, corrective actions, operate gate/verify/autonomy loop blocking and incident evidence |
+| Human-only setup wizard | Implemented | `src/forge/wizard.py`, `forge wizard`; built-in credential/infrastructure catalog, custom manifest steps, hidden `.env.local` capture, runbooks, presence/manual checks, live gate/verify/autonomy blocking, agent command denial and human-step evidence |
 | Validation and evidence bridge | Implemented | `src/forge/toolchain.py`, `forge validate` |
 | Security gates | Implemented | `src/forge/security.py`, `forge security`; secret, SAST, SCA, licence and IaC findings in JSON/SARIF; high or critical findings block |
 | Supply-chain evidence | Implemented | `src/forge/supply_chain.py`, `forge supply-chain`; CycloneDX SBOM, JUnit, coverage, in-toto provenance, hash verification, release gate and GitHub asset attachment |
@@ -69,7 +71,7 @@ Date: 2026-12-16
 | Contract testing | Implemented | `src/forge/contract.py`, `forge contract`; OpenAPI 3.x/AsyncAPI 2.x/3.x structural validation, live spec comparison, response probes, report and evidence |
 | Accessibility gate | Implemented | `src/forge/accessibility.py`, `forge accessibility`; WCAG 2.2 AA audit of the primary journey with axe-core or a native fallback, blocking critical impacts, report and evidence |
 | Performance gate | Implemented | `src/forge/performance.py`, `forge performance`; deterministic smoke load test with p95 and error-rate budgets, report and evidence |
-| Test suite | Implemented | 211 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, context compression, workspace/monorepo and multi-repository graphs, signed event logs and approvals, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
+| Test suite | Implemented | 220 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, context compression, workspace/monorepo and multi-repository graphs, signed event logs and approvals, incident/postmortem workflow, human-only setup wizard, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
@@ -95,7 +97,7 @@ Date: 2026-12-16
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 211 passed |
+| `python -m pytest` | 220 passed |
 | Full 17-stage synthetic lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |

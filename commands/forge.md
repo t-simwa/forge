@@ -806,6 +806,111 @@ shared secret, keep the key in the environment or secret store, use one key for 
 boundary, and plan that removing signatures from a signed record is only detectable with strict mode
 enabled. Rotating the key makes existing signatures unverifiable until the matching key is available.
 
+## Step 7m — Incident and postmortem workflow
+
+Incidents keep the operate stage live after release. Open an incident from the current stage or pass
+`--stage`; only incidents tagged to `operate` are enforced by the operate gate.
+
+```powershell
+forge --json incident <project> --action open --title "Checkout outage" --severity sev1 --owner alice --impact "Checkout errors" --environment production --stage operate
+forge --json incident <project> --action update --incident <incident-id> --note "Error budget burn confirmed"
+forge --json incident <project> --action investigate --incident <incident-id>
+forge --json incident <project> --action mitigate --incident <incident-id> --note "Failover enabled"
+forge --json incident <project> --action resolve --incident <incident-id> --note "Service restored"
+forge --json incident <project> --action postmortem --incident <incident-id> --root-cause "Provider timeout" --factor "No timeout budget" --lesson "Add provider timeout budgets" --finalize
+forge --json incident <project> --action action-add --incident <incident-id> --title "Add timeout budget" --owner bob --due 2026-12-31
+forge --json incident <project> --action action-update --incident <incident-id> --item <action-id> --status done --note "Deployed"
+forge --json incident <project> --action close --incident <incident-id>
+forge --json incident <project> --action reopen --incident <incident-id> --note "Recurrence detected"
+forge --json incident <project> --action list
+forge --json incident <project> --action show --incident <incident-id>
+forge --json incident <project> --action audit --stage operate
+```
+
+Severities are `sev1`-`sev4` (aliases `critical`, `high`, `medium`, `low`). Statuses move through
+`open`, `investigating`, `mitigated`, `resolved` and `closed`; `reopen` returns to `investigating`
+and resets a finalized postmortem to draft. A finalized postmortem is immutable and requires a root
+cause and at least one contributing factor. Corrective actions support `open`, `in_progress`, `done`
+and `waived`; waiving requires `--waiver-reason` and due dates use `YYYY-MM-DD`.
+
+Records are stored in project state and `.forge/incidents/<incident-id>/` as `incident.json`,
+`incident.md`, `postmortem.json` and `postmortem.md`, with `index.json` and audit report copies.
+Every mutation appends an `incident.<action>` event and records `incident` or `postmortem` evidence
+for the incident's stage. `audit` exits `2` while blocked.
+
+The operate gate pass/conditional, `evidence.verify_gate`, stage advance and autonomy block while
+operate incidents are unresolved, resolved/closed sev1/sev2 incidents lack a finalized postmortem, or
+sev1/sev2 postmortems have active actions. Recurrence after a gate pass adds evidence and requires
+the gate to be re-passed. `forge status` and `forge verify` include incident summaries. Projects
+with no incidents behave unchanged.
+
+## Step 7n — Human-only credentials and infrastructure wizard
+
+Some setup must be done by a person, never an agent: creating tokens, cloud identities, deployment
+targets, DNS records, production databases, payment keys or OAuth secrets. Forge keeps these in a
+human-run wizard. `forge wizard` is denied to agent command policy; run it yourself in a terminal.
+
+Built-in templates: `github-auth`, `cloud-credentials`, `deployment-target`, `domain-dns`,
+`database`, `payment-provider`, `messaging-oauth`. Inspect or add them:
+
+```powershell
+forge --json wizard <project> --action catalog
+forge --json wizard <project> --action add --template cloud-credentials --id cloud-setup --stage release
+forge --json wizard <project> --action status
+forge --json wizard <project> --action runbook --step cloud-setup
+```
+
+`runbook` is non-interactive and prints instructions without prompting for values. A project can also
+declare required steps in `human-steps.json` (or `.forge/human-steps.json`):
+
+```json
+{
+  "schema_version": 1,
+  "steps": [
+    {"id": "github-access", "template": "github-auth", "stages": ["release"]},
+    {"id": "domain-check", "title": "Confirm domain ownership", "category": "infrastructure",
+     "stages": ["production"], "why_human": "Owner signs in to the registrar",
+     "runbook": ["Sign in to the registrar", "Confirm DNS records"]},
+    {"id": "deploy-key", "title": "Deployment key", "stages": ["release"],
+     "env": ["DEPLOY_TOKEN"], "files": [".kube/config"]}
+  ]
+}
+```
+
+To capture missing credential variables with hidden input, run in your own terminal:
+
+```powershell
+forge wizard <project> --action configure --step github-access
+```
+
+Forge writes the values only to a gitignored `.env.local` (adding `.env.local` to `.gitignore` when
+needed) and never writes them to project state, prompts, events, evidence, reports or exports. Only
+variable names and presence booleans are recorded. Configure refuses non-interactive terminals; use
+`runbook` there. You can also set variables in your own shell or secret manager and skip local
+capture.
+
+Complete, skip or block a step with a reviewer name:
+
+```powershell
+forge --json wizard <project> --action complete --step github-access --reviewer "Alice"
+forge --json wizard <project> --action skip --step domain-check --reviewer "Alice" --reason "Prototype"
+forge --json wizard <project> --action block --step deploy-key --reviewer "Alice" --reason "Waiting for access"
+forge --json wizard <project> --action audit --stage release
+```
+
+Completion verifies required environment variables from the process environment or `.env.local`,
+required project-relative files, or a manual acknowledgement for steps with no automated checks.
+Skipping and blocking require both reviewer and reason. Statuses are `pending`, `in_progress`,
+`completed`, `skipped` and `blocked`. Each mutation appends a `wizard.<action>` event and records
+`human-step` evidence on every required stage with names and boolean checks only.
+
+Required pending, in-progress or blocked steps block stage gates (`pass`/`conditional`),
+`verify_gate` and stage advance; live checks fail if a credentialed value or file disappears after
+completion, and an unignored `.env.local` is a blocker. Autonomy shows a human step that pauses with
+`awaiting_human` instead of launching an agent. `audit` writes `.forge/wizard/report.json` and exits
+`2` while blocked. `forge status` and `forge verify` include wizard summaries. Projects with no
+wizard steps behave unchanged.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:

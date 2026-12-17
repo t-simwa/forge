@@ -18,6 +18,29 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Human-only credential and infrastructure wizard: `src/forge/wizard.py` and `forge wizard` add a
+  built-in catalog (GitHub, cloud, deployment, domain/DNS, database, payment, messaging/OAuth) plus
+  custom steps from `human-steps.json` or `.forge/human-steps.json` with stage prerequisites. The
+  human runs the guided wizard in a terminal; hidden input writes credential values only to a
+  gitignored `.env.local` (never `.forge`, prompts, events, evidence, reports or exports) and records
+  only variable names and presence booleans. A non-interactive runbook mode prints instructions
+  without capturing values. Steps move through pending, in_progress, completed, skipped and blocked;
+  completion verifies process env or `.env.local` presence, required files or manual acknowledgement
+  with a reviewer, writes `human-step` evidence and appends wizard events. Required steps block stage
+  gates and `verify_gate`, autonomy pauses with an awaiting-human human step, and `forge wizard` is
+  denied to agent command policy.
+- Incident and postmortem workflow: `src/forge/incidents.py` and `forge incident` add a structured
+  incident lifecycle (open, investigate, mitigate, resolve, close, reopen) with severity, owner,
+  timeline, impact, services and deployment/release links. Postmortems are drafted and finalized with
+  root cause, contributing factors and lessons; corrective actions track owner, due date, status and
+  waiver reasons. Records are persisted in project state and under `.forge/incidents/<id>/` as JSON
+  and Markdown. The operate gate, `verify_gate`, autonomy loop and `forge incident audit` block while
+  operate incidents are unresolved, resolved sev1/sev2 incidents lack finalized postmortems, or
+  sev1/sev2 postmortems have open actions; recurrence reopens the incident and invalidates the prior
+  gate through new incident evidence. Incidents can be opened from any stage but only operate
+  incidents are enforced by the operate gate. Status and `forge verify` include incident summaries,
+  exports include incident files, and incident mutations append signed-capable events and operate
+  evidence.
 - Signed audit trail: `src/forge/signing.py` adds optional HMAC-SHA256 signatures for
   `events.jsonl` entries and all approval records (gate/step, deployment and artifact approvals) using
   `FORGE_SIGNING_KEY`; signatures record the algorithm and a key-id fingerprint, never the key.

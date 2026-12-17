@@ -18,10 +18,12 @@ from . import (
     card,
     context,
     github,
+    incidents,
     stacks,
     telemetry,
     toolchain,
     verification,
+    wizard,
 )
 from . import evidence as evidence_store
 from . import security as security_engine
@@ -50,6 +52,8 @@ STEP_KINDS = {
     "supply-chain",
     "publish",
     "deploy",
+    "incidents",
+    "human",
     "evidence",
     "gate",
     "advance",
@@ -154,6 +158,30 @@ def _candidates(project: dict[str, Any], stage: Stage) -> list[dict[str, Any]]:
                 "Present the research-backed question batch and record the user's choices.",
             )
         )
+    human_audit = wizard.audit(project, stage.id)
+    if not human_audit.get("ok"):
+        pending_steps = [
+            str(row.get("id"))
+            for row in human_audit.get("steps") or []
+            if row.get("status") in ("pending", "in_progress", "blocked")
+            or (
+                row.get("status") == "completed"
+                and not (row.get("checks") or {}).get("presence_ok", True)
+            )
+        ]
+        detail = "Human must run `forge wizard` for: " + (
+            ", ".join(pending_steps) if pending_steps else "manifest errors"
+        )
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "human",
+                "human",
+                "Complete human-only credential and infrastructure steps",
+                detail,
+            )
+        )
     if stage.id == "build":
         rows.append(
             _step(
@@ -241,6 +269,17 @@ def _candidates(project: dict[str, Any], stage: Stage) -> list[dict[str, Any]]:
                 "Build and start the Docker baseline when Docker is available.",
             )
         )
+        if not incidents.audit(project, stage.id).get("ok"):
+            rows.append(
+                _step(
+                    project,
+                    stage.id,
+                    "incidents",
+                    "incidents",
+                    "Resolve active incidents and postmortems",
+                    "Close unresolved incidents, finalize high-severity postmortems and complete or waive corrective actions.",
+                )
+            )
     if not _has_validation_evidence(project, stage.id) or (
         stage.id in evidence_store.HIGH_RISK_STAGES
         and not _has_security_evidence(project, stage.id)
@@ -388,6 +427,10 @@ def _condition_done(project: dict[str, Any], step: dict[str, Any]) -> bool:
         if stage not in ("build", "verification"):
             return any(e.get("kind") == "artifact-audit" for e in state.get("evidence", []))
         return False
+    if key == "incidents":
+        return incidents.audit(project, stage).get("ok", False)
+    if key == "human":
+        return wizard.audit(project, stage).get("ok", False)
     if key == "gate":
         return evidence_store.verify_gate(project, stage)["ok"]
     if key == "advance":
@@ -1547,6 +1590,42 @@ def _execute_gate(project: dict[str, Any], step: dict[str, Any], stage: Stage) -
     return _gate_pass(project, stage, step.get("approved_by") or "user")
 
 
+def _execute_human(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:
+    report = wizard.audit(project, stage.id)
+    blockers = report.get("blockers") or []
+    message = "Human-only steps must be completed by a person: " + "; ".join(
+        str(item.get("message")) for item in blockers
+    )
+    return {
+        "status": "awaiting_human",
+        "ok": False,
+        "message": message,
+        "steps": [
+            {
+                "id": row.get("id"),
+                "title": row.get("title"),
+                "status": row.get("status"),
+                "stages": row.get("stages"),
+            }
+            for row in report.get("steps") or []
+        ],
+        "blockers": blockers,
+    }
+
+
+def _execute_incidents(
+    project: dict[str, Any], step: dict[str, Any], stage: Stage
+) -> dict[str, Any]:
+    report = incidents.audit(project, stage.id)
+    if not report.get("ok"):
+        raise ForgeError(
+            "incident workflow blocked: "
+            + "; ".join(str(item.get("message")) for item in report.get("blockers", [])),
+            "incidents",
+        )
+    return {"ok": True, "incidents": report}
+
+
 def _execute_advance(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:
     state = ensure_stage_state(project, stage.id)
     binding = evidence_store.verify_gate(project, stage.id)
@@ -1574,6 +1653,8 @@ def _dispatch(project: dict[str, Any], step: dict[str, Any]) -> dict[str, Any]:
         "supply-chain": _execute_supply_chain,
         "publish": _execute_publish,
         "deploy": _execute_deploy,
+        "human": _execute_human,
+        "incidents": _execute_incidents,
         "evidence": _execute_evidence,
         "gate": _execute_gate,
         "advance": _execute_advance,
@@ -1753,6 +1834,24 @@ def approve(
                 error=str(exc),
             )
         raise
+    if isinstance(result, dict) and result.get("status") == "awaiting_human":
+        step["status"] = "awaiting_human"
+        auto["history"].append(
+            {"step": step["id"], "kind": step["kind"], "status": "awaiting_human", "at": now()}
+        )
+        if run is not None:
+            telemetry.finish_run(project, run, status="awaiting_human", outcome="human")
+        save_project(project)
+        checkpoint(project)
+        return {
+            "ok": True,
+            "step": step,
+            "execution": "human",
+            "message": result.get("message"),
+            "steps": result.get("steps", []),
+            "blockers": result.get("blockers", []),
+            "run": telemetry.run_summary(run) if run is not None else None,
+        }
     if isinstance(result, dict) and result.get("status") == "manual":
         step["status"] = "awaiting_execution"
         auto["history"].append(

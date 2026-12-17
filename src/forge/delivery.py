@@ -147,6 +147,13 @@ def gate(
         contract.require(project, stage_id)
         accessibility.require(project, stage_id)
         performance.require(project, stage_id)
+        from . import wizard as wizard_engine
+
+        wizard_engine.require(project, stage_id)
+    if stage_id == "operate" and action in ("pass", "conditional"):
+        from . import incidents
+
+        incidents.require(project, stage_id)
     if stage_id == "release" and action in ("pass", "conditional"):
         from . import supply_chain
 

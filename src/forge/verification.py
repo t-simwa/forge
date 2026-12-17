@@ -33,14 +33,16 @@ TEST_HINTS = ("test", "spec")
 
 
 def _ignore(_directory: str, names: list[str]) -> set[str]:
-    return {name for name in names if name in IGNORE or name.endswith(".pyc")}
+    return {
+        name for name in names if name in IGNORE or name.endswith(".pyc") or name.startswith(".env")
+    }
 
 
 def hash_tree(root: Path) -> str:
     digest = hashlib.sha256()
     for path in sorted(p for p in root.rglob("*") if p.is_file()):
         rel = path.relative_to(root)
-        if any(part in IGNORE for part in rel.parts):
+        if any(part in IGNORE or part.startswith(".env") for part in rel.parts):
             continue
         digest.update(str(rel).replace("\\", "/").encode("utf-8"))
         digest.update(b"\0")
@@ -86,7 +88,9 @@ def _files(root: Path, suffixes: set[str]) -> list[str]:
         for path in sorted(root.rglob("*"))
         if path.is_file()
         and path.suffix in suffixes
-        and not any(part in IGNORE for part in path.relative_to(root).parts)
+        and not any(
+            part in IGNORE or part.startswith(".env") for part in path.relative_to(root).parts
+        )
     ]
 
 

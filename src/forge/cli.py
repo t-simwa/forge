@@ -19,6 +19,7 @@ from . import (
     desktop,
     extensions,
     github,
+    incidents,
     performance,
     policy,
     router,
@@ -28,6 +29,7 @@ from . import (
     supply_chain,
     telemetry,
     toolchain,
+    wizard,
     workspace,
 )
 from . import (
@@ -725,6 +727,8 @@ def cmd_verify(args: argparse.Namespace, config: Config) -> dict[str, Any]:
         "chain": chain,
         "approvals": approvals,
         "signing": signing.status(required=required),
+        "incidents": incidents.summary(project),
+        "wizard": wizard.summary(project),
         "manifest": manifest(root),
     }
 
@@ -1321,6 +1325,224 @@ def cmd_workspace(args: argparse.Namespace, config: Config) -> dict[str, Any]:
         checkpoint(project)
         report["evidence"] = entry
     return report
+
+
+def cmd_incident(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, root = resolve(args, config)
+    action = args.action
+    stage = args.stage
+    if action == "list":
+        return incidents.list_incidents(project, stage=stage, status=args.status)
+    if action == "show":
+        if not args.incident:
+            raise ForgeError("show requires --incident", "incident")
+        result = incidents.show(project, args.incident)
+        save_project(project)
+        return result
+    if action == "audit":
+        report = incidents.audit(project, stage=stage, write=True)
+        return {"action": "audit", **report}
+    incident_id = args.incident
+    if action != "open" and not incident_id:
+        raise ForgeError(f"{action} requires --incident", "incident")
+    actor = args.actor or args.owner or args.author or "user"
+    record: dict[str, Any]
+    if action == "open":
+        record = incidents.open_incident(
+            project,
+            title=args.title or "",
+            severity=args.severity or "",
+            owner=args.owner or "",
+            impact=args.impact or "",
+            summary=args.summary or "",
+            environment=args.environment or "production",
+            stage=stage,
+            deployment_id=args.deployment,
+            services=args.service,
+            actor=args.actor,
+        )
+    elif action == "update":
+        record = incidents.update_incident(
+            project,
+            str(incident_id),
+            note=args.note,
+            actor=actor,
+            owner=args.owner,
+            severity=args.severity,
+            impact=args.impact,
+            summary=args.summary,
+            services=args.service,
+        )
+    elif action == "investigate":
+        record = incidents.investigate(project, str(incident_id), note=args.note or "", actor=actor)
+    elif action == "mitigate":
+        record = incidents.mitigate(project, str(incident_id), note=args.note or "", actor=actor)
+    elif action == "resolve":
+        record = incidents.resolve(project, str(incident_id), note=args.note or "", actor=actor)
+    elif action == "close":
+        record = incidents.close_incident(
+            project, str(incident_id), note=args.note or "", actor=actor
+        )
+    elif action == "reopen":
+        record = incidents.reopen(project, str(incident_id), note=args.note or "", actor=actor)
+    elif action == "postmortem":
+        record = incidents.postmortem(
+            project,
+            str(incident_id),
+            root_cause=args.root_cause,
+            contributing_factors=args.factor,
+            lessons=args.lesson,
+            summary=args.summary,
+            author=args.author,
+            finalize=args.finalize,
+            actor=actor,
+        )
+    elif action == "action-add":
+        record = incidents.action_add(
+            project,
+            str(incident_id),
+            title=args.title or "",
+            owner=args.owner or "",
+            due=args.due,
+            actor=actor,
+        )
+    elif action == "action-update":
+        if not args.item:
+            raise ForgeError("action-update requires --item", "incident_action")
+        record = incidents.action_update(
+            project,
+            str(incident_id),
+            args.item,
+            status=args.status,
+            owner=args.owner,
+            due=args.due,
+            note=args.note,
+            waiver_reason=args.waiver_reason,
+            actor=actor,
+        )
+    else:
+        raise ForgeError(f"unknown incident action: {action}", "incident_action")
+    evidence = incidents.record_evidence(project, record, action)
+    append_event(
+        root,
+        project,
+        f"incident.{action.replace('-', '_')}",
+        {
+            "incident": record["id"],
+            "stage": record["stage"],
+            "status": record["status"],
+            "severity": record["severity"],
+        },
+        actor=actor,
+    )
+    save_project(project)
+    checkpoint(project)
+    update_registry_row(config, project)
+    return {
+        "ok": True,
+        "action": action,
+        "incident": record,
+        "evidence": evidence,
+        "audit": incidents.audit(project, record["stage"]),
+    }
+
+
+def cmd_wizard(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    action = args.action
+    if action == "catalog":
+        project: dict[str, Any] | None = None
+        if args.project or args.path:
+            project, _root = resolve(args, config)
+        return {**wizard.catalog(project), "action": action}
+    project, root = resolve(args, config)
+    if action == "status":
+        return {"action": action, **wizard.status(project)}
+    if action == "audit":
+        if args.stage and len(args.stage) > 1:
+            raise ForgeError("audit accepts at most one --stage", "wizard_stage")
+        report = wizard.audit(project, args.stage[0] if args.stage else None, write=True)
+        save_project(project)
+        return {"action": action, **report}
+    if action == "runbook":
+        result = wizard.runbook(project, args.step)
+        save_project(project)
+        return {"action": action, **result}
+    reviewer = args.reviewer or ""
+    evidence: list[dict[str, Any]] = []
+    extra: dict[str, Any] = {}
+    if action == "add":
+        step = wizard.add_step(
+            project,
+            template=args.template,
+            step_id=args.id,
+            title=args.title,
+            category=args.category,
+            description=args.description,
+            why_human=args.why_human,
+            runbook=args.runbook_line,
+            env=args.env,
+            files=args.file,
+            stages=args.stage,
+        )
+    elif action == "start":
+        if not args.step:
+            raise ForgeError("start requires --step", "wizard_step")
+        step = wizard.start(project, args.step, reviewer=args.reviewer)
+    elif action == "configure":
+        if not args.step:
+            raise ForgeError("configure requires --step", "wizard_step")
+        if not sys.stdin.isatty():
+            raise ForgeError(
+                "interactive wizard configuration requires a terminal; use --action runbook for instructions",
+                "wizard_interactive",
+            )
+        configured = wizard.configure(project, args.step, reviewer=args.reviewer)
+        step = configured["step"]
+        extra = {
+            "captured": configured["captured"],
+            "env_file": configured["env_file"],
+            "gitignore_updated": configured["gitignore_updated"],
+        }
+    elif action == "complete":
+        if not args.step:
+            raise ForgeError("complete requires --step", "wizard_step")
+        completed = wizard.complete(project, args.step, reviewer)
+        step = completed["step"]
+        extra = {"gitignore_updated": completed["gitignore_updated"]}
+    elif action == "skip":
+        if not args.step:
+            raise ForgeError("skip requires --step", "wizard_step")
+        step = wizard.skip(project, args.step, reviewer, args.reason or "")
+    elif action == "block":
+        if not args.step:
+            raise ForgeError("block requires --step", "wizard_step")
+        step = wizard.block(project, args.step, reviewer, args.reason or "")
+    else:
+        raise ForgeError(f"unknown wizard action: {action}", "wizard_action")
+    if action in ("start", "configure", "complete", "skip", "block"):
+        evidence = wizard.record_evidence(project, step, action)
+    append_event(
+        root,
+        project,
+        f"wizard.{action}",
+        {
+            "step": step["id"],
+            "status": step["status"],
+            "stages": step["stages"],
+            "reviewer": reviewer or None,
+        },
+        actor=reviewer or "human",
+    )
+    save_project(project)
+    checkpoint(project)
+    update_registry_row(config, project)
+    return {
+        "ok": True,
+        "action": action,
+        "step": wizard.step_summary(project, step["id"]),
+        "evidence": evidence,
+        **extra,
+    }
 
 
 def cmd_security(args: argparse.Namespace, config: Config) -> dict[str, Any]:
@@ -1997,6 +2219,85 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--write", action="store_true")
     x.set_defaults(func=cmd_context)
 
+    x = sub.add_parser("incident")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument(
+        "--action",
+        required=True,
+        choices=[
+            "open",
+            "update",
+            "investigate",
+            "mitigate",
+            "resolve",
+            "close",
+            "reopen",
+            "postmortem",
+            "action-add",
+            "action-update",
+            "list",
+            "show",
+            "audit",
+        ],
+    )
+    x.add_argument("--incident")
+    x.add_argument("--title")
+    x.add_argument("--severity")
+    x.add_argument("--owner")
+    x.add_argument("--impact")
+    x.add_argument("--summary")
+    x.add_argument("--environment")
+    x.add_argument("--stage")
+    x.add_argument("--service", action="append")
+    x.add_argument("--deployment")
+    x.add_argument("--note")
+    x.add_argument("--root-cause")
+    x.add_argument("--factor", action="append")
+    x.add_argument("--lesson", action="append")
+    x.add_argument("--author")
+    x.add_argument("--actor")
+    x.add_argument("--finalize", action="store_true")
+    x.add_argument("--item")
+    x.add_argument("--status")
+    x.add_argument("--due")
+    x.add_argument("--waiver-reason")
+    x.set_defaults(func=cmd_incident)
+
+    x = sub.add_parser("wizard")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument(
+        "--action",
+        default="status",
+        choices=[
+            "status",
+            "catalog",
+            "add",
+            "runbook",
+            "start",
+            "configure",
+            "complete",
+            "skip",
+            "block",
+            "audit",
+        ],
+    )
+    x.add_argument("--step")
+    x.add_argument("--template")
+    x.add_argument("--id")
+    x.add_argument("--title")
+    x.add_argument("--category")
+    x.add_argument("--description")
+    x.add_argument("--why-human")
+    x.add_argument("--runbook-line", action="append")
+    x.add_argument("--env", action="append")
+    x.add_argument("--file", action="append")
+    x.add_argument("--stage", action="append")
+    x.add_argument("--reason")
+    x.add_argument("--reviewer")
+    x.set_defaults(func=cmd_wizard)
+
     x = sub.add_parser("workspace")
     x.add_argument("project", nargs="?")
     x.add_argument("--path")
@@ -2172,6 +2473,8 @@ def main() -> int:
                 )
             else:
                 text = router.render(result)
+        if not args.json and args.func is cmd_wizard:
+            text = wizard.render(result, args.action)
         if not args.json and args.func is cmd_workspace:
             text = workspace.render(result, args.action)
         if not args.json and args.func is cmd_compress:
@@ -2222,6 +2525,10 @@ def main() -> int:
             and args.action in ("check", "graph", "order")
             and not result.get("ok")
         ):
+            return 2
+        if args.func is cmd_incident and args.action == "audit" and not result.get("ok"):
+            return 2
+        if args.func is cmd_wizard and args.action == "audit" and not result.get("ok"):
             return 2
         if args.func is cmd_brownfield and not result.get("ok"):
             return 2

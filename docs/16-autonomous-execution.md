@@ -345,6 +345,18 @@ forge policy <project> --kind research
   signatures and exits 2 on failure; `FORGE_SIGNING_REQUIRE=1` or `--require-signatures` rejects
   unsigned records, while normal mode keeps legacy unsigned records valid. Tampered signed approvals
   block gate, deployment and artifact validation.
+- Incident and postmortem workflow keeps operate live after release. Incidents track severity,
+  owner, timeline, impact and deployment links; postmortems record root cause, contributing factors
+  and lessons; corrective actions track owner, due date, status and waivers. Operate gate pass,
+  verify_gate and autonomy block on unresolved operate incidents, missing sev1/sev2 postmortems and
+  active sev1/sev2 actions. Incident evidence invalidates an earlier gate packet so recurrence
+  reopens the operate loop; status and verify show incident summaries.
+- Human-only credential and infrastructure wizard uses built-in templates plus custom
+  `human-steps.json` steps. A human runs runbook, hidden-input configure and completion in their own
+  terminal; values go only to gitignored `.env.local`, never into state, prompts, events, evidence or
+  reports. Completion checks env/file presence or manual acknowledgement with a reviewer. Required
+  steps block stage gates and verify_gate, autonomy pauses with an awaiting-human step, and agent
+  command policy denies `forge wizard`.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -402,7 +414,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 211 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 220 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

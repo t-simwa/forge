@@ -616,7 +616,7 @@ repositories; `context.test-plan` includes affected package tests and falls back
 exposes the same data directly. This closes local monorepo and multi-repository impact and checks;
 multi-repository branch, clone and release orchestration remain open.
 
-## 4.28 Signed event log and approval records
+## 4.27 Signed event log and approval records
 
 `src/forge/signing.py` adds optional tamper evidence beyond the event hash chain using HMAC-SHA256.
 `FORGE_SIGNING_KEY` supplies the shared secret; it is read from the environment and never stored in
@@ -642,7 +642,75 @@ signed record cannot be distinguished from a legacy unsigned record without stri
 relying on non-repudiation should enable strict mode and protect the key. HMAC is symmetric evidence
 for local verification, not public-key attestation.
 
-## 4.29 Package runtime shape
+## 4.28 Incident and postmortem workflow
+
+`src/forge/incidents.py` and `forge incident` add a structured incident lifecycle so the operate
+stage can keep running after release. Incidents can be opened from any stage (defaulting to the
+current stage, with the operate stage enforced by the operate gate). A record carries an id, title,
+summary, impact, severity (`sev1`-`sev4`, with critical/high/medium/low aliases), owner, environment,
+services, deployment/release/commit/artifact links and a timestamped timeline. Status moves through
+`open`, `investigating`, `mitigated`, `resolved`, `closed`, with `reopen` returning an incident to
+investigation and invalidating a finalized postmortem. Records live in project state and under
+`.forge/incidents/<id>/` as `incident.json`, `incident.md`, `postmortem.json` (when drafted) and
+`postmortem.md`, with `index.json` and audit report copies. Exports include the incident directory.
+
+Postmortems are drafted with root cause, contributing factors, lessons and summary, then finalized;
+finalization requires a root cause and at least one contributing factor, and a finalized postmortem
+is immutable until the incident is reopened. Corrective actions carry title, owner, due date
+(`YYYY-MM-DD`), status (`open`, `in_progress`, `done`, `waived`) and a mandatory waiver reason.
+`forge incident audit` reports blockers and overdue actions and exits 2 when blocked. The operate
+gate (`delivery.gate` pass/conditional), `evidence.verify_gate`, autonomy step resolution and
+`incidents.require` block while operate incidents are unresolved, resolved/closed sev1/sev2 incidents
+lack a finalized postmortem, or sev1/sev2 postmortems have active actions. Incidents in other stages
+are recorded and reported by status/verify but do not block the operate gate. Projects with no
+incidents behave exactly as before.
+
+Every incident mutation records operate-stage evidence (`incident` or `postmortem` kind) with artifact
+hashes and appends an `incident.<action>` event. Because evidence added after a gate packet is
+rejected, opening or reopening an incident after a gate pass invalidates the prior operate gate and a
+new incident step appears in the autonomy loop. `forge status` and `forge verify` include incident
+summaries, and `tests/test_incidents.py` covers the full lifecycle, postmortem finalization and
+immutability, action closure and waiver, strict gate ordering, non-operate isolation, recurrence
+looping, audit exit 2, overdue actions and validation errors.
+
+## 4.29 Human-only wizard for credentials and infrastructure
+
+`src/forge/wizard.py` and `forge wizard` handle setup steps agents must not perform. Seven built-in
+templates cover GitHub access, cloud credentials, deployment target access, domain/DNS,
+production database credentials, payment provider credentials and messaging/OAuth secrets. Projects
+can declare custom or template-backed steps in `human-steps.json` or `.forge/human-steps.json`; each
+step has an id, category (`credentials` or `infrastructure`), required stages, runbook instructions,
+required environment variable names, required project-relative file paths and a rationale. `forge
+wizard --action add` can create template or custom steps directly; manifest steps sync into project
+state while preserving progress. Unknown settings, unsafe ids, absolute or escaping file paths and
+unknown stages fail manifest validation.
+
+The wizard is designed for a human terminal. `--action runbook` prints step-by-step instructions and
+never prompts for values. `--action configure` prompts for missing credential variables with hidden
+input (`getpass`), rejects non-interactive terminals, and writes values only to a gitignored
+`.env.local` with best-effort owner-only permissions; Forge adds `.env.local` to `.gitignore` when
+missing. Values never enter project state, event payloads, evidence stdout, reports, prompts handed to
+agents or exports. Local env files are also excluded from sandbox and review copies, mutation and evaluation
+workspaces and secret scanning, so stored credentials do not leak into `.forge` or block the
+security gate. Only variable names and presence booleans are recorded. Completion requires a
+reviewer name and verifies required environment variables from the process environment or
+`.env.local`, required files, or manual acknowledgement for steps with no automated checks.
+Skipping and blocking require a reviewer and reason. Statuses are `pending`, `in_progress`,
+`completed`, `skipped` and `blocked`, with timestamps and an append-only history.
+
+Each mutation appends a `wizard.<action>` event and records `human-step` evidence on every required
+stage with names and boolean checks only. `forge wizard --action audit --stage <stage>` writes
+`.forge/wizard/report.json` and exits 2 when required steps are pending, in-progress, blocked, missing
+a skip reason, failing live checks or accompanied by an unignored `.env.local`. Stage gate
+pass/conditional paths and `evidence.verify_gate` block through `wizard.require`/`wizard.audit`,
+autonomy adds an awaiting-human `human` step that pauses instead of launching an agent, and agent
+command policy denies `forge wizard`. Projects with no wizard steps behave exactly as before.
+`forge status` and `forge verify` include wizard summaries, exports include `.forge/wizard`, and
+`tests/test_wizard.py` covers the catalog, manifest and runbook, hidden capture and non-leakage,
+manual acknowledgement, skip/block rules, env/file presence checks, gate/verify blocking, autonomy
+pausing, policy denial and manifest validation.
+
+## 4.30 Package runtime shape
 
 V1 runs as a local Python package with a console script. Optional adapters are installed separately.
 No server is required.

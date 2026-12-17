@@ -60,7 +60,9 @@ BOOLOP_REPLACEMENTS = {ast.And: ast.Or, ast.Or: ast.And}
 
 
 def _ignore(_directory: str, names: list[str]) -> set[str]:
-    return {name for name in names if name in IGNORE or name.endswith(".pyc")}
+    return {
+        name for name in names if name in IGNORE or name.endswith(".pyc") or name.startswith(".env")
+    }
 
 
 def _rules_path(project: dict[str, Any], value: str | Path | None = None) -> Path | None:

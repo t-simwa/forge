@@ -56,6 +56,8 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Context compression** | Bounds prompts, handoffs and agent logs while deterministically preserving fatal, error, traceback and failure lines, with configurable limits and a `forge compress` utility. |
 | **Workspace graph** | Maps monorepo packages and multiple local repositories from a workspace manifest plus npm, uv/pyproject, go.work and Cargo discovery; checks dependency rules, cycles, build order and drift, makes context impact/test-plan workspace-aware, and blocks gates on violation. |
 | **Signed audit trail** | Optionally signs the event hash chain and gate/step, deployment and artifact approvals with HMAC-SHA256 (`FORGE_SIGNING_KEY`), records key-id fingerprints, re-signs mutable approval state, rejects tampered signed records in gates and verification, and supports strict mode via `FORGE_SIGNING_REQUIRE=1` or `forge verify --require-signatures`. |
+| **Incident and postmortem workflow** | Tracks open/investigating/mitigated/resolved/closed incidents with severity, owner, timeline and deployment links; drafts/finalizes postmortems with root cause, contributing factors, lessons and corrective actions; blocks the operate gate while incidents are unresolved, high-severity postmortems are missing or high-severity actions remain open; reopens the operate loop on recurrence. |
+| **Human-only wizard** | Guides a person through credential and infrastructure steps with a built-in catalog plus custom `human-steps.json`; hidden terminal input writes only to gitignored `.env.local` and never into prompts, state, events or evidence; completion checks env/file presence or manual acknowledgement, blocks stage gates on incomplete required steps and pauses autonomy with an awaiting-human step. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
@@ -193,6 +195,11 @@ stored in the project; reports show only its key-id fingerprint. `FORGE_SIGNING_
 `forge verify --require-signatures` requires signatures on all records, while normal mode keeps
 legacy unsigned events and approvals valid.
 
+Human-only credential steps are handled by `forge wizard`. Hidden input is written only to a
+gitignored `.env.local`; project state, prompts, events, evidence and reports keep only variable names
+and presence booleans. Required steps block stage gates and pause autonomy until a person completes
+them.
+
 ## Lifecycle
 
 <details>
@@ -271,6 +278,8 @@ legacy unsigned events and approvals valid.
 | `forge budget` | Check or approve research budget |
 | `forge export` / `forge import` | Move a project |
 | `forge verify` | Verify the event hash/signature chain, approval signatures and artifacts; exits 2 on failure; `--require-signatures` rejects unsigned legacy records |
+| `forge incident` | Open, update, mitigate, resolve, close or reopen incidents; author postmortems, track corrective actions and audit operate gate readiness |
+| `forge wizard` | Run the human-only credential/infrastructure wizard, print runbooks, configure hidden local secrets, complete/skip/block steps and audit gate readiness |
 | `forge artifact` | Audit, scaffold, add or approve stage artifacts |
 | `forge upgrade` | Migrate and re-audit an existing project |
 | `forge serve` | Run the live web inspector and event stream |
@@ -321,6 +330,16 @@ metrics. The Kilo todo list is not used for Forge stages.
 forge pause "Acme Books" --reason "end of day"
 forge resume "Acme Books"
 forge verify "Acme Books" --require-signatures
+forge incident "Acme Books" --action open --title "Checkout outage" --severity sev1 --owner alice --impact "Checkout errors"
+forge incident "Acme Books" --action resolve --incident <incident-id> --note "Failover restored service"
+forge incident "Acme Books" --action postmortem --incident <incident-id> --root-cause "Provider timeout" --factor "No timeout budget" --finalize
+forge incident "Acme Books" --action action-add --incident <incident-id> --title "Add timeout budget" --owner bob --due 2026-12-31
+forge incident "Acme Books" --action audit --stage operate
+forge wizard "Acme Books" --action status
+forge wizard "Acme Books" --action runbook --step github-auth
+forge wizard "Acme Books" --action configure --step github-auth
+forge wizard "Acme Books" --action complete --step github-auth --reviewer "Alice"
+forge wizard "Acme Books" --action audit --stage release
 ```
 
 Resume works in a fresh process with no chat history.
@@ -329,7 +348,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 211 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
+| Unit and integration tests | 220 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

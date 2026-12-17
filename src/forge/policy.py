@@ -99,6 +99,7 @@ COMMAND_DENY = [
     r"\byarn\s+add\b",
     r"\bdocker\s+(?:system\s+prune|rm\s+-f|rmi)\b",
     r"\b(?:powershell|pwsh)\s+-(?:enc|encodedcommand)\b",
+    r"\bforge\s+wizard\b",
 ]
 
 COMMAND_ALLOW_PREFIXES = [

@@ -593,6 +593,61 @@ record, including legacy ones, set <code>FORGE_SIGNING_REQUIRE=1</code> or pass 
 store, note that removing signatures from a signed record is only detectable in strict mode, and keep
 the matching key available for verification. Rotating the key makes existing signatures fail to
 verify against the new key.</p>
+<h3>Incident and postmortem workflow</h3>
+<p>Incidents keep the operate stage running after release. Open incidents from the current stage or
+with <code>--stage</code>; only incidents tagged to <code>operate</code> are enforced by the operate gate.</p>
+<pre><code class="language-powershell">forge --json incident &quot;Biashara&quot; --action open --title &quot;Checkout outage&quot; --severity sev1 --owner alice --impact &quot;Checkout errors&quot; --stage operate
+forge --json incident &quot;Biashara&quot; --action investigate --incident &lt;incident-id&gt;
+forge --json incident &quot;Biashara&quot; --action mitigate --incident &lt;incident-id&gt; --note &quot;Failover enabled&quot;
+forge --json incident &quot;Biashara&quot; --action resolve --incident &lt;incident-id&gt; --note &quot;Service restored&quot;
+forge --json incident &quot;Biashara&quot; --action postmortem --incident &lt;incident-id&gt; --root-cause &quot;Provider timeout&quot; --factor &quot;No timeout budget&quot; --lesson &quot;Add timeout budgets&quot; --finalize
+forge --json incident &quot;Biashara&quot; --action action-add --incident &lt;incident-id&gt; --title &quot;Add timeout budget&quot; --owner bob --due 2026-12-31
+forge --json incident &quot;Biashara&quot; --action action-update --incident &lt;incident-id&gt; --item &lt;action-id&gt; --status done
+forge --json incident &quot;Biashara&quot; --action close --incident &lt;incident-id&gt;
+forge --json incident &quot;Biashara&quot; --action audit --stage operate
+</code></pre>
+<p>Severities are <code>sev1</code>-<code>sev4</code>; statuses are <code>open</code>, <code>investigating</code>, <code>mitigated</code>, <code>resolved</code> and
+<code>closed</code>, and <code>reopen</code> returns to investigation with the postmortem reset to draft. A finalized
+postmortem is immutable and requires a root cause and at least one contributing factor. Actions have
+owner, due date, status (<code>open</code>, <code>in_progress</code>, <code>done</code>, <code>waived</code>) and a required waiver reason.</p>
+<p>Records live in <code>.forge/incidents/&lt;incident-id&gt;/</code> as JSON and Markdown (<code>incident.md</code> and
+<code>postmortem.md</code>). Every mutation records stage evidence and an event; opening or reopening an
+incident after a gate pass invalidates the prior operate gate packet so the loop must be re-run.
+<code>forge incident audit --stage operate</code> exits <code>2</code> while blocked. The operate gate and
+<code>evidence.verify_gate</code> block while operate incidents are unresolved, resolved/closed sev1/sev2
+incidents lack a finalized postmortem, or sev1/sev2 postmortems have open actions. Incidents in other
+stages are recorded and shown by <code>forge status</code> and <code>forge verify</code> but do not block the operate gate.</p>
+<h3>Human-only credentials and infrastructure wizard</h3>
+<p>Some setup steps must be done by a person, not an agent: tokens, cloud identities, deployment
+targets, DNS, production databases, payment keys and OAuth secrets. Forge keeps these in
+<code>forge wizard</code>, which is denied to agent command policy; run it yourself in a terminal.</p>
+<pre><code class="language-powershell">forge --json wizard &quot;Biashara&quot; --action catalog
+forge --json wizard &quot;Biashara&quot; --action add --template github-auth --stage release
+forge --json wizard &quot;Biashara&quot; --action status
+forge --json wizard &quot;Biashara&quot; --action runbook --step github-auth
+forge wizard &quot;Biashara&quot; --action configure --step github-auth
+forge --json wizard &quot;Biashara&quot; --action complete --step github-auth --reviewer &quot;Alice&quot;
+forge --json wizard &quot;Biashara&quot; --action audit --stage release
+</code></pre>
+<p>Built-in templates cover GitHub access, cloud credentials, deployment target access, domain/DNS,
+database credentials, payment provider credentials and messaging/OAuth secrets. Projects can also
+declare custom or template-backed steps in <code>human-steps.json</code> (or <code>.forge/human-steps.json</code>) with
+required stages, runbook lines, environment variable names and project-relative files.</p>
+<p><code>runbook</code> never prompts for values. <code>configure</code> runs only in an interactive terminal, prompts with
+hidden input for missing variables, writes values only to a gitignored <code>.env.local</code> (adding
+<code>.env.local</code> to <code>.gitignore</code> if needed) and never stores values in project state, prompts, events,
+evidence, reports or exports. Only variable names and presence booleans are recorded. You can also
+set variables in your own shell or secret manager instead of local capture.</p>
+<p>Completion requires <code>--reviewer</code> and verifies required environment variables (process env or
+<code>.env.local</code>), required files, or manual acknowledgement for steps without automated checks. Skipping
+and blocking require <code>--reviewer</code> and <code>--reason</code>. Steps move through <code>pending</code>, <code>in_progress</code>,
+<code>completed</code>, <code>skipped</code> and <code>blocked</code>, and each action records <code>human-step</code> evidence and a
+<code>wizard.&lt;action&gt;</code> event.</p>
+<p>Incomplete required steps block gate pass/conditional, <code>verify_gate</code> and advance; live checks fail if
+a value or file disappears after completion, and an unignored <code>.env.local</code> blocks audit. Autonomy
+shows a human step that pauses with <code>awaiting_human</code> instead of launching an agent. Use <code>audit</code> to
+write <code>.forge/wizard/report.json</code> and check readiness; it exits <code>2</code> while blocked. <code>forge status</code> and
+<code>forge verify</code> show wizard summaries.</p>
 <h2>16. Export and import</h2>
 <pre><code class="language-powershell">forge export &quot;Biashara&quot; --output &quot;D:\backups\biashara.zip&quot;
 forge import &quot;D:\backups\biashara.zip&quot; --root &quot;D:\Projects\forge-projects\biashara-restored&quot;

@@ -297,6 +297,8 @@ def next_action(project: dict[str, Any]) -> str:
 
 
 def status(project: dict[str, Any]) -> dict[str, Any]:
+    from . import incidents, wizard
+
     return {
         "project": project["id"],
         "name": project["name"],
@@ -307,6 +309,8 @@ def status(project: dict[str, Any]) -> dict[str, Any]:
         "next_action": next_action(project),
         "last_checkpoint": project.get("last_checkpoint"),
         "warnings": project.get("warnings", []),
+        "incidents": incidents.summary(project),
+        "wizard": wizard.summary(project),
     }
 
 
@@ -343,6 +347,12 @@ def export_project(project: dict[str, Any], output: Path | None = None) -> Path:
         for path in (forge_dir(root) / "spec").rglob("*"):
             if path.is_file():
                 zf.write(path, path.relative_to(root))
+        for dirname in ("incidents", "wizard"):
+            extra_dir = forge_dir(root) / dirname
+            if extra_dir.is_dir():
+                for path in extra_dir.rglob("*"):
+                    if path.is_file():
+                        zf.write(path, path.relative_to(root))
     return output
 
 

@@ -762,6 +762,75 @@ store, note that removing signatures from a signed record is only detectable in 
 the matching key available for verification. Rotating the key makes existing signatures fail to
 verify against the new key.
 
+### Incident and postmortem workflow
+
+Incidents keep the operate stage running after release. Open incidents from the current stage or
+with `--stage`; only incidents tagged to `operate` are enforced by the operate gate.
+
+```powershell
+forge --json incident "Biashara" --action open --title "Checkout outage" --severity sev1 --owner alice --impact "Checkout errors" --stage operate
+forge --json incident "Biashara" --action investigate --incident <incident-id>
+forge --json incident "Biashara" --action mitigate --incident <incident-id> --note "Failover enabled"
+forge --json incident "Biashara" --action resolve --incident <incident-id> --note "Service restored"
+forge --json incident "Biashara" --action postmortem --incident <incident-id> --root-cause "Provider timeout" --factor "No timeout budget" --lesson "Add timeout budgets" --finalize
+forge --json incident "Biashara" --action action-add --incident <incident-id> --title "Add timeout budget" --owner bob --due 2026-12-31
+forge --json incident "Biashara" --action action-update --incident <incident-id> --item <action-id> --status done
+forge --json incident "Biashara" --action close --incident <incident-id>
+forge --json incident "Biashara" --action audit --stage operate
+```
+
+Severities are `sev1`-`sev4`; statuses are `open`, `investigating`, `mitigated`, `resolved` and
+`closed`, and `reopen` returns to investigation with the postmortem reset to draft. A finalized
+postmortem is immutable and requires a root cause and at least one contributing factor. Actions have
+owner, due date, status (`open`, `in_progress`, `done`, `waived`) and a required waiver reason.
+
+Records live in `.forge/incidents/<incident-id>/` as JSON and Markdown (`incident.md` and
+`postmortem.md`). Every mutation records stage evidence and an event; opening or reopening an
+incident after a gate pass invalidates the prior operate gate packet so the loop must be re-run.
+`forge incident audit --stage operate` exits `2` while blocked. The operate gate and
+`evidence.verify_gate` block while operate incidents are unresolved, resolved/closed sev1/sev2
+incidents lack a finalized postmortem, or sev1/sev2 postmortems have open actions. Incidents in other
+stages are recorded and shown by `forge status` and `forge verify` but do not block the operate gate.
+
+### Human-only credentials and infrastructure wizard
+
+Some setup steps must be done by a person, not an agent: tokens, cloud identities, deployment
+targets, DNS, production databases, payment keys and OAuth secrets. Forge keeps these in
+`forge wizard`, which is denied to agent command policy; run it yourself in a terminal.
+
+```powershell
+forge --json wizard "Biashara" --action catalog
+forge --json wizard "Biashara" --action add --template github-auth --stage release
+forge --json wizard "Biashara" --action status
+forge --json wizard "Biashara" --action runbook --step github-auth
+forge wizard "Biashara" --action configure --step github-auth
+forge --json wizard "Biashara" --action complete --step github-auth --reviewer "Alice"
+forge --json wizard "Biashara" --action audit --stage release
+```
+
+Built-in templates cover GitHub access, cloud credentials, deployment target access, domain/DNS,
+database credentials, payment provider credentials and messaging/OAuth secrets. Projects can also
+declare custom or template-backed steps in `human-steps.json` (or `.forge/human-steps.json`) with
+required stages, runbook lines, environment variable names and project-relative files.
+
+`runbook` never prompts for values. `configure` runs only in an interactive terminal, prompts with
+hidden input for missing variables, writes values only to a gitignored `.env.local` (adding
+`.env.local` to `.gitignore` if needed) and never stores values in project state, prompts, events,
+evidence, reports or exports. Only variable names and presence booleans are recorded. You can also
+set variables in your own shell or secret manager instead of local capture.
+
+Completion requires `--reviewer` and verifies required environment variables (process env or
+`.env.local`), required files, or manual acknowledgement for steps without automated checks. Skipping
+and blocking require `--reviewer` and `--reason`. Steps move through `pending`, `in_progress`,
+`completed`, `skipped` and `blocked`, and each action records `human-step` evidence and a
+`wizard.<action>` event.
+
+Incomplete required steps block gate pass/conditional, `verify_gate` and advance; live checks fail if
+a value or file disappears after completion, and an unignored `.env.local` blocks audit. Autonomy
+shows a human step that pauses with `awaiting_human` instead of launching an agent. Use `audit` to
+write `.forge/wizard/report.json` and check readiness; it exits `2` while blocked. `forge status` and
+`forge verify` show wizard summaries.
+
 ## 16. Export and import
 
 ```powershell
