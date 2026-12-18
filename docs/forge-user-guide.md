@@ -871,6 +871,77 @@ stored in the ledger or events. Gateway tokens and cost are added to telemetry t
 cost-per-stage, portfolio metrics and router budgets; completion checks the router budget before
 calling. `models` exits `2` when a configured gateway is unreachable.
 
+### Local and remote artifact cache
+
+Forge can reuse successful verification work, build outputs, rendered artifacts, dossiers and
+research payloads through an opt-in content-addressed cache. It is off until `.forge/cache.json` (or
+`cache.json`) sets `enabled: true`:
+
+```json
+{
+  "schema_version": 1,
+  "enabled": true,
+  "ttl_seconds": 604800,
+  "max_bytes": 536870912,
+  "max_entry_bytes": 134217728,
+  "output_paths": ["dist/**"],
+  "remote": {
+    "type": "directory",
+    "path": "D:/shared/forge-cache",
+    "auto_pull": false,
+    "auto_push": false
+  }
+}
+```
+
+The local store lives under `.forge/cache` as SHA-256 blobs plus entry metadata. `ttl_seconds`,
+`max_bytes` and `max_entry_bytes` bound retention, per-entry size and total disk use; least-recently
+used entries are evicted and every blob is verified on read. Successful `lint`, `test` and `build`
+results are keyed by source tree, command, stage, profile, test selection, platform/tool version and
+output configuration; failures are never cached. For `build` and `package`, files matching
+`output_paths` are archived and restored on a hit. Cache hits still record evidence with the cache
+key, source and original duration.
+
+Rendered artifact HTML, dossier files and research payloads also reuse cached bytes. A cached
+research hit bypasses the agent and charges zero budget units. Use `--use-cache` or `--no-cache` on
+`validate`, `docs` and `artifact` to override the config default for one run:
+
+```powershell
+forge --json cache "Biashara" --action status
+forge --json validate "Biashara" --stage build --use-cache --record
+forge --json validate "Biashara" --stage build --no-cache
+forge --json docs "Biashara" --format md,html --no-cache
+forge --json artifact "Biashara" --action add --stage intake --key project-brief --file brief.md --no-cache
+```
+
+A remote is optional. `type: "directory"` uses a shared path outside the project root;
+`type: "http"` uses an HTTPS base URL (HTTP is allowed only for `localhost`, `127.0.0.1` or `::1`),
+an optional `token_env` variable name, `timeout` and `auto_pull`/`auto_push`. URLs with credentials,
+query strings or fragments, redirects and project-internal remote directories are rejected; token
+values are read only from the environment and never stored. Remote reads and writes are explicit
+unless the matching auto flag is enabled.
+
+```powershell
+forge --json cache "Biashara" --action list --namespace verification
+forge --json cache "Biashara" --action inspect --key <cache-key>
+forge --json cache "Biashara" --action put --namespace manual --label notes --file notes.bin
+forge --json cache "Biashara" --action get --namespace manual --label notes --output restored.bin
+forge --json cache "Biashara" --action push --all
+forge --json cache "Biashara" --action pull --key <cache-key>
+forge --json cache "Biashara" --action verify
+forge --json cache "Biashara" --action prune
+forge --json cache "Biashara" --action clear --yes
+```
+
+`verify` and `inspect` exit `2` on corrupt or missing blobs. `prune` removes expired/corrupt entries,
+orphan blobs and LRU over-cap entries; `clear --yes` removes local cache data. Remote objects and
+entry metadata are verified by digest before use. Protected paths (`.git`, `.forge`, `.env*`,
+`.ssh`/`.aws`/`.azure`/`.gnupg`, keys and certificates) are excluded from build-output archives, and
+archive traversal or non-regular members are rejected. Cache hits/misses, reused bytes and saved
+milliseconds appear in `forge telemetry` and `forge portfolio`. This is local optimization, not a
+security boundary: blobs are unencrypted at rest and a configured remote is trusted to serve valid
+entries for requested keys.
+
 ## 16. Export and import
 
 ```powershell

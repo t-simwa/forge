@@ -12,6 +12,7 @@ from . import (
     autonomy,
     brownfield,
     browser,
+    cache,
     card,
     compression,
     context,
@@ -614,8 +615,14 @@ def cmd_docs(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
 
     formats = tuple(args.format.split(","))
-
-    result = build_docs(project, formats)
+    override = (
+        True
+        if getattr(args, "use_cache", False)
+        else False
+        if getattr(args, "no_cache", False)
+        else None
+    )
+    result = build_docs(project, formats, use_cache=override)
 
     save_project(project)
 
@@ -788,7 +795,16 @@ def cmd_artifact(args: argparse.Namespace, config: Config) -> dict[str, Any]:
             path = artifact_scaffold(project, stage.id, key, complete=args.complete)
             entry = None
             if args.register:
-                entry = add_artifact(project, stage.id, key, path, draft=not args.complete)
+                override = (
+                    True
+                    if getattr(args, "use_cache", False)
+                    else False
+                    if getattr(args, "no_cache", False)
+                    else None
+                )
+                entry = add_artifact(
+                    project, stage.id, key, path, draft=not args.complete, use_cache=override
+                )
                 if args.approve:
                     entry = artifact_approve(project, entry["id"], args.reviewer or "user")
             created.append({"key": key, "path": str(path), "artifact": entry})
@@ -799,8 +815,21 @@ def cmd_artifact(args: argparse.Namespace, config: Config) -> dict[str, Any]:
         if not args.key or not args.file:
             raise ForgeError("artifact add requires --key and --file", "artifact")
         stage = stage_def(args.stage)
+        override = (
+            True
+            if getattr(args, "use_cache", False)
+            else False
+            if getattr(args, "no_cache", False)
+            else None
+        )
         entry = add_artifact(
-            project, stage.id, args.key, Path(args.file), args.title, draft=args.draft
+            project,
+            stage.id,
+            args.key,
+            Path(args.file),
+            args.title,
+            draft=args.draft,
+            use_cache=override,
         )
         append_event(
             root, project, "artifact.added", {"stage": stage.id, "key": args.key, "id": entry["id"]}
@@ -1219,12 +1248,20 @@ def cmd_desktop(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
 def cmd_validate(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
+    override = (
+        True
+        if getattr(args, "use_cache", False)
+        else False
+        if getattr(args, "no_cache", False)
+        else None
+    )
     report = toolchain.validate(
         project,
         args.stage or project["current_stage"],
         changed=list(args.changed or []) or None,
         tests=list(args.test or []) or None,
         full=args.full,
+        use_cache=override,
     )
     if args.record:
         entries = toolchain.record_validation(
@@ -1546,6 +1583,151 @@ def cmd_wizard(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     }
 
 
+def cmd_cache(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, root = resolve(args, config)
+    action = args.action
+    if action == "status":
+        return {"action": action, **cache.status(project)}
+    if action == "list":
+        rows = cache.list_entries(project, args.namespace)
+        return {"action": action, "ok": True, "count": len(rows), "entries": rows}
+    if action == "inspect":
+        if not args.key:
+            raise ForgeError("cache inspect requires --key", "cache_key")
+        return {
+            "action": action,
+            **cache.inspect_entry(project, args.key, args.namespace),
+        }
+    if action == "verify":
+        return {"action": action, **cache.verify_store(project)}
+    if action == "prune":
+        result = {"action": action, **cache.prune_store(project)}
+        append_event(
+            root,
+            project,
+            "cache.prune",
+            {
+                "entries_removed": result.get("entries_removed", 0),
+                "orphan_blobs_removed": result.get("orphan_blobs_removed", 0),
+                "evicted": result.get("evicted", 0),
+                "bytes": result.get("bytes", 0),
+            },
+            actor="cache",
+        )
+        checkpoint(project)
+        return result
+    if action == "clear":
+        if not args.yes:
+            raise ForgeError("cache clear requires --yes", "cache_clear")
+        result = {"action": action, **cache.clear_store(project)}
+        append_event(
+            root,
+            project,
+            "cache.clear",
+            {
+                "entries_removed": result.get("entries_removed", 0),
+                "blobs_removed": result.get("blobs_removed", 0),
+                "bytes_removed": result.get("bytes_removed", 0),
+            },
+            actor="cache",
+        )
+        checkpoint(project)
+        return result
+    if action in ("put", "get"):
+        if not args.namespace or not args.label:
+            raise ForgeError(f"cache {action} requires --namespace and --label", "cache_key")
+        key = cache.key_for(args.namespace, {"label": args.label})
+        if action == "put":
+            if not args.file:
+                raise ForgeError("cache put requires --file", "cache_key")
+            source = Path(args.file).expanduser()
+            if not source.is_file():
+                raise ForgeError(f"cache input file not found: {source}", "cache_file")
+            data = source.read_bytes()
+            result = {
+                "action": action,
+                **cache.put_entry(
+                    project,
+                    args.namespace,
+                    key,
+                    {"data": data},
+                    {"kind": "manual", "label": args.label},
+                ),
+            }
+            append_event(
+                root,
+                project,
+                "cache.put",
+                {
+                    "key": key,
+                    "namespace": args.namespace,
+                    "label": args.label,
+                    "bytes": result.get("bytes", 0),
+                },
+                actor="cache",
+            )
+            checkpoint(project)
+            return result
+        hit = cache.get_entry(project, args.namespace, key)
+        if hit is None:
+            raise ForgeError(f"cache entry not found: {key}", "cache_miss")
+        raw = hit["files"].get("data")
+        if raw is None:
+            raise ForgeError(f"cache entry has no data file: {key}", "cache_corrupt")
+        result = {
+            "action": action,
+            "ok": True,
+            "key": key,
+            "namespace": args.namespace,
+            "bytes": len(raw),
+            "source": hit["source"],
+        }
+        if args.output:
+            target = Path(args.output).expanduser()
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(raw)
+            result["output"] = str(target)
+        else:
+            try:
+                result["content"] = raw.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise ForgeError(
+                    "cache get requires --output for binary entries", "cache_output"
+                ) from exc
+        return result
+    if action in ("push", "pull"):
+        if args.all:
+            result = (
+                cache.push_all(project, args.namespace)
+                if action == "push"
+                else cache.pull_all(project, args.namespace)
+            )
+        else:
+            if not args.key:
+                raise ForgeError(f"cache {action} requires --key or --all", "cache_key")
+            result = (
+                cache.push_entry(project, args.key, args.namespace)
+                if action == "push"
+                else cache.pull_entry(project, args.key, args.namespace)
+            )
+        response = {"action": action, **result}
+        if result.get("ok"):
+            append_event(
+                root,
+                project,
+                f"cache.{action}",
+                {
+                    "key": result.get("key"),
+                    "keys": result.get("keys"),
+                    "entries": result.get("pushed", result.get("pulled", 1)),
+                },
+                actor="cache",
+            )
+            checkpoint(project)
+        return response
+    raise ForgeError(f"unknown cache action: {action}", "cache_action")
+
+
 def cmd_gateway(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, root = resolve(args, config)
     action = args.action
@@ -1853,6 +2035,9 @@ def parser() -> argparse.ArgumentParser:
 
         if name == "docs":
             x.add_argument("--format", default="md,html,pdf")
+            cache_group = x.add_mutually_exclusive_group()
+            cache_group.add_argument("--use-cache", action="store_true")
+            cache_group.add_argument("--no-cache", action="store_true")
 
         if name == "export":
             x.add_argument("--output")
@@ -2255,6 +2440,9 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--test", action="append")
     x.add_argument("--full", action="store_true")
     x.add_argument("--record", action="store_true")
+    cache_group = x.add_mutually_exclusive_group()
+    cache_group.add_argument("--use-cache", action="store_true")
+    cache_group.add_argument("--no-cache", action="store_true")
     x.set_defaults(func=cmd_validate)
 
     x = sub.add_parser("invariant")
@@ -2355,6 +2543,34 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--temperature", type=float)
     x.add_argument("--stage")
     x.set_defaults(func=cmd_gateway)
+
+    x = sub.add_parser("cache")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument(
+        "--action",
+        default="status",
+        choices=[
+            "status",
+            "list",
+            "inspect",
+            "verify",
+            "prune",
+            "clear",
+            "put",
+            "get",
+            "push",
+            "pull",
+        ],
+    )
+    x.add_argument("--namespace")
+    x.add_argument("--label")
+    x.add_argument("--key")
+    x.add_argument("--file")
+    x.add_argument("--output")
+    x.add_argument("--all", action="store_true")
+    x.add_argument("--yes", action="store_true")
+    x.set_defaults(func=cmd_cache)
 
     x = sub.add_parser("wizard")
     x.add_argument("project", nargs="?")
@@ -2517,6 +2733,9 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--register", action="store_true")
     x.add_argument("--approve", action="store_true")
     x.add_argument("--draft", action="store_true")
+    cache_group = x.add_mutually_exclusive_group()
+    cache_group.add_argument("--use-cache", action="store_true")
+    cache_group.add_argument("--no-cache", action="store_true")
     x.set_defaults(func=cmd_artifact)
 
     x = sub.add_parser("upgrade")
@@ -2567,6 +2786,8 @@ def main() -> int:
                 text = router.render(result)
         if not args.json and args.func is cmd_gateway:
             text = gateway.render(result, args.action)
+        if not args.json and args.func is cmd_cache:
+            text = cache.render(result, args.action)
         if not args.json and args.func is cmd_wizard:
             text = wizard.render(result, args.action)
         if not args.json and args.func is cmd_workspace:
@@ -2623,6 +2844,12 @@ def main() -> int:
         if args.func is cmd_incident and args.action == "audit" and not result.get("ok"):
             return 2
         if args.func is cmd_wizard and args.action == "audit" and not result.get("ok"):
+            return 2
+        if (
+            args.func is cmd_cache
+            and args.action in ("verify", "inspect", "push", "pull")
+            and not result.get("ok")
+        ):
             return 2
         if (
             args.func is cmd_gateway

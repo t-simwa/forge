@@ -18,6 +18,19 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Local and remote artifact cache: `src/forge/cache.py` and `forge cache` add an opt-in
+  content-addressed cache configured by `.forge/cache.json` or `cache.json`. Successful lint, test
+  and build results are reused only when the source tree, command, stage, profile, selection,
+  platform/tool version and configured build outputs match; failures are never cached. Build/package
+  outputs matching `output_paths` are archived and restored on a hit, and validation cache hits are
+  recorded in evidence with key, source and original duration. Artifact rendering, dossier documents
+  and research payloads reuse cached bytes; caches have TTL, entry and total size limits, LRU
+  eviction, digest integrity checks, verify/prune/clear and manual put/get actions. Optional remote
+  sync supports a shared directory outside the project root or an HTTPS HTTP object endpoint
+  (localhost HTTP allowed) with token values read only from a named environment variable, bounded
+  responses, no redirects and explicit or `auto_pull`/`auto_push` transfers. Cache metrics merge into
+  telemetry and portfolio totals, and `validate`, `docs` and `artifact` accept `--use-cache` and
+  `--no-cache`. Projects without cache config behave unchanged.
 - Provider-neutral model gateway: `src/forge/gateway.py` and `forge gateway` add an
   OpenAI-compatible HTTP client for LiteLLM, OpenRouter, vLLM, Ollama and similar gateways configured
   in `.forge/gateway.json` or `gateway.json`. Ordered gateways and model aliases support fallback on

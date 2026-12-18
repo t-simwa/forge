@@ -15,6 +15,7 @@ from . import (
     agent,
     brownfield,
     browser,
+    cache,
     card,
     context,
     github,
@@ -859,7 +860,47 @@ def _run_validations(project: dict[str, Any], stage: Stage) -> dict[str, Any]:
 def _execute_research(
     project: dict[str, Any], step: dict[str, Any], stage: Stage
 ) -> dict[str, Any]:
+    from .research import record_research
+
     output = Path(project["root"]) / ".forge" / "autonomy" / step["id"] / "research.json"
+    cfg = cache.active_config(project)
+    cache_key = cache.research_key(project, stage) if cfg is not None else ""
+    if not output.exists() and cfg is not None:
+        hit = cache.get_entry(project, "research", cache_key)
+        if hit is not None:
+            raw = hit["files"].get("data")
+            payload: Any = None
+            if raw is not None:
+                try:
+                    payload = json.loads(raw.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    payload = None
+            if isinstance(payload, dict):
+                try:
+                    data = record_research(project, stage.id, {**payload, "budget_units": 0})
+                except ForgeError:
+                    cache.delete_entry(project, cache_key)
+                else:
+                    output.parent.mkdir(parents=True, exist_ok=True)
+                    output.write_text(
+                        json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8"
+                    )
+                    info = {
+                        "hit": True,
+                        "key": cache_key,
+                        "namespace": "research",
+                        "source": hit["source"],
+                        "stored_at": hit["entry"].get("created_at"),
+                        "budget_units_charged": 0,
+                    }
+                    return {
+                        "ok": True,
+                        "research": data,
+                        "agent": {"status": "cache", "ok": True},
+                        "cache": info,
+                    }
+            else:
+                cache.delete_entry(project, cache_key)
     if output.exists():
         result = {"status": "existing", "ok": True, "prompt": str(output)}
     else:
@@ -868,10 +909,43 @@ def _execute_research(
     if result.get("status") == "manual":
         return result
     payload = agent.read_output(project, step["id"], "research.json")
-    from .research import record_research
-
     data = record_research(project, stage.id, payload)
-    return {"ok": True, "research": data, "agent": result}
+    cache_info: dict[str, Any] | None = None
+    if cfg is not None:
+        raw_payload = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+        try:
+            stored = cache.put_entry(
+                project,
+                "research",
+                cache_key,
+                {"data": raw_payload},
+                {
+                    "kind": "research",
+                    "stage": stage.id,
+                    "budget_units": int(payload.get("budget_units", 0) or 0),
+                },
+                ttl_seconds=int(cfg["ttl_seconds"]),
+            )
+            cache_info = {
+                "hit": False,
+                "stored": True,
+                "key": cache_key,
+                "namespace": "research",
+                "source": "store",
+                "remote": stored.get("remote"),
+            }
+        except ForgeError as exc:
+            cache_info = {
+                "hit": False,
+                "stored": False,
+                "key": cache_key,
+                "namespace": "research",
+                "reason": str(exc),
+            }
+    response: dict[str, Any] = {"ok": True, "research": data, "agent": result}
+    if cache_info is not None:
+        response["cache"] = cache_info
+    return response
 
 
 def _execute_implementation(

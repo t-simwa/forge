@@ -1,7 +1,7 @@
 # 13. Implementation status
 
 Version: 0.3.1  
-Date: 2026-12-17
+Date: 2026-12-18
 
 ## Implemented surfaces
 
@@ -58,6 +58,7 @@ Date: 2026-12-17
 | Incident and postmortem workflow | Implemented | `src/forge/incidents.py`, `forge incident`; incident lifecycle, timeline, deployment links, postmortems, corrective actions, operate gate/verify/autonomy loop blocking and incident evidence |
 | Human-only setup wizard | Implemented | `src/forge/wizard.py`, `forge wizard`; built-in credential/infrastructure catalog, custom manifest steps, hidden `.env.local` capture, runbooks, presence/manual checks, live gate/verify/autonomy blocking, agent command denial and human-step evidence |
 | Provider-neutral gateway | Implemented | `src/forge/gateway.py`, `forge gateway`, `telemetry.py`; OpenAI-compatible gateway config, ordered gateway/model fallback, strict URL/redirect/key/key hygiene, bounded responses, gateway_calls ledger merged into telemetry totals, cost-per-stage, portfolio metrics and router budgets |
+| Local and remote artifact cache | Implemented | `src/forge/cache.py`, `forge cache`, `toolchain.py`, `artifacts.py`, `docs.py`, `autonomy.py`, `telemetry.py`; opt-in content-addressed local store with TTL/size/LRU, verification result reuse and build-output restore, artifact/docs/research payload reuse, shared-directory/HTTPS remote sync with digest verification, evidence/telemetry provenance |
 | Validation and evidence bridge | Implemented | `src/forge/toolchain.py`, `forge validate` |
 | Security gates | Implemented | `src/forge/security.py`, `forge security`; secret, SAST, SCA, licence and IaC findings in JSON/SARIF; high or critical findings block |
 | Supply-chain evidence | Implemented | `src/forge/supply_chain.py`, `forge supply-chain`; CycloneDX SBOM, JUnit, coverage, in-toto provenance, hash verification, release gate and GitHub asset attachment |
@@ -72,7 +73,7 @@ Date: 2026-12-17
 | Contract testing | Implemented | `src/forge/contract.py`, `forge contract`; OpenAPI 3.x/AsyncAPI 2.x/3.x structural validation, live spec comparison, response probes, report and evidence |
 | Accessibility gate | Implemented | `src/forge/accessibility.py`, `forge accessibility`; WCAG 2.2 AA audit of the primary journey with axe-core or a native fallback, blocking critical impacts, report and evidence |
 | Performance gate | Implemented | `src/forge/performance.py`, `forge performance`; deterministic smoke load test with p95 and error-rate budgets, report and evidence |
-| Test suite | Implemented | 224 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, context compression, workspace/monorepo and multi-repository graphs, signed event logs and approvals, incident/postmortem workflow, human-only setup wizard, provider-neutral model gateway, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
+| Test suite | Implemented | 238 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, context compression, workspace/monorepo and multi-repository graphs, signed event logs and approvals, incident/postmortem workflow, human-only setup wizard, provider-neutral model gateway, local/remote artifact cache, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
@@ -98,7 +99,7 @@ Date: 2026-12-17
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 224 passed |
+| `python -m pytest` | 238 passed |
 | Full 17-stage synthetic lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |
@@ -114,6 +115,7 @@ Date: 2026-12-17
 - Docker is absent on the current host, so local deployment records an explicit skip.
 - Remote deployment command and webhook adapters are exercised against local fixtures; no external provider credentials or hosted rollback path are bundled.
 - Extension signatures are local HMAC-SHA256 catalog authentication; public-key plugin trust and a hosted registry remain open in F-35.
+- The artifact cache is disabled until `.forge/cache.json` enables it. Remote cache access is explicit unless `auto_pull`/`auto_push` is set, and a configured remote is trusted to serve well-formed entries for requested keys after digest verification; local entries are not encrypted at rest.
 - SBOM generation prefers `cyclonedx-py` or `syft` and falls back to deterministic manifest parsing; `cosign` signing requires `FORGE_COSIGN_KEY`.
 - Rust, Java and .NET coverage report `unsupported` with a reason when their coverage tooling is absent; the release gate still requires the coverage artifact.
 - Optional deep research requires the user's approval and budget.

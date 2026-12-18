@@ -363,6 +363,17 @@ forge policy <project> --kind research
   recorded in `gateway_calls` with tokens, normalized cost and source, merged into telemetry totals,
   cost-per-stage, portfolio metrics and router budgets. No configured gateway leaves existing
   behavior unchanged.
+- Local and remote artifact cache is opt-in through `.forge/cache.json`. A content-addressed store
+  under `.forge/cache` reuses successful lint/test/build results for the same tree, command, stage,
+  profile, selection, platform/tool version and configured outputs, restores configured build outputs
+  on a hit, and records cache provenance in evidence; failures are never cached. Artifact rendering,
+  dossiers and research payloads reuse cached bytes, and a research hit charges no budget units.
+  Entries have TTL, entry and total size limits, LRU eviction and digest-verified reads. A configured
+  shared directory (outside the project root) or HTTPS HTTP remote supports explicit push/pull or
+  opt-in `auto_pull`/`auto_push`, with bearer tokens read only from a named environment variable,
+  redirect/proxy/size/timeout constraints and full blob digest verification. `forge cache` exposes
+  status, list, inspect, verify, prune, clear, put, get, push and pull; stats merge into telemetry and
+  portfolio metrics. `validate`, `docs` and `artifact` accept `--use-cache`/`--no-cache`.
 - Mutation testing runs only for critical Python modules declared in `mutation.json`. Forge copies
   the project, runs the baseline tests, applies deterministic AST mutants and fails when the killed
   share is below the configured threshold. Scores are written to `.forge/mutation/report.json`, can
@@ -420,7 +431,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 224 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 238 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

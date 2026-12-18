@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import context, contract, mutation, policy
+from . import cache, context, contract, mutation, policy
 from . import security as security_engine
 from .core import ForgeError, file_digest, now, redact
 from .delivery import record_evidence
@@ -142,6 +142,145 @@ def _full_selection(selection: dict[str, Any], reason: str) -> dict[str, Any]:
     }
 
 
+def _cache_hit(
+    project: dict[str, Any],
+    cfg: dict[str, Any],
+    root: Path,
+    stage: str,
+    label: str,
+    command: list[str],
+    selection: dict[str, Any] | None,
+    target: Path,
+    output_paths: list[str],
+) -> tuple[dict[str, Any] | None, str]:
+    cache_key = cache.verification_key(
+        project, stage, label, command, selection, root, output_paths
+    )
+    hit = cache.get_entry(project, "verification", cache_key)
+    if hit is None:
+        return None, cache_key
+    try:
+        payload = json.loads(hit["files"]["data"].decode("utf-8"))
+    except (KeyError, UnicodeDecodeError, json.JSONDecodeError):
+        cache.delete_entry(project, cache_key)
+        return None, cache_key
+    if (
+        not isinstance(payload, dict)
+        or payload.get("ok") is not True
+        or payload.get("exit_code") != 0
+        or payload.get("command") != " ".join(command)
+    ):
+        cache.delete_entry(project, cache_key)
+        return None, cache_key
+    restored: dict[str, Any] | None = None
+    if label in ("build", "package") and output_paths:
+        meta_outputs = hit["metadata"].get("outputs")
+        if not isinstance(meta_outputs, dict) or not meta_outputs.get("captured"):
+            cache.delete_entry(project, cache_key)
+            return None, cache_key
+        if meta_outputs.get("files") and "outputs" not in hit["files"]:
+            cache.delete_entry(project, cache_key)
+            return None, cache_key
+        if "outputs" in hit["files"]:
+            try:
+                restored = cache.restore_outputs(
+                    target,
+                    hit["files"]["outputs"],
+                    output_paths,
+                    max_bytes=int(cfg["max_entry_bytes"]),
+                )
+            except ForgeError:
+                cache.delete_entry(project, cache_key)
+                return None, cache_key
+    result = dict(payload)
+    result["cwd"] = str(target)
+    result["label"] = label
+    result["cache"] = {
+        "hit": True,
+        "key": cache_key,
+        "namespace": "verification",
+        "source": hit["source"],
+        "stored_at": hit["entry"].get("created_at"),
+        "original_duration_ms": int(payload.get("duration_ms") or 0),
+        "original_timestamp": payload.get("timestamp"),
+        "outputs_restored": restored["restored"] if restored else [],
+    }
+    return result, cache_key
+
+
+def _cache_store(
+    project: dict[str, Any],
+    cfg: dict[str, Any],
+    root: Path,
+    cache_key: str,
+    stage: str,
+    label: str,
+    result: dict[str, Any],
+    output_paths: list[str],
+) -> dict[str, Any]:
+    payload = {
+        key: value
+        for key, value in result.items()
+        if key not in ("label", "selection", "stage", "cache")
+    }
+    files = {"data": json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")}
+    metadata: dict[str, Any] = {
+        "kind": "verification",
+        "stage": stage,
+        "label": label,
+        "command": result.get("command"),
+        "duration_ms": int(result.get("duration_ms") or 0),
+        "ok": True,
+        "exit_code": 0,
+    }
+    outputs: dict[str, Any] = {"captured": False, "files": [], "bytes": 0}
+    if label in ("build", "package") and output_paths:
+        try:
+            archive = cache.archive_outputs(
+                root, output_paths, max_bytes=int(cfg["max_entry_bytes"])
+            )
+        except ForgeError as exc:
+            outputs = {"captured": False, "files": [], "bytes": 0, "reason": str(exc)}
+        else:
+            if archive["files"]:
+                files["outputs"] = archive["archive"]
+                paths = [row["path"] for row in archive["files"]]
+                outputs = {
+                    "captured": True,
+                    "files": paths,
+                    "bytes": int(archive["bytes"]),
+                }
+                metadata["outputs"] = outputs
+            else:
+                outputs = {"captured": True, "files": [], "bytes": 0}
+                metadata["outputs"] = outputs
+    try:
+        cache.put_entry(
+            project,
+            "verification",
+            cache_key,
+            files,
+            metadata,
+            ttl_seconds=int(cfg["ttl_seconds"]),
+        )
+    except ForgeError as exc:
+        return {
+            "hit": False,
+            "stored": False,
+            "key": cache_key,
+            "namespace": "verification",
+            "reason": str(exc),
+            "outputs": outputs,
+        }
+    return {
+        "hit": False,
+        "stored": True,
+        "key": cache_key,
+        "namespace": "verification",
+        "outputs": outputs,
+    }
+
+
 def run_tests(
     project: dict[str, Any],
     stage: str,
@@ -169,9 +308,38 @@ def run_tests(
             "selection": plan,
             "stage": stage,
         }
+    cfg = cache.active_config(project)
+    cache_key = ""
+    if cfg is not None:
+        cached, cache_key = _cache_hit(
+            project,
+            cfg,
+            target,
+            stage,
+            "test",
+            spec["command"],
+            plan,
+            target,
+            [],
+        )
+        if cached is not None:
+            cached["selection"] = plan
+            cached["stage"] = stage
+            return cached
     result = run(spec["command"], target, timeout=timeout, project=scoped)
     result["selection"] = plan
     result["stage"] = stage
+    if cfg is not None and result.get("ok"):
+        result["cache"] = _cache_store(
+            project,
+            cfg,
+            target,
+            cache_key,
+            stage,
+            "test",
+            result,
+            [],
+        )
     return result
 
 
@@ -182,8 +350,10 @@ def validate(
     changed: list[str] | None = None,
     tests: list[str] | None = None,
     full: bool = False,
+    use_cache: bool | None = None,
 ) -> dict[str, Any]:
     root = Path(project["root"])
+    cfg = cache.active_config(project, use_cache)
     selection = None
     if changed is not None or tests is not None or full:
         selection = context.test_plan(project, changed=changed, tests=tests)
@@ -215,8 +385,38 @@ def validate(
         if not item.get("available"):
             rows.append({**item, "ok": False, "skipped": True})
             continue
-        result = run(item["command"], root, timeout=1800, project=project)
-        result["label"] = item["label"]
+        label = str(item["label"])
+        command = [str(part) for part in item["command"]]
+        item_selection = item.get("selection", selection)
+        cache_key = ""
+        if cfg is not None and label in ("lint", "test", "build", "package"):
+            cached, cache_key = _cache_hit(
+                project,
+                cfg,
+                root,
+                stage,
+                label,
+                command,
+                item_selection,
+                root,
+                list(cfg["output_paths"]),
+            )
+            if cached is not None:
+                rows.append(cached)
+                continue
+        result = run(command, root, timeout=1800, project=project)
+        result["label"] = label
+        if cfg is not None and label in ("lint", "test", "build", "package") and result.get("ok"):
+            result["cache"] = _cache_store(
+                project,
+                cfg,
+                root,
+                cache_key,
+                stage,
+                label,
+                result,
+                list(cfg["output_paths"]),
+            )
         rows.append(result)
     selected = [row for row in rows if not row.get("skipped")]
     ok = bool(selected) and all(row["ok"] for row in selected)
@@ -237,19 +437,18 @@ def record_validation(
     for row in report.get("commands", []):
         if row.get("skipped"):
             continue
-        entry = record_evidence(
-            project,
-            stage,
-            {
-                "command": row["command"],
-                "cwd": row.get("cwd", project["root"]),
-                "exit_code": row.get("exit_code", 1),
-                "stdout": row.get("stdout", ""),
-                "stderr": row.get("stderr", ""),
-                "kind": kind,
-                "duration_ms": row.get("duration_ms", 0),
-            },
-        )
+        payload: dict[str, Any] = {
+            "command": row["command"],
+            "cwd": row.get("cwd", project["root"]),
+            "exit_code": row.get("exit_code", 1),
+            "stdout": row.get("stdout", ""),
+            "stderr": row.get("stderr", ""),
+            "kind": kind,
+            "duration_ms": row.get("duration_ms", 0),
+        }
+        if row.get("cache") is not None:
+            payload["cache"] = row["cache"]
+        entry = record_evidence(project, stage, payload)
         entries.append(entry)
     state = ensure_stage_state(project, stage)
     state["last_validation"] = {

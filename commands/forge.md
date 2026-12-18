@@ -960,6 +960,60 @@ cost merge into `telemetry.metrics` totals, cost-per-stage, portfolio metrics an
 `complete` checks the router budget before calling a gateway. Failed CLI calls persist their redacted
 attempts. A successful call exposes content, tokens, cost, attempts and updated spend.
 
+## Step 7p — Local and remote artifact cache
+
+Reuse successful verification work and generated artifacts with an opt-in content-addressed cache.
+Create `.forge/cache.json` (or `cache.json`):
+
+```json
+{
+  "schema_version": 1,
+  "enabled": true,
+  "ttl_seconds": 604800,
+  "max_bytes": 536870912,
+  "max_entry_bytes": 134217728,
+  "output_paths": ["dist/**"],
+  "remote": {
+    "type": "directory",
+    "path": "D:/shared/forge-cache",
+    "auto_pull": false,
+    "auto_push": false
+  }
+}
+```
+
+`enabled` defaults to false; without a config file the cache is off. A remote is optional. Use
+`type: "directory"` with `path` outside the project root, or `type: "http"` with an HTTPS base
+`url` (HTTP is allowed only for `localhost`, `127.0.0.1` or `::1`), an optional `token_env`
+environment-variable name, `timeout`, `auto_pull` and `auto_push`. Embedded URL credentials,
+query/fragment URLs, redirects and remote directories inside the project are rejected. Remote reads
+and writes are explicit unless the corresponding auto flag is enabled.
+
+```powershell
+forge --json cache <project> --action status
+forge --json validate <project> --stage build --use-cache --record
+forge --json validate <project> --stage build --no-cache
+forge --json docs <project> --format md,html --no-cache
+forge --json cache <project> --action list --namespace verification
+forge --json cache <project> --action inspect --key <cache-key>
+forge --json cache <project> --action put --namespace manual --label notes --file notes.bin
+forge --json cache <project> --action get --namespace manual --label notes --output restored.bin
+forge --json cache <project> --action push --all
+forge --json cache <project> --action pull --key <cache-key>
+forge --json cache <project> --action verify
+forge --json cache <project> --action prune
+forge --json cache <project> --action clear --yes
+```
+
+Successful lint, test and build results are keyed by tree digest, command, stage, profile, selection,
+platform/tool version and output configuration; failures are never cached. On a build hit, files
+matching `output_paths` are restored, but protected paths (`.git`, `.forge`, `.env*`, keys and
+certificates) are never archived or extracted. Cache hits still record evidence with the cache key,
+source and original duration. Artifact validation/render HTML, dossier builds and research payloads
+use the same store; a cached research hit charges zero budget units. Cache stats appear in
+`forge telemetry` and `forge portfolio`. `verify` and `inspect` exit `2` on corruption; `prune`
+removes expired/corrupt entries, orphan blobs and least-recently-used entries over the size cap.
+
 ## Step 8 — Evidence and gates
 
 Before a gate, the `evidence` step runs the real validation commands:

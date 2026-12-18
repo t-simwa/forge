@@ -680,6 +680,65 @@ header, response usage or configured per-1k pricing). Prompt text, response bodi
 stored in the ledger or events. Gateway tokens and cost are added to telemetry totals and
 cost-per-stage, portfolio metrics and router budgets; completion checks the router budget before
 calling. <code>models</code> exits <code>2</code> when a configured gateway is unreachable.</p>
+<h3>Local and remote artifact cache</h3>
+<p>Forge can reuse successful verification work, build outputs, rendered artifacts, dossiers and
+research payloads through an opt-in content-addressed cache. It is off until <code>.forge/cache.json</code> (or
+<code>cache.json</code>) sets <code>enabled: true</code>:</p>
+<pre><code class="language-json">{
+  &quot;schema_version&quot;: 1,
+  &quot;enabled&quot;: true,
+  &quot;ttl_seconds&quot;: 604800,
+  &quot;max_bytes&quot;: 536870912,
+  &quot;max_entry_bytes&quot;: 134217728,
+  &quot;output_paths&quot;: [&quot;dist/**&quot;],
+  &quot;remote&quot;: {
+    &quot;type&quot;: &quot;directory&quot;,
+    &quot;path&quot;: &quot;D:/shared/forge-cache&quot;,
+    &quot;auto_pull&quot;: false,
+    &quot;auto_push&quot;: false
+  }
+}
+</code></pre>
+<p>The local store lives under <code>.forge/cache</code> as SHA-256 blobs plus entry metadata. <code>ttl_seconds</code>,
+<code>max_bytes</code> and <code>max_entry_bytes</code> bound retention, per-entry size and total disk use; least-recently
+used entries are evicted and every blob is verified on read. Successful <code>lint</code>, <code>test</code> and <code>build</code>
+results are keyed by source tree, command, stage, profile, test selection, platform/tool version and
+output configuration; failures are never cached. For <code>build</code> and <code>package</code>, files matching
+<code>output_paths</code> are archived and restored on a hit. Cache hits still record evidence with the cache
+key, source and original duration.</p>
+<p>Rendered artifact HTML, dossier files and research payloads also reuse cached bytes. A cached
+research hit bypasses the agent and charges zero budget units. Use <code>--use-cache</code> or <code>--no-cache</code> on
+<code>validate</code>, <code>docs</code> and <code>artifact</code> to override the config default for one run:</p>
+<pre><code class="language-powershell">forge --json cache &quot;Biashara&quot; --action status
+forge --json validate &quot;Biashara&quot; --stage build --use-cache --record
+forge --json validate &quot;Biashara&quot; --stage build --no-cache
+forge --json docs &quot;Biashara&quot; --format md,html --no-cache
+forge --json artifact &quot;Biashara&quot; --action add --stage intake --key project-brief --file brief.md --no-cache
+</code></pre>
+<p>A remote is optional. <code>type: &quot;directory&quot;</code> uses a shared path outside the project root;
+<code>type: &quot;http&quot;</code> uses an HTTPS base URL (HTTP is allowed only for <code>localhost</code>, <code>127.0.0.1</code> or <code>::1</code>),
+an optional <code>token_env</code> variable name, <code>timeout</code> and <code>auto_pull</code>/<code>auto_push</code>. URLs with credentials,
+query strings or fragments, redirects and project-internal remote directories are rejected; token
+values are read only from the environment and never stored. Remote reads and writes are explicit
+unless the matching auto flag is enabled.</p>
+<pre><code class="language-powershell">forge --json cache &quot;Biashara&quot; --action list --namespace verification
+forge --json cache &quot;Biashara&quot; --action inspect --key &lt;cache-key&gt;
+forge --json cache &quot;Biashara&quot; --action put --namespace manual --label notes --file notes.bin
+forge --json cache &quot;Biashara&quot; --action get --namespace manual --label notes --output restored.bin
+forge --json cache &quot;Biashara&quot; --action push --all
+forge --json cache &quot;Biashara&quot; --action pull --key &lt;cache-key&gt;
+forge --json cache &quot;Biashara&quot; --action verify
+forge --json cache &quot;Biashara&quot; --action prune
+forge --json cache &quot;Biashara&quot; --action clear --yes
+</code></pre>
+<p><code>verify</code> and <code>inspect</code> exit <code>2</code> on corrupt or missing blobs. <code>prune</code> removes expired/corrupt entries,
+orphan blobs and LRU over-cap entries; <code>clear --yes</code> removes local cache data. Remote objects and
+entry metadata are verified by digest before use. Protected paths (<code>.git</code>, <code>.forge</code>, <code>.env*</code>,
+<code>.ssh</code>/<code>.aws</code>/<code>.azure</code>/<code>.gnupg</code>, keys and certificates) are excluded from build-output archives, and
+archive traversal or non-regular members are rejected. Cache hits/misses, reused bytes and saved
+milliseconds appear in <code>forge telemetry</code> and <code>forge portfolio</code>. This is local optimization, not a
+security boundary: blobs are unencrypted at rest and a configured remote is trusted to serve valid
+entries for requested keys.</p>
 <h2>16. Export and import</h2>
 <pre><code class="language-powershell">forge export &quot;Biashara&quot; --output &quot;D:\backups\biashara.zip&quot;
 forge import &quot;D:\backups\biashara.zip&quot; --root &quot;D:\Projects\forge-projects\biashara-restored&quot;

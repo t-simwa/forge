@@ -819,6 +819,45 @@ def _gateway_totals(gateway_calls: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _cache_status(project: dict[str, Any]) -> dict[str, Any]:
+    from . import cache
+
+    try:
+        status = cache.status(project)
+    except ForgeError as exc:
+        return {
+            "status": "error",
+            "reason": str(exc),
+            "hits": 0,
+            "misses": 0,
+            "stores": 0,
+            "entries": 0,
+            "bytes": 0,
+            "reused_bytes": 0,
+            "reused_duration_ms": 0,
+            "remote_pulls": 0,
+            "remote_pushes": 0,
+        }
+    row = status.get("stats") or {}
+    local = status.get("local") or {}
+    hits = _int(row.get("hits"))
+    misses = _int(row.get("misses"))
+    return {
+        "status": "recorded" if status.get("configured") else "not_configured",
+        "enabled": bool(status.get("enabled")),
+        "entries": _int(local.get("entries")),
+        "bytes": _int(local.get("bytes")),
+        "hits": hits,
+        "misses": misses,
+        "stores": _int(row.get("stores")),
+        "hit_rate": _pct(hits / (hits + misses) if hits + misses else None, hits, hits + misses),
+        "reused_bytes": _int(row.get("reused_bytes")),
+        "reused_duration_ms": _int(row.get("reused_duration_ms")),
+        "remote_pulls": _int(row.get("remote_pulls")),
+        "remote_pushes": _int(row.get("remote_pushes")),
+    }
+
+
 def metrics(project: dict[str, Any]) -> dict[str, Any]:
     runs = list(project.get("runs", []))
     attempts = list(project.get("attempts", []))
@@ -887,6 +926,7 @@ def metrics(project: dict[str, Any]) -> dict[str, Any]:
         "contract_status": _contract_status(project),
         "accessibility_status": _accessibility_status(project),
         "performance_status": _performance_status(project),
+        "cache": _cache_status(project),
         "total": {
             "runs": len(runs),
             "attempts": len(attempts),
@@ -977,6 +1017,13 @@ def render(data: dict[str, Any]) -> str:
         lines.append(
             f"  {key}: {value if value is not None else row.get('reason', 'not recorded')}"
         )
+    cache_row = metrics_row.get("cache") or {}
+    if cache_row.get("hits") or cache_row.get("entries"):
+        lines.append(
+            f"  cache: {cache_row.get('hits', 0)} hits / {cache_row.get('misses', 0)} misses, "
+            f"{cache_row.get('reused_bytes', 0)} bytes reused, "
+            f"{cache_row.get('reused_duration_ms', 0)}ms saved"
+        )
     lines.append("Recent runs:")
     rows = data.get("runs") or []
     if not rows:
@@ -1016,6 +1063,12 @@ def portfolio(projects: list[dict[str, Any]]) -> dict[str, Any]:
         "cost": empty_cost(),
         "tokens": empty_tokens(),
         "escaped_defects": 0,
+        "cache": {
+            "hits": 0,
+            "misses": 0,
+            "reused_bytes": 0,
+            "reused_duration_ms": 0,
+        },
     }
     for project in projects:
         data = metrics(project)
@@ -1038,12 +1091,18 @@ def portfolio(projects: list[dict[str, Any]]) -> dict[str, Any]:
             "escaped_defects": escaped,
             "time_per_stage": time_per_stage,
             "cost_per_stage": cost_per_stage,
+            "cache": data.get("cache") or {},
         }
         rows.append(row)
         totals["runs"] += row["runs"]
         totals["attempts"] += row["attempts"]
         totals["cost"] = merge_cost(totals["cost"], row["cost"])
         totals["tokens"] = merge_tokens(totals["tokens"], row["tokens"])
+        cache_row = row.get("cache") or {}
+        totals["cache"]["hits"] += _int(cache_row.get("hits"))
+        totals["cache"]["misses"] += _int(cache_row.get("misses"))
+        totals["cache"]["reused_bytes"] += _int(cache_row.get("reused_bytes"))
+        totals["cache"]["reused_duration_ms"] += _int(cache_row.get("reused_duration_ms"))
         if escaped_value is not None:
             totals["escaped_defects"] += _int(escaped_value)
         for stage, duration in (row["time_per_stage"] or {}).items():

@@ -59,6 +59,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Incident and postmortem workflow** | Tracks open/investigating/mitigated/resolved/closed incidents with severity, owner, timeline and deployment links; drafts/finalizes postmortems with root cause, contributing factors, lessons and corrective actions; blocks the operate gate while incidents are unresolved, high-severity postmortems are missing or high-severity actions remain open; reopens the operate loop on recurrence. |
 | **Human-only wizard** | Guides a person through credential and infrastructure steps with a built-in catalog plus custom `human-steps.json`; hidden terminal input writes only to gitignored `.env.local` and never into prompts, state, events or evidence; completion checks env/file presence or manual acknowledgement, blocks stage gates on incomplete required steps and pauses autonomy with an awaiting-human step. |
 | **Provider-neutral gateway** | OpenAI-compatible HTTP client for LiteLLM/OpenRouter/vLLM/Ollama-style gateways configured in `.forge/gateway.json`; ordered gateway/model fallback, strict URL/key handling, no redirects, bounded responses, and a gateway spend ledger merged into telemetry totals, cost-per-stage, portfolio metrics and router budgets. |
+| **Local and remote artifact cache** | Enabled by `.forge/cache.json`; a content-addressed local store with TTL, size bounds and LRU eviction reuses successful validation results, restores configured build outputs, caches rendered artifact/docs and research payloads, and syncs explicitly with a shared directory or HTTPS object cache. Cache hits still record provenance in evidence and telemetry. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
@@ -182,6 +183,11 @@ forge portfolio
 forge skill build --output skills
 forge router status "Acme Books"
 forge compress --path build.log --limit 12000
+forge cache "Acme Books" --action status
+forge validate "Acme Books" --stage build --use-cache
+forge cache "Acme Books" --action push --all
+forge cache "Acme Books" --action pull --key <key>
+forge cache "Acme Books" --action verify
 forge stack "Acme Books" --action baseline
 forge github "Acme Books" --action status
 forge desktop --project "Acme Books"
@@ -206,6 +212,16 @@ vLLM, Ollama and similar) configured in `.forge/gateway.json`. API keys are refe
 variable name only. Ordered gateways and model aliases fall back on timeout, network errors, 429 and
 5xx; gateway cost and tokens are recorded in `gateway_calls` and merged into telemetry, portfolio
 metrics and router budgets.
+
+`.forge/cache.json` enables a local and remote artifact cache. Successful lint, test and build
+results are reused only for the same source tree, command, stage, profile, toolchain and output
+configuration; configured `output_paths` build outputs are restored on a hit. Validation cache hits
+still write evidence with the cache key, source and original duration. Artifact rendering, project
+dossiers and research payloads are cached by content digest, and `forge cache` exposes
+`status|list|inspect|verify|prune|clear|put|get|push|pull`. Remote sync is explicit or controlled by
+`auto_pull`/`auto_push` and supports a shared directory outside the project root or an HTTPS HTTP
+endpoint; token values come only from a named environment variable. `--use-cache` and `--no-cache`
+override the configured default on `validate`, `docs` and `artifact`.
 
 ## Lifecycle
 
@@ -288,6 +304,7 @@ metrics and router budgets.
 | `forge incident` | Open, update, mitigate, resolve, close or reopen incidents; author postmortems, track corrective actions and audit operate gate readiness |
 | `forge wizard` | Run the human-only credential/infrastructure wizard, print runbooks, configure hidden local secrets, complete/skip/block steps and audit gate readiness |
 | `forge gateway` | Inspect OpenAI-compatible gateway config/spend, list gateway models, run chat completions with fallback and record normalized cost/tokens |
+| `forge cache` | Inspect, verify, prune or clear the local content-addressed cache; store or retrieve payloads; push or pull entries to a configured shared-directory or HTTPS remote |
 | `forge artifact` | Audit, scaffold, add or approve stage artifacts |
 | `forge upgrade` | Migrate and re-audit an existing project |
 | `forge serve` | Run the live web inspector and event stream |
@@ -331,6 +348,7 @@ metrics. The Kilo todo list is not used for Forge stages.
   delivery/
   docs/
   artifacts/
+  cache/                objects/, entries/ and stats.json (gitignored under .forge)
   manifests/
 ```
 
@@ -360,7 +378,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 224 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
+| Unit and integration tests | 238 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local/remote artifact cache, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from . import signing
+from . import cache, signing
 from .core import (
     ForgeError,
     expires_at,
@@ -552,11 +552,55 @@ def add_artifact(
     source: Path,
     title: str | None = None,
     draft: bool = False,
+    use_cache: bool | None = None,
 ) -> dict[str, Any]:
     spec = spec_for(stage, key, project["profile"])
     if not source.exists():
         raise ForgeError(f"artifact file not found: {source}", "artifact_file")
-    validation = validate_content(source, spec, draft)
+    cfg = cache.active_config(project, use_cache)
+    content_sha = file_digest(source)
+    cache_key = (
+        cache.key_for(
+            "artifact",
+            {
+                "schema_version": 1,
+                "stage": stage,
+                "key": key,
+                "sha256": content_sha,
+                "contract_version": CONTRACT_VERSION,
+                "kind": spec["kind"],
+                "draft": bool(draft),
+            },
+        )
+        if cfg is not None
+        else ""
+    )
+    cached: dict[str, Any] | None = None
+    cache_info: dict[str, Any] | None = None
+    validation: dict[str, Any] | None = None
+    if cfg is not None:
+        hit = cache.get_entry(project, "artifact", cache_key)
+        if hit is not None:
+            cached_validation = hit["metadata"].get("validation")
+            if (
+                isinstance(cached_validation, dict)
+                and cached_validation.get("ok") is True
+                and hit["metadata"].get("draft") is bool(draft)
+                and "artifact" in hit["files"]
+            ):
+                cached = hit
+                validation = cached_validation
+                cache_info = {
+                    "hit": True,
+                    "key": cache_key,
+                    "namespace": "artifact",
+                    "source": hit["source"],
+                    "stored_at": hit["entry"].get("created_at"),
+                }
+            else:
+                cache.delete_entry(project, cache_key)
+    if validation is None:
+        validation = validate_content(source, spec, draft)
     data = load_registry(project)
     existing = [a for a in data["artifacts"] if a["stage"] == stage and a["key"] == key]
     version = max((a["version"] for a in existing), default=0) + 1
@@ -564,8 +608,66 @@ def add_artifact(
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / source.name
     shutil.copy2(source, dest)
-    rendered = _render(project, dest, spec)
-    entry = {
+    rendered: dict[str, str]
+    if cached is not None and spec["kind"] in ("markdown", "ux"):
+        raw_html = cached["files"].get("html")
+        if raw_html is not None:
+            html = dest.with_suffix(".html")
+            html.write_bytes(raw_html)
+            rendered = {"html": str(html)}
+        else:
+            rendered = _render(project, dest, spec)
+    else:
+        rendered = _render(project, dest, spec)
+    if cfg is not None and cache_info is None:
+        if validation["ok"]:
+            files = {"artifact": dest.read_bytes()}
+            for path_text in rendered.values():
+                rendered_path = Path(path_text)
+                if rendered_path.is_file():
+                    files["html"] = rendered_path.read_bytes()
+            try:
+                stored = cache.put_entry(
+                    project,
+                    "artifact",
+                    cache_key,
+                    files,
+                    {
+                        "kind": "artifact",
+                        "stage": stage,
+                        "key": key,
+                        "sha256": content_sha,
+                        "validation": validation,
+                        "draft": bool(draft),
+                        "filename": source.name,
+                    },
+                    ttl_seconds=int(cfg["ttl_seconds"]),
+                )
+                cache_info = {
+                    "hit": False,
+                    "stored": True,
+                    "key": cache_key,
+                    "namespace": "artifact",
+                    "source": "store",
+                    "remote": stored.get("remote"),
+                }
+            except ForgeError as exc:
+                cache_info = {
+                    "hit": False,
+                    "stored": False,
+                    "key": cache_key,
+                    "namespace": "artifact",
+                    "reason": str(exc),
+                }
+        else:
+            cache_info = {
+                "hit": False,
+                "stored": False,
+                "key": cache_key,
+                "namespace": "artifact",
+                "reason": "validation failed",
+            }
+    entry: dict[str, Any] = {
         "id": new_id("art"),
         "stage": stage,
         "key": key,
@@ -587,6 +689,8 @@ def add_artifact(
         },
         "approved": None,
     }
+    if cache_info is not None:
+        entry["cache"] = cache_info
     data["artifacts"].append(entry)
     save_registry(project, data)
     state = ensure_stage_state(project, stage)

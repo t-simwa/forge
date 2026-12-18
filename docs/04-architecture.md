@@ -745,3 +745,58 @@ Projects without gateway config behave unchanged; `tests/test_gateway.py` covers
 validation, mocked OpenAI-compatible calls, models listing, pricing sources, ledger/telemetry/budget
 integration, gateway and model fallback, non-fallback and 4xx behavior, timeouts, redirect refusal,
 missing keys and non-leakage.
+
+## 4.32 Local and remote artifact cache
+
+`src/forge/cache.py` and `forge cache` add an opt-in content-addressed cache configured by
+`.forge/cache.json` or `cache.json`. `enabled` defaults to false and projects without a config file
+behave unchanged. The local store lives under `.forge/cache` with `objects/<prefix>/<sha256>` blobs,
+`entries/<prefix>/<key>.json` metadata and `stats.json` counters. Entries record namespace, key,
+created/last-used/expiry timestamps, file roles/digests/sizes and metadata. Every read verifies blob
+size and SHA-256; corrupt or malformed entries are removed and counted, and every Put enforces
+`max_entry_bytes` and evicts least-recently-used entries until `max_bytes` is respected. `ttl_seconds`,
+`max_bytes`, `max_entry_bytes`, `output_paths` and the optional `remote` object are validated strictly.
+
+`cache.key_for(namespace, inputs)` computes SHA-256 over canonical JSON. Verification keys bind the
+source tree digest, command, stage, profile, test selection summary, platform/Python runtime, first
+executable's `--version`, and for build/package commands the configured `output_paths`; files matched
+by those patterns are excluded from the tree digest so generated outputs do not invalidate the key.
+Only successful `lint`, `test`, `build` and `package` results are stored. `toolchain.validate` and
+`run_tests` look up cached results when the cache is enabled or `--use-cache` is passed; `--no-cache`
+skips both. A hit restores the original command result with `cache.hit=true`, key, source, stored
+time and original duration, and `record_validation` copies that provenance into signed evidence.
+Failed commands are never cached. Build/package hits restore output files only when output capture
+succeeded for the configured `output_paths`; oversized or uncaptured outputs force a normal rerun.
+Archives are deterministic gzip tar streams; capture and extraction reject protected paths
+(`.git`, `.forge`, `.env*`, `.ssh`/`.aws`/`.azure`/`.gnupg`, key and certificate suffixes), absolute
+paths, traversal and non-regular archive members, and bound archive size by `max_entry_bytes`.
+
+`artifacts.add_artifact` caches validated artifact bytes and rendered HTML by stage, key, content
+SHA-256, contract version, kind and draft flag; invalid artifacts are never cached. `docs.build`
+(after `build_markdown` or `render_html` work) caches dossier files by stable markdown content,
+format set and title, stripping the volatile generated-time line from the key and writing the
+cached files back; `docs`, `artifact` and `validate` accept `--use-cache`/`--no-cache`. Autonomy
+research caches validated research payloads keyed by stage objective/queries, profile, brief idea,
+decisions and schema version; a hit bypasses the agent, writes `research.json` for the step and
+records research with zero budget units so cached work is not charged again.
+
+Remote sync supports `type: "directory"` with a path resolved outside the project root and
+`type: "http"` with an HTTPS base URL (HTTP only for localhost/127.0.0.1/::1). URLs with embedded
+credentials, query strings or fragments are rejected; redirect handlers are disabled, proxies are
+disabled, timeouts and response sizes are bounded, and an optional bearer token is read only from the
+named `token_env` environment variable. Directory and HTTP remotes share a flat object layout:
+`entries/<key>.json` and `objects/<digest>`. `push`/`pull` (`--key` or `--all`) move a local entry
+with full digest verification; `auto_push`/`auto_pull` default to false so remote reads and writes
+are explicit unless configured. Remote listing uses the directory tree or `GET /entries`; an HTTP
+remote without that endpoint supports per-key pull only. Corrupt or oversized remote objects fail
+with `cache_remote`; remote files are never trusted without digest checks.
+
+`forge cache` provides `status`, `list`, `inspect`, `verify`, `prune`, `clear --yes`, `put`/`get`
+(label-keyed manual payloads) and `push`/`pull`. `verify` and `inspect` exit 2 when integrity checks
+fail; `prune` removes invalid/expired entries, orphan blobs and LRU over-cap entries; `clear` removes
+local entries/blobs. Mutating cache actions append `cache.*` events and checkpoint the project.
+`telemetry.metrics` adds a `cache` roll-up (hits, misses, hit rate, stores, reused bytes and
+milliseconds, remote transfers) and `telemetry.portfolio` aggregates cache totals per project.
+`tests/test_cache.py` covers config validation, local integrity/TTL/LRU/prune/clear, shared-directory
+and HTTP remotes with auth/redirect/listing/corruption, verification hit/evidence/output restoration,
+uncaptured-output reruns, docs/artifact/research reuse, archive safety and telemetry metrics.
