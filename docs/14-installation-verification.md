@@ -1,6 +1,6 @@
 # 14. Installation verification
 
-Verified: 2026-12-18
+Verified: 2026-12-19
 Host: Windows, Python 3.12.4
 
 ## Engine
@@ -46,6 +46,7 @@ forge --json incident --action audit --stage operate  incidents checked
 forge --json wizard --action audit --stage operate  human-only steps checked
 forge --json gateway --action status  gateway status checked
 forge --json cache --action status  cache status checked
+forge --json extension trust --path <project> --trust-action status  extension trust status checked
 forge --json stack --action detect  stack detected
 ```
 
@@ -55,13 +56,14 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 238 passed |
+| `python -m pytest` | 247 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Mutation, contract, accessibility and performance checks | skip cleanly without rules, a budget or a runnable app; fail on declared errors, blocking violations and budget breaches |
 | Deployment rehearsal | exercises image build, migration, candidate health, smoke and previous-release rollback through the deploy step; records a skip when Docker is absent |
 | Remote deployment | exercises command and webhook adapters, environment/artifact/config approval binding, revocation, health checks and both successful and failed deployment records |
-| Extensions and presets | exercises catalog discovery, manifest validation, signature verification, dependency checks, overlay composition, additive gate requirements, tamper detection and gate-weakening rejection |
+| Extensions and presets | exercises catalog discovery, manifest validation, legacy HMAC signature verification, dependency checks, overlay composition, additive gate requirements, tamper detection and gate-weakening rejection |
+| Plugin trust and signed registry | exercises RFC 8032 Ed25519 vectors and tamper/low-order rejection, keygen/key loading, trust store validation/expiry/revocation/rotation, fail-closed manifest policy, legacy HMAC compatibility gating, installed-extension gate blocking and forced removal, registry index validation/signing/listing, shared-directory and HTTP install/digest/identity/redirect/limit checks and CLI flows |
 | Brownfield mode | exercises baseline capture, risk classification, preserved test digests, full test rerun, contract compatibility, gate requirements and CLI persistence |
 | Portfolio dashboard | exercises cross-project stage duration, cost, defect aggregation, CLI output and the `/api/portfolio` endpoint |
 | Stage skills | exercises skill generation, metadata and gate/artifact validation, placeholder rejection, golden-case coverage and CLI output |
@@ -96,5 +98,5 @@ forge --json stack --action detect  stack detected
 - Graphify, Archify and Playwright are external capabilities. `forge doctor` reports their availability but Forge does not vendor them.
 - Docker is absent on this host; the deploy step records a skip instead of claiming deployment.
 - Remote deployment adapters are verified with local command and webhook fixtures; live provider credentials and hosted rollback are not part of this verification.
-- Extension signatures are local HMAC-SHA256 catalog authentication; public-key plugin trust is not enabled.
+- Plugin trust is pinned-key Ed25519, not an external CA, transparency log or Sigstore identity layer. Explicit trust files (`--trust-file`/`FORGE_EXTENSION_TRUST`) are not copied into the project store; persist them in `.forge/extensions/trust.json` for permanent gate enforcement.
 - The cache is opt-in, stores blobs unencrypted under `.forge/cache`, and reads remote entries only explicitly or with `auto_pull`; remote verification checks blob digests and entry shape, not upstream trust.

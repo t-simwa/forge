@@ -509,9 +509,11 @@ The validator rejects unknown keys, unknown stages and weakening keys such as `r
 `optional` and `allow_missing`. Upgrades are compared with the currently installed requirements and
 cannot drop an existing artifact or evidence requirement. Missing dependencies, self-dependencies
 and dependency cycles are rejected, and removal requires `--force` because it can weaken a gate.
-HMAC-SHA256 signatures over the canonical manifest are supported with `FORGE_EXTENSION_KEY`;
-signature-required installs are available through the CLI or environment. Composed settings are
-exposed to consumers but cannot alter core gates. Public-key plugin trust remains F-35.
+HMAC-SHA256 signatures over the canonical manifest remain supported with `FORGE_EXTENSION_KEY` only
+when no public-key trust policy is active; signature-required installs are available through the CLI
+or environment. Composed settings are exposed to consumers but cannot alter core gates. Ed25519
+plugin trust, trust-store enforcement and the signed extension registry are implemented in section
+4.33.
 
 ## 4.21 Brownfield baseline and compatibility
 
@@ -800,3 +802,60 @@ milliseconds, remote transfers) and `telemetry.portfolio` aggregates cache total
 `tests/test_cache.py` covers config validation, local integrity/TTL/LRU/prune/clear, shared-directory
 and HTTP remotes with auth/redirect/listing/corruption, verification hit/evidence/output restoration,
 uncaptured-output reruns, docs/artifact/research reuse, archive safety and telemetry metrics.
+
+## 4.33 Plugin trust, Ed25519 signatures and signed registry
+
+`src/forge/ed25519.py` implements RFC 8032 Ed25519 signing and verification in pure Python using
+extended Edwards coordinates over the Ed25519 curve. Seeds are 32 bytes, public keys and signatures
+are 32/64 bytes, and key IDs are the first 16 hex characters of SHA-256 over the raw public key.
+Verification rejects malformed lengths, non-canonical point encodings, `S >= L`, invalid curve
+points and small-order public keys; trust anchors also reject small-order/invalid points. RFC 8032
+vectors lock the implementation without adding a runtime dependency.
+
+`src/forge/plugin_trust.py` manages pinned publisher keys. Trust stores live at
+`<project>/.forge/extensions/trust.json` or an explicit `--trust-file`/`FORGE_EXTENSION_TRUST` path
+and are strict JSON: `schema_version: 1`, `keys` list; each key requires `public_key`, `publisher`
+and `key_id` (derived and matched) with optional `not_before`, `expires_at`, `revoked`,
+`revoked_at`, `revoke_reason` and `added_at`. Unknown fields, duplicates, malformed timestamps,
+invalid points and mismatched IDs are rejected. Key status is one of `active`, `revoked`, `expired`
+or `not_yet_valid`. `keygen` writes a 32-byte seed as hex with restrictive permissions and never
+returns the private seed from the CLI; private keys can be loaded from a raw/JSON key file or
+`FORGE_EXTENSION_SIGNING_KEY`. Trust mutations (`add`, `revoke`, `remove`) write atomically; key
+rotation adds a new key and revokes the old one. `FORGE_EXTENSION_TRUST_REQUIRE=1` requires
+public-key verification even without a store and fails closed when no trust anchors exist.
+
+Trust policy is active when a project trust store exists, an explicit/env trust file is supplied, or
+require mode is set. Active policy means catalog, validation, install, installed-extension reload,
+gate audit and registry operations accept only a cryptographically valid signature by an active
+trusted Ed25519 key. Missing signatures, HMAC signatures, unknown keys, revoked/expired/future keys
+and tampered payloads fail closed with `extension_signature`/`extension_trust` (CLI exit 2).
+Installed manifests remain digest-bound; `_load_installed`, `apply` and `audit` revalidate
+signatures against the current trust store so later revocation or expiry blocks stage gates.
+Forced removal skips trust verification only for dependency lookup so an untrusted extension can be
+removed. Legacy HMAC-SHA256 signatures keep working only while no trust policy is active.
+
+Manifests are signed over canonical JSON excluding `signature`; Ed25519 signature blocks are
+`{alg: "ed25519", key_id, value}` with a 128-hex-character signature. `forge extension` adds
+`keygen`, trust `status|list|add|remove|revoke`, Ed25519 signing, and trust-aware validation and
+installation; install records persist `trusted`, `signature_alg`, `key_id` and `publisher`. Registry
+indexes are strict signed JSON prepared by `forge extension registry sign`: `schema_version: 1`,
+`name`, optional `updated_at`, `entries`, and `signature`; entries require `id`, SemVer `version`,
+`digest` (SHA-256 of canonical manifest including signature), and a safe relative `manifest` path,
+with optional `kind`, `description`, `publisher`, `revoked` and `revoke_reason`. Duplicate
+id/version pairs, path traversal, invalid kinds, bad digests and unknown fields are rejected. The
+index verifier and every manifest signature are checked against the active trust store; manifest
+digest and id/version identity must match the index entry. Selection without a version chooses the
+highest non-revoked SemVer; revoked versions and keys are refused.
+
+Registries can be shared directories or HTTPS endpoints (HTTP allowed only for localhost,
+127.0.0.1 and ::1). URLs reject embedded credentials, query/fragment components and non-HTTP
+schemes; HTTP requests refuse redirects, disable proxies, bound index (2 MB) and manifest (1 MB)
+responses, use a timeout and optionally send a bearer value from `FORGE_EXTENSION_REGISTRY_TOKEN`
+without returning it. `forge extension registry` exposes `verify` (index signature/schema),
+`list`, `search`, `show`, `install` and `sign`. Installing from a registry verifies index and
+manifest before composing gate requirements, records registry name/URL/manifest digest/version/
+signature metadata and appends an event; trust changes append `extension.trust.*` events when a
+project is in scope. `tests/test_plugin_trust.py` covers RFC vectors, keygen/key loading, trust store
+validation/revocation/expiry, Ed25519 manifest policy and legacy HMAC compatibility, installation
+and gate blocking on revocation, registry index validation/signing/listing, shared-directory and
+HTTP registry install/errors, digest/identity checks and CLI flows.

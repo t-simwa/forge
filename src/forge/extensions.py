@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import ed25519, plugin_trust
 from .core import ForgeError, canonical, digest, new_id, now, read_json, write_json
 from .lifecycle import STAGE_BY_ID
 
@@ -63,18 +64,46 @@ def sign_value(manifest: dict[str, Any], key: str | None = None) -> str:
     return hmac.new(_key(key).encode("utf-8"), _payload(manifest), hashlib.sha256).hexdigest()
 
 
-def _verify_signature(manifest: dict[str, Any], required: bool, key: str | None = None) -> bool:
+def _verify_signature(
+    manifest: dict[str, Any],
+    required: bool,
+    key: str | None = None,
+    trust_file: str | Path | None = None,
+    project_root: str | Path | None = None,
+) -> dict[str, Any]:
+    policy = plugin_trust.load_trust_policy(project_root, trust_file)
     signature = manifest.get("signature")
-    if not signature:
-        if required:
+    if signature is None:
+        if policy["require_public_key"] or required:
             raise ForgeError("extension signature is required", "extension_signature")
-        return False
-    if not isinstance(signature, dict) or signature.get("alg") != "hmac-sha256":
+        return {
+            "signed": False,
+            "trusted": False,
+            "alg": None,
+            "key_id": None,
+            "publisher": None,
+        }
+    if not isinstance(signature, dict):
         raise ForgeError("unsupported extension signature format", "extension_signature")
+    algorithm = signature.get("alg")
+    if algorithm == plugin_trust.ALG:
+        return plugin_trust.verify_signature_block(
+            _payload(manifest), signature, policy, "extension"
+        )
+    if algorithm != "hmac-sha256":
+        raise ForgeError("unsupported extension signature format", "extension_signature")
+    if policy["require_public_key"]:
+        raise ForgeError("extension trust policy requires an ed25519 signature", "extension_trust")
     expected = sign_value(manifest, key)
     if not hmac.compare_digest(str(signature.get("value") or ""), expected):
         raise ForgeError("extension signature is invalid", "extension_signature")
-    return True
+    return {
+        "signed": True,
+        "trusted": False,
+        "alg": "hmac-sha256",
+        "key_id": None,
+        "publisher": None,
+    }
 
 
 def _string_list(value: Any, field: str) -> list[str]:
@@ -104,6 +133,9 @@ def validate_manifest(
     manifest: Any,
     require_signature: bool = False,
     key: str | None = None,
+    trust_file: str | Path | None = None,
+    project_root: str | Path | None = None,
+    verify_signature: bool = True,
 ) -> dict[str, Any]:
     if not isinstance(manifest, dict):
         raise ForgeError("extension manifest must be a JSON object", "extension_config")
@@ -192,14 +224,33 @@ def validate_manifest(
     settings = manifest.get("settings", {})
     if not isinstance(settings, dict):
         raise ForgeError("settings must be a JSON object", "extension_config")
-    signed = _verify_signature(manifest, require_signature, key)
+    if verify_signature:
+        signature_info = _verify_signature(
+            manifest,
+            require_signature,
+            key,
+            trust_file=trust_file,
+            project_root=project_root,
+        )
+    else:
+        signature_info = {
+            "signed": False,
+            "trusted": False,
+            "alg": None,
+            "key_id": None,
+            "publisher": None,
+        }
     return {
         "ok": True,
         "id": identifier,
         "name": manifest["name"],
         "version": version,
         "kind": kind,
-        "signed": signed,
+        "signed": signature_info["signed"],
+        "trusted": signature_info.get("trusted", False),
+        "signature_alg": signature_info.get("alg"),
+        "key_id": signature_info.get("key_id"),
+        "publisher": signature_info.get("publisher"),
         "digest": digest({k: v for k, v in manifest.items() if k != "signature"}),
         "artifacts": len(declared_artifacts),
         "evidence": len(declared_evidence),
@@ -208,21 +259,87 @@ def validate_manifest(
 
 
 def load_manifest(
-    path: Path, require_signature: bool = False, key: str | None = None
+    path: Path,
+    require_signature: bool = False,
+    key: str | None = None,
+    trust_file: str | Path | None = None,
+    project_root: str | Path | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     manifest = read_json(path, None)
-    return manifest, validate_manifest(manifest, require_signature, key)
+    return manifest, validate_manifest(
+        manifest,
+        require_signature,
+        key,
+        trust_file=trust_file,
+        project_root=project_root,
+    )
 
 
-def sign_file(path: Path, key: str | None = None) -> dict[str, Any]:
+def sign_file(
+    path: Path,
+    key: str | None = None,
+    key_file: str | Path | None = None,
+    algorithm: str | None = None,
+    trust_file: str | Path | None = None,
+    project_root: str | Path | None = None,
+) -> dict[str, Any]:
     manifest = read_json(path, None)
     if isinstance(manifest, dict):
         manifest.pop("signature", None)
-    validate_manifest(manifest, False, key)
-    manifest["signature"] = {"alg": "hmac-sha256", "value": sign_value(manifest, key)}
-    validate_manifest(manifest, True, key)
+    validate_manifest(manifest, False, key, verify_signature=False)
+    chosen = algorithm
+    if chosen is None:
+        if key_file is not None or os.environ.get(plugin_trust.SIGNING_KEY_ENV):
+            chosen = plugin_trust.ALG
+        else:
+            chosen = "hmac-sha256"
+    public = b""
+    if chosen == plugin_trust.ALG:
+        seed_value = key if algorithm == plugin_trust.ALG and key_file is None else None
+        seed_hex = plugin_trust.load_private_key(key=seed_value, key_file=key_file)
+        seed = bytes.fromhex(seed_hex)
+        public = ed25519.public_key_from_seed(seed)
+        signature = ed25519.sign(_payload(manifest), seed)
+        manifest["signature"] = {
+            "alg": plugin_trust.ALG,
+            "key_id": ed25519.key_id(public),
+            "value": signature.hex(),
+        }
+        policy = plugin_trust.load_trust_policy(project_root, trust_file)
+        if policy["configured"] or policy["require_public_key"]:
+            validate_manifest(
+                manifest,
+                True,
+                key,
+                trust_file=trust_file,
+                project_root=project_root,
+            )
+        elif not ed25519.verify(_payload(manifest), signature, public):
+            raise ForgeError("extension signature is invalid", "extension_signature")
+    elif chosen == "hmac-sha256":
+        policy = plugin_trust.load_trust_policy(project_root, trust_file)
+        if policy["configured"] or policy["require_public_key"]:
+            raise ForgeError(
+                "extension trust policy requires an ed25519 signature", "extension_trust"
+            )
+        manifest["signature"] = {"alg": "hmac-sha256", "value": sign_value(manifest, key)}
+        validate_manifest(manifest, True, key)
+    else:
+        raise ForgeError(
+            "extension signature algorithm must be hmac-sha256 or ed25519",
+            "extension_signature",
+        )
     write_json(path, manifest)
-    return {"ok": True, "path": str(path), "signature": manifest["signature"]}
+    result: dict[str, Any] = {
+        "ok": True,
+        "path": str(path),
+        "signature": manifest["signature"],
+        "alg": manifest["signature"]["alg"],
+    }
+    if manifest["signature"]["alg"] == plugin_trust.ALG:
+        result["key_id"] = manifest["signature"]["key_id"]
+        result["public_key"] = public.hex()
+    return result
 
 
 def _roots(project: dict[str, Any] | None, path: Path | None) -> list[Path]:
@@ -242,9 +359,11 @@ def catalog(
     project: dict[str, Any] | None = None,
     path: Path | None = None,
     require_signature: bool = False,
+    trust_file: str | Path | None = None,
 ) -> dict[str, Any]:
     entries: list[dict[str, Any]] = []
     seen: set[Path] = set()
+    project_root = project["root"] if project else None
     for root in _roots(project, path):
         if root.is_file() and root.suffix == ".json":
             paths = [root]
@@ -258,7 +377,12 @@ def catalog(
                 continue
             seen.add(resolved)
             try:
-                manifest, info = load_manifest(manifest_path, require_signature)
+                manifest, info = load_manifest(
+                    manifest_path,
+                    require_signature,
+                    trust_file=trust_file,
+                    project_root=project_root,
+                )
                 entries.append(
                     {
                         "path": str(manifest_path),
@@ -313,7 +437,11 @@ def _installed(project: dict[str, Any]) -> list[dict[str, Any]]:
     return project.setdefault("extensions", {}).setdefault("installed", [])
 
 
-def _load_installed(project: dict[str, Any]) -> list[dict[str, Any]]:
+def _load_installed(
+    project: dict[str, Any],
+    verify_signatures: bool = True,
+    trust_file: str | Path | None = None,
+) -> list[dict[str, Any]]:
     root = Path(project["root"])
     manifests = []
     for record in _installed(project):
@@ -328,7 +456,13 @@ def _load_installed(project: dict[str, Any]) -> list[dict[str, Any]]:
             raise ForgeError(
                 f"installed extension was modified: {record.get('id')}", "extension_tampered"
             )
-        validate_manifest(manifest, False)
+        if verify_signatures:
+            validate_manifest(
+                manifest,
+                False,
+                project_root=project["root"],
+                trust_file=trust_file,
+            )
         manifests.append(manifest)
     return manifests
 
@@ -382,19 +516,23 @@ def _history(project: dict[str, Any], action: str, identifier: str) -> None:
     )
 
 
-def install(
+def _install_manifest(
     project: dict[str, Any],
-    source: str,
-    require_signature: bool = False,
-    key: str | None = None,
+    manifest: dict[str, Any],
+    source_label: str,
+    require_signature: bool,
+    key: str | None,
+    trust_file: str | Path | None = None,
+    registry: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    require_signature = require_signature or os.environ.get(
-        "FORGE_EXTENSION_REQUIRE_SIGNATURE"
-    ) in ("1", "true", "yes")
-    catalog_data = catalog(project)
-    manifest, source_path = _source(catalog_data, source)
-    info = validate_manifest(manifest, require_signature, key)
-    old = _load_installed(project)
+    info = validate_manifest(
+        manifest,
+        require_signature,
+        key,
+        trust_file=trust_file,
+        project_root=project["root"],
+    )
+    old = _load_installed(project, trust_file=trust_file)
     proposed = [row for row in old if row.get("id") != info["id"]] + [manifest]
     identifiers = {row["id"] for row in proposed}
     if info["id"] in (manifest.get("requires") or []):
@@ -425,10 +563,16 @@ def install(
         "kind": info["kind"],
         "digest": info["digest"],
         "signed": info["signed"],
+        "trusted": info.get("trusted", False),
+        "signature_alg": info.get("signature_alg"),
+        "key_id": info.get("key_id"),
+        "publisher": info.get("publisher"),
         "path": target.relative_to(Path(project["root"])).as_posix(),
-        "source": str(source_path),
+        "source": source_label,
         "installed_at": now(),
     }
+    if registry is not None:
+        record["registry"] = registry
     installed = _installed(project)
     existing = next((row for row in installed if row.get("id") == info["id"]), None)
     if existing is None:
@@ -436,8 +580,67 @@ def install(
     else:
         existing.update(record)
     _history(project, "install", info["id"])
-    _apply(project, _load_installed(project))
+    _apply(project, _load_installed(project, trust_file=trust_file))
     return {"ok": True, "manifest": info, "record": record}
+
+
+def install(
+    project: dict[str, Any],
+    source: str,
+    require_signature: bool = False,
+    key: str | None = None,
+    trust_file: str | Path | None = None,
+) -> dict[str, Any]:
+    require_signature = require_signature or os.environ.get(
+        "FORGE_EXTENSION_REQUIRE_SIGNATURE"
+    ) in ("1", "true", "yes")
+    catalog_data = catalog(project, trust_file=trust_file)
+    manifest, source_path = _source(catalog_data, source)
+    return _install_manifest(
+        project,
+        manifest,
+        str(source_path),
+        require_signature,
+        key,
+        trust_file=trust_file,
+    )
+
+
+def install_from_registry(
+    project: dict[str, Any],
+    registry: str,
+    identifier: str,
+    version: str | None = None,
+    key: str | None = None,
+    trust_file: str | Path | None = None,
+) -> dict[str, Any]:
+    fetched = plugin_trust.fetch_registry_manifest(
+        registry,
+        identifier,
+        version,
+        project_root=project["root"],
+        trust_file=trust_file,
+    )
+    entry = fetched["entry"]
+    registry_info = {
+        "registry": fetched["registry"],
+        "name": fetched["registry_name"],
+        "manifest": fetched["manifest_path"],
+        "digest": fetched["digest"],
+        "version": entry["version"],
+        "signature": fetched["signature"],
+    }
+    result = _install_manifest(
+        project,
+        fetched["manifest"],
+        fetched["source"],
+        True,
+        key,
+        trust_file=trust_file,
+        registry=registry_info,
+    )
+    result["registry"] = registry_info
+    return result
 
 
 def remove(project: dict[str, Any], identifier: str, force: bool = False) -> dict[str, Any]:
@@ -453,7 +656,7 @@ def remove(project: dict[str, Any], identifier: str, force: bool = False) -> dic
     dependency = next(
         (
             row.get("id")
-            for row in _load_installed(project)
+            for row in _load_installed(project, verify_signatures=False)
             if row.get("id") != identifier and identifier in (row.get("requires") or [])
         ),
         None,
@@ -476,6 +679,10 @@ def audit(project: dict[str, Any], stage: str) -> dict[str, Any]:
         if int(row.get("exit_code", 1)) == 0
     }
     blockers: list[str] = []
+    try:
+        _load_installed(project)
+    except ForgeError as exc:
+        blockers.append(f"installed extension verification failed: {exc}")
     for path in requirements.get("required_artifacts") or []:
         if not (Path(project["root"]) / path).is_file():
             blockers.append(f"extension requires artifact: {path}")
@@ -492,10 +699,15 @@ def audit(project: dict[str, Any], stage: str) -> dict[str, Any]:
 
 def status(project: dict[str, Any]) -> dict[str, Any]:
     data = project.get("extensions") or {}
+    try:
+        trust = plugin_trust.policy_status(project_root=project["root"])
+    except ForgeError as exc:
+        trust = {"ok": False, "error": str(exc), "code": exc.code}
     return {
         "installed": data.get("installed") or [],
         "requirements": data.get("requirements") or {},
         "settings": data.get("settings") or {},
         "history": data.get("history") or [],
+        "trust": trust,
         "composed_at": data.get("composed_at"),
     }

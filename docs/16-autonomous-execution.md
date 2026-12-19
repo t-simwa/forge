@@ -316,7 +316,21 @@ forge policy <project> --kind research
   catalog. Installed manifests are digest-bound and add artifact or evidence requirements to the
   relevant stage gates without core edits. Gate weakening, requirement-dropping upgrades, missing
   dependencies and modified manifests are rejected; removal requires an explicit `--force`.
-  Optional HMAC signatures use `FORGE_EXTENSION_KEY`.
+  Legacy HMAC signatures use `FORGE_EXTENSION_KEY` only when no public-key trust policy is active.
+- Plugin trust uses pure-Python Ed25519 signatures and pinned publisher keys in
+  `.forge/extensions/trust.json`, explicit `--trust-file`, or `FORGE_EXTENSION_TRUST`. An active
+  trust store makes Ed25519 mandatory for catalog, validation, install, installed-extension reload,
+  gate audit and registry operations; revoked, expired, not-yet-valid, unknown-key, HMAC, unsigned
+  and tampered manifests fail closed. `forge extension keygen` writes a private seed file;
+  `trust` manages status/list/add/revoke/remove and rotation; installed records keep trusted key,
+  publisher and algorithm metadata, while revocation blocks gates and still allows forced removal.
+- A signed extension registry is distributed as a shared directory or HTTPS endpoint (localhost HTTP
+  allowed). `index.json` is Ed25519-signed over canonical JSON and lists SemVer versions with
+  canonical manifest digests and safe relative manifest paths; revoked versions are skipped or
+  refused. `forge extension registry` verifies, lists, searches, shows, signs and installs entries;
+  index and manifest signatures are checked against trusted keys, manifest digest and id/version
+  identity are enforced before install, HTTP redirects/proxies/oversized responses are refused, and
+  optional bearer auth comes from `FORGE_EXTENSION_REGISTRY_TOKEN` without entering results.
 - Brownfield mode captures a passing baseline before changes, maps changed files and reverse
   dependents to risk, preserves baseline test digests, reruns the suite, checks contracts and records
   compatibility evidence. Baseline and risk are required from build and compatibility from
@@ -431,7 +445,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 238 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 247 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

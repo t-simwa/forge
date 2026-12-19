@@ -95,8 +95,63 @@ Extensions and presets are declarative manifests discovered from `.forge/extensi
 `FORGE_EXTENSION_HOME` or `./extensions`. Install one with `forge extension install <project>
 --source <id-or-path>`; its declared artifacts and evidence become enforced gate requirements.
 `forge extension catalog`, `validate`, `list` and `remove` manage the set. Gate weakening,
-requirement-dropping upgrades and unforced removal are refused. Sign manifests with
-`FORGE_EXTENSION_KEY` and use `--require-signature` when the catalog must be authenticated.
+requirement-dropping upgrades and unforced removal are refused.
+
+### Plugin trust, Ed25519 signatures and signed registry
+
+For public-key trust, generate an Ed25519 publisher key and pin its public half in the project trust
+store. The private seed file is written outside the project; keep it private.
+
+```powershell
+forge --json extension keygen --out C:\keys\acme-publisher.key
+forge --json extension trust "Biashara" --trust-action add --public-key <64-hex-public-key> --publisher "Acme"
+forge --json extension sign --path acme-performance.json --key-file C:\keys\acme-publisher.key
+forge --json extension validate "Biashara" --path acme-performance.json --require-signature
+forge --json extension install "Biashara" --source acme-performance.json --require-signature
+```
+
+When a trust store exists at `<project>/.forge/extensions/trust.json`, is passed with
+`--trust-file`, or is named by `FORGE_EXTENSION_TRUST`, catalog/validation/install/installed reload/
+gate audit/registry operations require a valid Ed25519 signature from an active trusted key. Legacy
+HMAC (`FORGE_EXTENSION_KEY`) and `--require-signature` remain only for projects without a trust
+store. Revoked, expired, not-yet-valid, unknown-key, unsigned, HMAC and tampered manifests fail
+closed (CLI exit 2). `FORGE_EXTENSION_TRUST_REQUIRE=1` requires public-key trust without a store and
+fails closed when no trust anchors are configured. `FORGE_EXTENSION_SIGNING_KEY` can supply the
+private seed hex instead of `--key-file`, but key files are preferred.
+
+```powershell
+forge --json extension trust "Biashara" --trust-action status
+forge --json extension trust "Biashara" --trust-action list
+forge --json extension trust "Biashara" --trust-action revoke --key-id <key-id> --reason "rotated"
+forge --json extension trust "Biashara" --trust-action remove --key-id <key-id>
+```
+
+Add a new key before revoking the old one for rotation. Revoking or expiring a key makes installed
+extensions signed by it fail reload and gate audit; remove them explicitly with
+`forge extension remove <project> --id <id> --force` if they should no longer be installed. Trust
+changes append `extension.trust.added|removed|revoked` audit events.
+
+A signed registry is a directory or HTTPS URL (localhost HTTP is allowed for local testing)
+containing `index.json` and referenced manifests. The index is Ed25519-signed; each entry carries a
+SemVer version, canonical manifest digest, safe relative manifest path and optional revocation
+fields. Registry index and manifest signatures must both be trusted; manifest digest and id/version
+identity are verified before install. Without `--version`, the newest non-revoked SemVer is chosen.
+
+```powershell
+forge --json extension registry sign --index-file index.json --key-file C:\keys\publisher.key --out index.signed.json
+forge --json extension registry "Biashara" --registry path\to\registry --registry-action verify
+forge --json extension registry "Biashara" --registry path\to\registry --registry-action list
+forge --json extension registry "Biashara" --registry path\to\registry --registry-action search --query performance
+forge --json extension registry "Biashara" --registry path\to\registry --registry-action show --id acme.performance
+forge --json extension registry "Biashara" --registry path\to\registry --registry-action install --id acme.performance --version 1.0.0
+```
+
+HTTP registries reject embedded credentials, query/fragment URLs, redirects, proxies and oversized
+responses; `FORGE_EXTENSION_REGISTRY_TOKEN` optionally supplies a bearer value for private registries
+and never appears in results. `FORGE_EXTENSION_REGISTRY` selects the registry when `--registry` is
+omitted. `registry verify` checks the signed index and schema; `install` verifies the selected
+manifest. Registry installs record registry digest, version and signature metadata alongside the
+normal installed-extension record.
 
 Brownfield projects start with `forge brownfield <project> --action baseline` before code changes.
 That records the passing test baseline, counts, commit and test-file hashes. Use `risk` to map

@@ -23,6 +23,7 @@ from . import (
     github,
     incidents,
     performance,
+    plugin_trust,
     policy,
     router,
     signing,
@@ -1053,45 +1054,189 @@ def cmd_policy(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": True, "project": project["id"], **policy.describe(project, kind)}
 
 
+def _extension_install_event(
+    root: Path,
+    project: dict[str, Any],
+    config: Config,
+    result: dict[str, Any],
+) -> None:
+    record = result["record"]
+    payload: dict[str, Any] = {
+        "extension": record["id"],
+        "version": record["version"],
+        "digest": record["digest"],
+        "signed": record.get("signed"),
+        "trusted": record.get("trusted"),
+        "signature_alg": record.get("signature_alg"),
+        "key_id": record.get("key_id"),
+        "publisher": record.get("publisher"),
+    }
+    if record.get("registry"):
+        payload["registry"] = record["registry"]
+    save_project(project)
+    checkpoint(project)
+    append_event(root, project, "extension.installed", payload)
+    update_registry_row(config, project)
+
+
 def cmd_extension(args: argparse.Namespace, config: Config) -> dict[str, Any]:
-    if args.action == "catalog":
+    action = args.action
+    trust_file = getattr(args, "trust_file", None)
+    if action == "keygen":
+        if not args.out:
+            raise ForgeError("extension keygen requires --out", "extension_key")
+        return plugin_trust.keygen(Path(args.out), force=args.force)
+    if action == "catalog":
+        project = None
+        if args.project:
+            project, _root = resolve_project(config, args.project, None)
         return extensions.catalog(
-            None,
+            project,
             Path(args.path) if args.path else None,
             args.require_signature,
+            trust_file=trust_file,
         )
-    if args.action == "validate":
+    if action == "validate":
         if not args.path:
             raise ForgeError("extension validate requires --path", "extension_source")
         path = Path(args.path)
-        manifest, info = extensions.load_manifest(path, args.require_signature)
+        project_root = None
+        if args.project:
+            project, root = resolve_project(config, args.project, None)
+            project_root = str(root)
+        manifest, info = extensions.load_manifest(
+            path,
+            args.require_signature,
+            trust_file=trust_file,
+            project_root=project_root,
+        )
         return {"ok": True, "path": str(path), "manifest": info, "name": manifest["name"]}
-    if args.action == "sign":
+    if action == "sign":
         if not args.path:
             raise ForgeError("extension sign requires --path", "extension_source")
-        return extensions.sign_file(Path(args.path))
+        project_root = None
+        if args.project:
+            project, root = resolve_project(config, args.project, None)
+            project_root = str(root)
+        return extensions.sign_file(
+            Path(args.path),
+            key_file=Path(args.key_file) if args.key_file else None,
+            algorithm=args.algorithm,
+            trust_file=trust_file,
+            project_root=project_root,
+        )
+    if action == "trust":
+        trust_project: dict[str, Any] | None = None
+        trust_root: Path | None = None
+        if args.project or args.path:
+            trust_project, trust_root = resolve(args, config)
+        trust_action = args.trust_action or "status"
+        result = plugin_trust.manage_trust(
+            trust_action,
+            project_root=str(trust_root) if trust_root else None,
+            trust_file=trust_file,
+            public_key=args.public_key,
+            publisher=args.publisher,
+            key_id=args.key_id,
+            expires_at=args.expires,
+            reason=args.reason or "",
+        )
+        if (
+            trust_project is not None
+            and trust_root is not None
+            and trust_action in ("add", "remove", "revoke")
+        ):
+            key_row = result.get("key") or {}
+            key_id = key_row.get("key_id") or result.get("removed") or args.key_id
+            event = {
+                "add": "extension.trust.added",
+                "remove": "extension.trust.removed",
+                "revoke": "extension.trust.revoked",
+            }[trust_action]
+            payload: dict[str, Any] = {"key_id": key_id, "path": result.get("path")}
+            if key_row.get("publisher"):
+                payload["publisher"] = key_row["publisher"]
+            if args.reason:
+                payload["reason"] = args.reason
+            append_event(trust_root, trust_project, event, payload)
+            save_project(trust_project)
+            checkpoint(trust_project)
+        return result
+    if action == "registry":
+        registry_action = args.registry_action or "list"
+        if registry_action == "sign":
+            if not args.index_file:
+                raise ForgeError(
+                    "extension registry sign requires --index-file", "extension_registry"
+                )
+            return plugin_trust.sign_registry_index_file(
+                Path(args.index_file),
+                key_file=Path(args.key_file) if args.key_file else None,
+                out=Path(args.out) if args.out else None,
+            )
+        if registry_action == "install":
+            project, root = resolve(args, config)
+            if not args.registry:
+                raise ForgeError(
+                    "extension registry install requires --registry", "extension_registry"
+                )
+            if not args.id:
+                raise ForgeError("extension registry install requires --id", "extension_registry")
+            result = extensions.install_from_registry(
+                project,
+                args.registry,
+                args.id,
+                args.version,
+                trust_file=trust_file,
+            )
+            _extension_install_event(root, project, config, result)
+            return result
+        project_root = None
+        if args.project or args.path:
+            _project, root = resolve(args, config)
+            project_root = str(root)
+        if registry_action in ("list", "search"):
+            return plugin_trust.registry_list(
+                args.registry,
+                query=args.query,
+                project_root=project_root,
+                trust_file=trust_file,
+            )
+        if registry_action == "show":
+            if not args.id:
+                raise ForgeError("extension registry show requires --id", "extension_registry")
+            return plugin_trust.registry_show(
+                args.id,
+                args.version,
+                registry=args.registry,
+                project_root=project_root,
+                trust_file=trust_file,
+            )
+        if registry_action == "verify":
+            return plugin_trust.registry_verify(
+                args.registry,
+                project_root=project_root,
+                trust_file=trust_file,
+            )
+        raise ForgeError(
+            "registry action must be list, search, show, install, verify or sign",
+            "extension_registry",
+        )
     project, root = resolve(args, config)
-    if args.action == "list":
+    if action == "list":
         return {"ok": True, **extensions.status(project)}
-    if args.action == "install":
+    if action == "install":
         if not args.source:
             raise ForgeError("extension install requires --source", "extension_source")
-        result = extensions.install(project, args.source, args.require_signature)
-        save_project(project)
-        checkpoint(project)
-        append_event(
-            root,
+        result = extensions.install(
             project,
-            "extension.installed",
-            {
-                "extension": result["record"]["id"],
-                "version": result["record"]["version"],
-                "digest": result["record"]["digest"],
-            },
+            args.source,
+            args.require_signature,
+            trust_file=trust_file,
         )
-        update_registry_row(config, project)
+        _extension_install_event(root, project, config, result)
         return result
-    if args.action == "remove":
+    if action == "remove":
         if not args.id:
             raise ForgeError("extension remove requires --id", "extension_source")
         result = extensions.remove(project, args.id, args.force)
@@ -1101,7 +1246,7 @@ def cmd_extension(args: argparse.Namespace, config: Config) -> dict[str, Any]:
         update_registry_row(config, project)
         return result
     raise ForgeError(
-        "extension action must be list, catalog, validate, install, remove or sign",
+        "extension action must be list, catalog, validate, install, remove, sign, keygen, trust or registry",
         "extension_action",
     )
 
@@ -2367,7 +2512,17 @@ def parser() -> argparse.ArgumentParser:
     x = sub.add_parser("extension")
     x.add_argument(
         "action",
-        choices=["list", "catalog", "validate", "install", "remove", "sign"],
+        choices=[
+            "list",
+            "catalog",
+            "validate",
+            "install",
+            "remove",
+            "sign",
+            "keygen",
+            "trust",
+            "registry",
+        ],
     )
     x.add_argument("project", nargs="?")
     x.add_argument("--path")
@@ -2375,6 +2530,27 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--id")
     x.add_argument("--require-signature", action="store_true")
     x.add_argument("--force", action="store_true")
+    x.add_argument("--algorithm", choices=["hmac-sha256", "ed25519"])
+    x.add_argument("--key-file")
+    x.add_argument("--out")
+    x.add_argument("--trust-file")
+    x.add_argument(
+        "--trust-action",
+        choices=["status", "list", "add", "remove", "revoke"],
+    )
+    x.add_argument("--key-id")
+    x.add_argument("--public-key")
+    x.add_argument("--publisher")
+    x.add_argument("--expires")
+    x.add_argument("--reason")
+    x.add_argument("--registry")
+    x.add_argument(
+        "--registry-action",
+        choices=["verify", "list", "search", "show", "install", "sign"],
+    )
+    x.add_argument("--version")
+    x.add_argument("--query")
+    x.add_argument("--index-file")
     x.set_defaults(func=cmd_extension)
 
     x = sub.add_parser("deploy")
@@ -2788,6 +2964,8 @@ def main() -> int:
             text = gateway.render(result, args.action)
         if not args.json and args.func is cmd_cache:
             text = cache.render(result, args.action)
+        if not args.json and args.func is cmd_extension and args.action in ("trust", "registry"):
+            text = plugin_trust.render(result, args.action)
         if not args.json and args.func is cmd_wizard:
             text = wizard.render(result, args.action)
         if not args.json and args.func is cmd_workspace:

@@ -1,7 +1,7 @@
 # 13. Implementation status
 
 Version: 0.3.1  
-Date: 2026-12-18
+Date: 2026-12-19
 
 ## Implemented surfaces
 
@@ -47,7 +47,8 @@ Date: 2026-12-18
 | GitHub repository automation | Implemented | `src/forge/github.py`, private repo, PR-only review flow, required `verify`, merge queue, no bypass, secret scanning, Dependabot |
 | Local Docker deployment policy | Implemented | `forge run` deploy step; migration, health, smoke and previous-release rollback rehearsal with deployment records; explicit skip when Docker is absent |
 | Remote deployment adapters | Implemented | `src/forge/deploy.py`, `forge deploy`; command and webhook adapters, single-use environment/artifact approvals, config and artifact invalidation, mandatory health checks and deployment records |
-| Extension system | Implemented | `src/forge/extensions.py`, `forge extension`; validated catalog, preset/extension/workflow/overlay/bundle composition, additive gate requirements, tamper detection, HMAC signatures and gate-weakening blocks |
+| Extension system | Implemented | `src/forge/extensions.py`, `forge extension`; validated catalog, preset/extension/workflow/overlay/bundle composition, additive gate requirements, tamper detection, legacy HMAC signatures and gate-weakening blocks |
+| Plugin trust and signed registry | Implemented | `src/forge/ed25519.py`, `src/forge/plugin_trust.py`, `forge extension keygen|trust|sign|validate|registry`; pure-Python Ed25519, pinned trust store with expiry/revocation/rotation, fail-closed public-key policy when a trust store is active, signed shared-directory/HTTPS registry with digest/identity verification and install metadata |
 | Brownfield mode | Implemented | `src/forge/brownfield.py`, `forge brownfield`; baseline test capture, context-backed risk map, test preservation, full rerun, contract compatibility, gate requirements and evidence |
 | Portfolio dashboard | Implemented | `telemetry.portfolio`, `forge portfolio`, `GET /api/portfolio` and the inspector Portfolio tab; stage duration, cost, runs and escaped-defect comparison across projects |
 | Stage skills | Implemented | `src/forge/skills.py`, `forge skill`; generated Agent Skills for all 17 stages, structural validation and golden-project coverage evaluation |
@@ -73,7 +74,7 @@ Date: 2026-12-18
 | Contract testing | Implemented | `src/forge/contract.py`, `forge contract`; OpenAPI 3.x/AsyncAPI 2.x/3.x structural validation, live spec comparison, response probes, report and evidence |
 | Accessibility gate | Implemented | `src/forge/accessibility.py`, `forge accessibility`; WCAG 2.2 AA audit of the primary journey with axe-core or a native fallback, blocking critical impacts, report and evidence |
 | Performance gate | Implemented | `src/forge/performance.py`, `forge performance`; deterministic smoke load test with p95 and error-rate budgets, report and evidence |
-| Test suite | Implemented | 238 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, context compression, workspace/monorepo and multi-repository graphs, signed event logs and approvals, incident/postmortem workflow, human-only setup wizard, provider-neutral model gateway, local/remote artifact cache, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
+| Test suite | Implemented | 247 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, Ed25519 plugin trust and signed registry, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, context compression, workspace/monorepo and multi-repository graphs, signed event logs and approvals, incident/postmortem workflow, human-only setup wizard, provider-neutral model gateway, local/remote artifact cache, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
@@ -99,7 +100,7 @@ Date: 2026-12-18
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 238 passed |
+| `python -m pytest` | 247 passed |
 | Full 17-stage synthetic lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |
@@ -114,7 +115,7 @@ Date: 2026-12-18
 - The default executor launches the installed Kilo CLI; direct model API execution is not used.
 - Docker is absent on the current host, so local deployment records an explicit skip.
 - Remote deployment command and webhook adapters are exercised against local fixtures; no external provider credentials or hosted rollback path are bundled.
-- Extension signatures are local HMAC-SHA256 catalog authentication; public-key plugin trust and a hosted registry remain open in F-35.
+- Plugin trust is pinned-key Ed25519 without an external CA/transparency-log or Sigstore identity layer; a configured registry is trusted only through its signed index and trusted manifest keys, and private seed files must be protected by the operator. Trust stores live in the project or an explicit/env path; explicit trust files are not automatically copied into the project store.
 - The artifact cache is disabled until `.forge/cache.json` enables it. Remote cache access is explicit unless `auto_pull`/`auto_push` is set, and a configured remote is trusted to serve well-formed entries for requested keys after digest verification; local entries are not encrypted at rest.
 - SBOM generation prefers `cyclonedx-py` or `syft` and falls back to deterministic manifest parsing; `cosign` signing requires `FORGE_COSIGN_KEY`.
 - Rust, Java and .NET coverage report `unsupported` with a reason when their coverage tooling is absent; the release gate still requires the coverage artifact.

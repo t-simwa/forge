@@ -649,15 +649,70 @@ detected, and removal requires `--force` because it can weaken a gate.
 ```powershell
 forge extension catalog
 forge extension validate --path path\to\manifest.json --require-signature
-forge extension sign --path path\to\manifest.json
+forge extension validate --path path\to\manifest.json --trust-file path\to\trust.json
 forge extension install <project> --source acme.performance --require-signature
 forge extension list <project>
 forge extension remove <project> --id acme.performance --force
 ```
 
-Signing uses HMAC-SHA256 with `FORGE_EXTENSION_KEY`. Set `FORGE_EXTENSION_REQUIRE_SIGNATURE=1` to
-reject unsigned installs. This is local catalog integrity and authentication, not a public-key
-ecosystem; public-key trust remains F-35.
+### Plugin trust and Ed25519 signatures (F-35)
+
+Public-key trust uses Ed25519. `keygen` writes a private 32-byte seed file and never places the
+private seed in project state. Pin publisher public keys in `<project>/.forge/extensions/trust.json`,
+an explicit `--trust-file`, or `FORGE_EXTENSION_TRUST`; when any trust store is active, catalog,
+validation, install, installed-extension reload, gate audit and registry operations require a valid
+trusted Ed25519 signature. Unsigned, legacy HMAC, unknown-key, revoked, expired, not-yet-valid and
+tampered manifests fail closed (CLI exit 2). Legacy HMAC with `FORGE_EXTENSION_KEY` and
+`FORGE_EXTENSION_REQUIRE_SIGNATURE=1` remains accepted only when no trust store/policy is active.
+
+```powershell
+forge extension keygen --out C:\keys\acme-publisher.key
+forge extension trust <project> --trust-action add --public-key <64-hex-public-key> --publisher "Acme" --expires 2028-01-01T00:00:00+00:00
+forge extension trust <project> --trust-action list
+forge extension trust <project> --trust-action status
+forge extension trust <project> --trust-action revoke --key-id <key-id> --reason "rotated"
+forge extension trust <project> --trust-action remove --key-id <key-id>
+forge extension sign --path path\to\manifest.json --key-file C:\keys\acme-publisher.key
+forge extension sign --path path\to\manifest.json --key-file C:\keys\acme-publisher.key --trust-file path\to\trust.json
+forge extension validate --path path\to\manifest.json --trust-file path\to\trust.json --require-signature
+forge extension install <project> --source path\to\manifest.json --require-signature
+```
+
+Trust stores are JSON objects with `schema_version: 1` and a `keys` list; each key records `key_id`
+(derived SHA-256 fingerprint prefix of the raw public key), `public_key`, `publisher`, optional
+`not_before`/`expires_at`, and `revoked`/`revoked_at`/`revoke_reason`. Adding a key rejects bad
+points, mismatched fingerprints and duplicates. Rotation adds a new trusted key and revokes the old
+one; revocation makes installed extensions fail reload/gate audit until the key is trusted again or
+the extension is removed with `--force`. `FORGE_EXTENSION_SIGNING_KEY` may supply the private seed
+hex instead of `--key-file`.
+
+### Signed extension registry
+
+A registry is a shared directory or HTTPS base URL (localhost HTTP allowed) containing `index.json`
+and the manifests it references. The index is Ed25519-signed over canonical JSON excluding
+`signature`; entries carry `id`, `version`, `digest` (SHA-256 of canonical manifest including its
+signature), and a safe relative `manifest` path, plus optional `kind`, `description`, `publisher`,
+`revoked` and `revoke_reason`. Selecting without `--version` chooses the highest non-revoked SemVer
+version. The registry index signer and each installed manifest must be trusted in the active trust
+store; manifest digest and id/version identity are checked before install. HTTPS requests refuse
+embedded credentials, query/fragment URLs, redirects and proxies, cap index/manifest response sizes,
+and optionally send a bearer value from `FORGE_EXTENSION_REGISTRY_TOKEN`. `FORGE_EXTENSION_REGISTRY`
+supplies the registry when `--registry` is omitted.
+
+```powershell
+forge extension registry sign --index-file path\to\index.json --key-file C:\keys\publisher.key --out path\to\signed-index.json
+forge extension registry <project> --registry path\to\registry --registry-action verify
+forge extension registry <project> --registry path\to\registry --registry-action list
+forge extension registry <project> --registry path\to\registry --registry-action search --query performance
+forge extension registry <project> --registry path\to\registry --registry-action show --id acme.performance
+forge extension registry <project> --registry path\to\registry --registry-action install --id acme.performance --version 1.0.0
+forge extension registry <project> --registry https://plugins.example.com --registry-action install --id acme.performance
+```
+
+Registry installation copies the verified manifest into `.forge/extensions`, composes its gate
+requirements, records registry name/URL digest/version/signature metadata, and appends an
+`extension.installed` event. Trust mutations append `extension.trust.added|removed|revoked` events
+when a project is in scope.
 
 ## Step 7g — Brownfield baseline and compatibility
 

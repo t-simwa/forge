@@ -18,6 +18,23 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Plugin trust and signature verification: `src/forge/ed25519.py` and
+  `src/forge/plugin_trust.py` add pure-Python RFC 8032 Ed25519 signing/verification (32-byte seeds,
+  16-hex SHA-256 key IDs, low-order/invalid-point rejection), a pinned trust store at
+  `.forge/extensions/trust.json` or an explicit/env path with publisher, validity window, revocation
+  and rotation states, and strict trust policy: when a trust store is configured, catalog,
+  validation, install, installed-extension reload, gate audit and registry operations require a
+  valid trusted Ed25519 signature and reject unsigned, HMAC, unknown-key, revoked, expired,
+  not-yet-valid or tampered manifests. Legacy HMAC signatures remain available only when no trust
+  policy is active. `forge extension` adds `keygen`, trust `status|list|add|remove|revoke`, Ed25519
+  signing, trust-aware validation/install, and a signed registry client with `verify|list|search|
+  show|install|sign`: the registry index is Ed25519-signed over canonical JSON, carries version
+  entries with canonical manifest digests and safe relative manifest paths, and is served from a
+  shared directory or HTTPS endpoint (localhost HTTP allowed) with optional bearer auth from
+  `FORGE_EXTENSION_REGISTRY_TOKEN`, bounded responses, no redirects/proxies and digest/identity
+  verification before install. Registry installations record registry, digest, key and publisher
+  metadata and append signed-audit-compatible extension events; revocation blocks gates and allows
+  forced removal. Projects without a trust store keep legacy behavior unchanged.
 - Local and remote artifact cache: `src/forge/cache.py` and `forge cache` add an opt-in
   content-addressed cache configured by `.forge/cache.json` or `cache.json`. Successful lint, test
   and build results are reused only when the source tree, command, stage, profile, selection,

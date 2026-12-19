@@ -60,6 +60,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Human-only wizard** | Guides a person through credential and infrastructure steps with a built-in catalog plus custom `human-steps.json`; hidden terminal input writes only to gitignored `.env.local` and never into prompts, state, events or evidence; completion checks env/file presence or manual acknowledgement, blocks stage gates on incomplete required steps and pauses autonomy with an awaiting-human step. |
 | **Provider-neutral gateway** | OpenAI-compatible HTTP client for LiteLLM/OpenRouter/vLLM/Ollama-style gateways configured in `.forge/gateway.json`; ordered gateway/model fallback, strict URL/key handling, no redirects, bounded responses, and a gateway spend ledger merged into telemetry totals, cost-per-stage, portfolio metrics and router budgets. |
 | **Local and remote artifact cache** | Enabled by `.forge/cache.json`; a content-addressed local store with TTL, size bounds and LRU eviction reuses successful validation results, restores configured build outputs, caches rendered artifact/docs and research payloads, and syncs explicitly with a shared directory or HTTPS object cache. Cache hits still record provenance in evidence and telemetry. |
+| **Plugin trust and signed registry** | Ed25519 publisher keys pinned in `.forge/extensions/trust.json` or an explicit trust store; trusted, revoked, expired and unknown-key states fail closed, a trust store makes Ed25519 signatures mandatory, and a signed registry index plus digest-verified manifests work from a shared directory or HTTPS endpoint. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
 | **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
@@ -174,7 +175,13 @@ forge deploy "Acme Books" --action approve --environment staging --reviewer <nam
 forge deploy "Acme Books" --action run --environment staging
 forge deploy "Acme Books" --action status
 forge extension catalog
-forge extension install "Acme Books" --source acme.performance
+forge extension keygen --out C:\keys\acme-publisher.key
+forge extension trust "Acme Books" --trust-action add --public-key <public-key> --publisher "Acme"
+forge extension sign --path acme-performance.json --key-file C:\keys\acme-publisher.key
+forge extension validate "Acme Books" --path acme-performance.json --require-signature
+forge extension install "Acme Books" --source acme-performance.json --require-signature
+forge extension registry "Acme Books" --registry https://plugins.example.com --registry-action list
+forge extension registry "Acme Books" --registry https://plugins.example.com --registry-action install --id acme.performance --version 1.0.0
 forge extension list "Acme Books"
 forge brownfield "Acme Books" --action baseline
 forge brownfield "Acme Books" --action risk --changed src/api/orders.py
@@ -222,6 +229,19 @@ dossiers and research payloads are cached by content digest, and `forge cache` e
 `auto_pull`/`auto_push` and supports a shared directory outside the project root or an HTTPS HTTP
 endpoint; token values come only from a named environment variable. `--use-cache` and `--no-cache`
 override the configured default on `validate`, `docs` and `artifact`.
+
+Extension trust uses Ed25519 public-key signatures. `forge extension keygen` writes a private seed
+outside the project; `forge extension trust` pins publisher public keys and supports expiry,
+revocation, removal, key rotation and status/list inspection. When a trust store exists for the
+project, is supplied with `--trust-file`, or is named by `FORGE_EXTENSION_TRUST`, catalog,
+validation, install, installed-extension reload, gate audit and registry operations require a valid
+trusted Ed25519 signature; revoked, expired, not-yet-valid or unknown keys and tampered manifests
+fail closed. Legacy HMAC signatures (`FORGE_EXTENSION_KEY`) still work only when no trust policy is
+active. A signed registry index (Ed25519) lists extension versions with canonical manifest digests
+and relative manifest paths; `forge extension registry` supports verify, list, search, show, install
+and sign, with HTTPS (localhost HTTP allowed), bounded responses, no redirects and digest-verified
+manifests. Registry output carries the signing key and publisher; private keys are never written to
+project state.
 
 ## Lifecycle
 
@@ -280,7 +300,7 @@ override the configured default on `validate`, `docs` and `artifact`.
 | `forge accessibility` | Audit the primary journey against WCAG 2.2 AA; critical violations block the gate |
 | `forge performance` | Run a smoke load test against p95 and error-rate budgets; a breach blocks the gate |
 | `forge deploy` | Approve, run, revoke or inspect remote staging and production deployments |
-| `forge extension` | Discover, validate, sign, install, list or remove extension manifests |
+| `forge extension` | Discover, validate, keygen, trust-manage, sign, install, list or remove extension manifests; browse or install from a signed shared-directory or HTTPS registry |
 | `forge brownfield` | Capture a baseline, map risk and prove compatibility for an existing project |
 | `forge portfolio` | Compare stage duration, cost and escaped defects across registered projects |
 | `forge skill` | Build, validate, list or evaluate portable stage skills against the golden suite |
@@ -378,7 +398,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 238 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local/remote artifact cache, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
+| Unit and integration tests | 247 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local/remote artifact cache, plugin Ed25519 trust/signature verification and signed registry, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |
