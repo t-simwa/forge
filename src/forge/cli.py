@@ -935,7 +935,7 @@ def cmd_run(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
 def cmd_review(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
-    auto = autonomy.sync(project)
+    auto = autonomy.sync(project, persist=False)
     step_id = args.step or auto.get("current_step")
     step = next((row for row in auto["steps"] if row["id"] == step_id), None)
     if not step:
@@ -1046,7 +1046,7 @@ def cmd_policy(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
     kind = args.kind
     if args.step:
-        auto = autonomy.sync(project)
+        auto = autonomy.sync(project, persist=False)
         step = next((row for row in auto["steps"] if row["id"] == args.step), None)
         if not step:
             raise ForgeError(f"unknown step: {args.step}", "step")
@@ -2430,7 +2430,11 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--reason")
     x.add_argument("--approval", choices=["every_step"])
     x.add_argument("--executor", choices=["kilo", "manual", "auto"])
-    x.add_argument("--workers", type=int)
+    x.add_argument(
+        "--workers",
+        type=int,
+        help="Reserved for future parallel scheduling; execution is always serial.",
+    )
     x.add_argument("--repair-attempts", type=int)
     x.add_argument("--deploy", choices=["local_docker", "none", "cloud"])
     x.add_argument("--github", choices=["private", "public", "none"])

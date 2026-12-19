@@ -53,24 +53,22 @@ Every version is immutable. The registry stores:
 | Build | Implementation Record | Markdown | Tasks, files, tests, deviations |
 | Build | Source Code | Project files | Real implementation only |
 | Verification | Verification Report | Markdown | Scope, tests, results, defects |
-| Verification | JUnit Results | JUnit XML | Machine-readable tests |
 | Production | Production Readiness | Markdown | SLOs, observability, backup, rollback |
 | Release | Release Notes | Markdown | Version, changes, migration, rollback |
-| Release | SBOM | CycloneDX 1.7 | Components and versions |
 | Operate | Operations Review | Markdown | Metrics, incidents, feedback, backlog |
+
+Machine evidence is generated, not authored: JUnit (from `forge supply-chain --stage release --record`), CycloneDX SBOM (same supply-chain tool) and SARIF (from `forge security --stage <stage> --record`) are produced under `.forge/release/evidence/` and `.forge/security/<stage>/`. `artifact scaffold` and `artifact add` reject these kinds (including legacy `verification/junit` and `release/sbom`) with `artifact_generated`, and content validation rejects hand-written JUnit/CycloneDX/SARIF reports. The supply-chain and security gates remain authoritative for those reports.
 
 ## 15.4 Validation
 
-Markdown artifacts must contain every required section and substantive content. Research artifacts must cite sources. Machine artifacts are shape-checked:
+Markdown artifacts must contain every required section and substantive content. Research artifacts must cite sources. Authored machine artifacts are shape-checked:
 
 - JSON must parse.
 - OpenAPI must declare `openapi`.
 - AsyncAPI must declare `asyncapi`.
-- JUnit must contain `testsuite`.
-- CycloneDX must use `bomFormat: CycloneDX`.
 - CSV must have a header and rows.
 
-Draft placeholders are rejected for approval.
+JUnit, CycloneDX and SARIF reports are validated by their tool generators and gates, not accepted as hand-written artifacts. Draft placeholders are rejected for approval.
 
 ## 15.5 Gate enforcement
 
@@ -133,7 +131,7 @@ Generated artifact HTML uses the Forge document system: navy and gold palette, s
 - **Graphify** supplies repository context.
 - **Playwright** produces browser evidence and PDFs.
 - **Spec Kit/OpenSpec** are import/export targets.
-- **JUnit/SARIF/CycloneDX/OpenAPI/AsyncAPI** are machine-readable standards.
+- **JUnit/SARIF/CycloneDX/OpenAPI/AsyncAPI** are machine-readable standards; JUnit, CycloneDX and SARIF are tool-produced evidence (supply-chain/security) and hand-written copies are rejected.
 
-Forge owns the artifact registry, validation and gate decision.
+Forge owns the human-authored artifact registry, validation and gate decision; supply-chain and security tool gates own generated evidence.
 

@@ -68,7 +68,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Project dossier** | Markdown, HTML and PDF generated from state, sources, decisions and evidence. |
 | **Repository intelligence** | 500 buildable repositories plus relevant outside-top-500 supplements. |
 | **Step-approved autonomy** | A resumable runbook for research, questions, implementation, artifacts, repository, CI, release, deploy, evidence, gate and advance. Every step requires approval. |
-| **Approval card** | Shows the action, risk, acts-on scope, planned changes, working-tree diff, commands, evidence, policy, budget state, expiry and recovery; `forge review` exposes diff and evidence. |
+| **Approval card** | Shows the action, risk, acts-on scope, planned changes, working-tree diff preview, command list, artifact list, environment preview, evidence, policy, budget state (including reserved workers), expiry and recovery; `forge review` exposes full diff and evidence. |
 | **Run telemetry** | Every run, attempt, model step and tool call gets a trace ID with duration, tokens, cost, outcome and error; `forge telemetry` and the web inspector report successes, rework, approval latency and cost per stage. |
 | **Golden evaluation** | Five hidden-test projects cover API tenancy, a full-stack journey, a brownfield change, a security fix and an accessible UI; `forge eval` reports coverage, pass rate, review findings, artifacts, variance, cost-quality Pareto and a strict regression gate. |
 | **Task-graph TDD** | Each delivery task runs in an isolated git worktree through red, green, affected-test validation, independent review, commit and merge; the full suite runs once at integration. |
@@ -149,7 +149,11 @@ forge run "Acme Books" --action approve --step <step-id> --card-hash <card-hash>
 The runbook covers research, questions, implementation, artifacts, private GitHub repository setup,
 CI and security, supply-chain evidence, browser verification, release, local Docker deployment with
 migration, health, smoke and rollback rehearsal, evidence, gates and stage advance. Every step is shown as a decision card before it runs, with its
-scope, planned changes, evidence, policy and failure recovery. A rejection pauses the project with a
+scope, planned changes, diff/command/artifact/environment previews, evidence, policy and failure
+recovery. `workers` is a reserved setting and execution is serial. Publication runs only after the
+release gate passes with current evidence. JUnit, CycloneDX SBOM and SARIF reports are produced by
+tools (supply-chain/security) and rejected as hand-authored artifact files. Status/review views are
+read-only projections; only explicit mutations persist state. A rejection pauses the project with a
 reason.
 
 ```powershell
@@ -325,7 +329,7 @@ project state.
 | `forge wizard` | Run the human-only credential/infrastructure wizard, print runbooks, configure hidden local secrets, complete/skip/block steps and audit gate readiness |
 | `forge gateway` | Inspect OpenAI-compatible gateway config/spend, list gateway models, run chat completions with fallback and record normalized cost/tokens |
 | `forge cache` | Inspect, verify, prune or clear the local content-addressed cache; store or retrieve payloads; push or pull entries to a configured shared-directory or HTTPS remote |
-| `forge artifact` | Audit, scaffold, add or approve stage artifacts |
+| `forge artifact` | Audit, scaffold, add or approve authored stage artifacts; machine JUnit/SBOM/SARIF evidence is tool-generated and rejected from scaffold/add |
 | `forge upgrade` | Migrate and re-audit an existing project |
 | `forge serve` | Run the live web inspector and event stream |
 | `forge active` | Select the active project |
@@ -398,7 +402,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 247 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local/remote artifact cache, plugin Ed25519 trust/signature verification and signed registry, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
+| Unit and integration tests | 253 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local/remote artifact cache, plugin Ed25519 trust/signature verification and signed registry, review 8.4 defect fixes, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

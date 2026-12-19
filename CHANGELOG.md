@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Fixed
 
+- Review 8.4 defects: `update_settings` now reports only the supported `every_step` approval mode;
+  the `workers` setting is explicitly labelled reserved with serial execution; publication is
+  blocked until the release gate passes with current evidence and the publish step now runs after
+  the gate; `artifact scaffold`/`add` and content validation reject hand-written JUnit, CycloneDX
+  SBOM and SARIF evidence while tool-generated supply-chain/security reports remain authoritative;
+  approval cards now include diff, command, artifact and environment previews in JSON, text and the
+  web inspector; and autonomy view/status/review projections are read-only (deterministic step IDs,
+  no project save or in-memory mutation), leaving persistence to explicit sync/next mutations.
+  Existing fixes for GitHub ruleset admin bypass (zero bypass actors, PR/verify/merge queue) and
+  deploy build/start/health/smoke/stop rehearsal are covered by regression tests.
 - State migration now initializes lifecycle stages added after a project was created, so existing
   projects receive the experience stage with an idempotent backup and no rewritten answers.
 - Release gates and publish no longer accept a missing, tampered or stale supply-chain record.

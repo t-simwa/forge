@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import os
 import shlex
@@ -32,7 +33,7 @@ from . import tasks as task_engine
 from .artifacts import add_artifact, gate_ready, specs_for
 from .artifacts import approve as approve_artifact
 from .artifacts import audit as artifact_audit
-from .core import ForgeError, new_id, now, read_json
+from .core import ForgeError, digest, new_id, now, read_json
 from .delivery import gate as gate_action
 from .delivery import plan as plan_delivery
 from .delivery import record_evidence
@@ -75,7 +76,8 @@ def settings() -> dict[str, Any]:
         "approval": "every_step",
         "executor": os.environ.get("FORGE_EXECUTOR", "kilo"),
         "repair_attempts": _env_int("FORGE_REPAIR_ATTEMPTS", 3),
-        "workers": _env_int("FORGE_WORKERS", 3),
+        "workers": _env_int("FORGE_WORKERS", 1),
+        "execution": "serial",
         "deploy": "local_docker",
         "github": "private",
         "spend": "free_first",
@@ -106,7 +108,7 @@ def _step(
     title: str,
     detail: str,
 ) -> dict[str, Any]:
-    step_id = new_id("stp")
+    step_id = f"stp_{digest({'project': project['id'], 'stage': stage, 'key': key})[:12]}"
     workspace = Path(project["root"]) / ".forge" / "autonomy" / step_id
     return {
         "id": step_id,
@@ -249,16 +251,6 @@ def _candidates(project: dict[str, Any], stage: Stage) -> list[dict[str, Any]]:
                 "Create the CycloneDX SBOM, JUnit report, coverage and in-toto provenance for the current commit.",
             )
         )
-        rows.append(
-            _step(
-                project,
-                stage.id,
-                "publish",
-                "publish",
-                "Publish the verified release",
-                "Tag the verified artifact and attach the supply-chain evidence to the GitHub release.",
-            )
-        )
     if stage.id == "operate":
         rows.append(
             _step(
@@ -295,7 +287,8 @@ def _candidates(project: dict[str, Any], stage: Stage) -> list[dict[str, Any]]:
                 "Run the real validation and security commands and record exit codes and artifact hashes.",
             )
         )
-    if not evidence_store.verify_gate(project, stage.id).get("ok"):
+    gate_ok = evidence_store.verify_gate(project, stage.id).get("ok")
+    if not gate_ok:
         rows.append(
             _step(
                 project,
@@ -304,6 +297,17 @@ def _candidates(project: dict[str, Any], stage: Stage) -> list[dict[str, Any]]:
                 "gate",
                 f"Pass gate {stage.gate}",
                 "Evaluate the gate against approved artifacts and recorded evidence.",
+            )
+        )
+    if stage.id == "release" and gate_ok:
+        rows.append(
+            _step(
+                project,
+                stage.id,
+                "publish",
+                "publish",
+                "Publish the gated release",
+                "After the release gate passes, tag the verified release and attach the supply-chain evidence.",
             )
         )
     rows.append(
@@ -439,7 +443,7 @@ def _condition_done(project: dict[str, Any], step: dict[str, Any]) -> bool:
     return False
 
 
-def sync(project: dict[str, Any]) -> dict[str, Any]:
+def _sync_in_place(project: dict[str, Any], *, persist: bool) -> tuple[dict[str, Any], bool]:
     auto = ensure(project)
     changed = False
     stage = stage_def(project["current_stage"])
@@ -455,14 +459,15 @@ def sync(project: dict[str, Any]) -> dict[str, Any]:
     candidates = _candidates(project, stage)
     for candidate in candidates:
         if candidate["key"] not in existing:
-            _ensure_workspace(candidate)
+            if persist:
+                _ensure_workspace(candidate)
             auto["steps"].append(candidate)
             changed = True
     stage_steps = [s for s in auto["steps"] if s["stage"] == stage.id]
     order = [s["key"] for s in candidates]
     stage_steps.sort(key=lambda s: order.index(s["key"]) if s["key"] in order else 999)
     current = next((s for s in stage_steps if s["status"] not in DONE), None)
-    if current:
+    if current and persist:
         _ensure_workspace(current)
     if current and current["status"] == "pending":
         current["status"] = "awaiting_approval"
@@ -470,13 +475,22 @@ def sync(project: dict[str, Any]) -> dict[str, Any]:
     auto["current_step"] = current["id"] if current else None
     auto["stage"] = stage.id
     auto["updated_at"] = now()
+    return auto, changed
+
+
+def sync(project: dict[str, Any], *, persist: bool = True) -> dict[str, Any]:
+    if not persist:
+        shadow = copy.deepcopy(project)
+        auto, _changed = _sync_in_place(shadow, persist=False)
+        return auto
+    auto, changed = _sync_in_place(project, persist=True)
     if changed:
         save_project(project)
     return auto
 
 
 def current(project: dict[str, Any]) -> dict[str, Any] | None:
-    auto = sync(project)
+    auto = sync(project, persist=False)
     return next((s for s in auto["steps"] if s["id"] == auto.get("current_step")), None)
 
 
@@ -1201,6 +1215,19 @@ def _execute_supply_chain(
 def _execute_publish(project: dict[str, Any], step: dict[str, Any], stage: Stage) -> dict[str, Any]:
     from . import supply_chain
 
+    state = ensure_stage_state(project, stage.id)
+    if state.get("gate_status") not in ("pass", "conditional", "waived"):
+        raise ForgeError(
+            "release gate has not passed; publication is blocked until the gate is approved",
+            "release_gate",
+        )
+    binding = evidence_store.verify_gate(project, stage.id)
+    if not binding.get("ok"):
+        raise ForgeError(
+            "release gate evidence is not current; publication is blocked: "
+            + "; ".join(binding.get("errors", [])),
+            "release_gate",
+        )
     supply = supply_chain.require(project, stage.id)
     version = str(project.get("release", {}).get("version") or "0.1.0")
     notes_path = (
@@ -2007,19 +2034,32 @@ def reject(project: dict[str, Any], step_id: str, reason: str) -> dict[str, Any]
 
 def update_settings(project: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
     auto = ensure(project)
+    approval = (
+        values.get("approval")
+        if values.get("approval") is not None
+        else auto["settings"].get("approval")
+    )
+    if approval not in APPROVAL_MODES:
+        allowed = ", ".join(sorted(APPROVAL_MODES))
+        raise ForgeError(f"approval must be one of: {allowed}", "settings")
     for key in ("approval", "executor", "deploy", "github", "spend", "artifact_authoring"):
         if key in values and values[key] is not None:
             auto["settings"][key] = values[key]
     for key in ("workers", "repair_attempts"):
         if key in values and values[key] is not None:
-            auto["settings"][key] = int(values[key])
-    if auto["settings"]["approval"] not in APPROVAL_MODES:
-        raise ForgeError("approval must be every_step, milestones or none", "settings")
+            value = int(values[key])
+            if key == "workers" and value < 1:
+                raise ForgeError("workers must be at least 1", "settings")
+            if key == "repair_attempts" and value < 0:
+                raise ForgeError("repair_attempts must not be negative", "settings")
+            auto["settings"][key] = value
+    auto["settings"]["execution"] = "serial"
     return auto["settings"]
 
 
 def view(project: dict[str, Any]) -> dict[str, Any]:
-    auto = sync(project)
+    shadow = copy.deepcopy(project)
+    auto, _changed = _sync_in_place(shadow, persist=False)
     step = next((s for s in auto["steps"] if s["id"] == auto.get("current_step")), None)
     counts: dict[str, int] = {}
     for row in auto["steps"]:
@@ -2027,8 +2067,8 @@ def view(project: dict[str, Any]) -> dict[str, Any]:
     return {
         "settings": auto["settings"],
         "current_step": step,
-        "card": card.build(project, step, auto["steps"], auto["settings"]) if step else None,
+        "card": card.build(shadow, step, auto["steps"], auto["settings"]) if step else None,
         "steps": _public_steps(auto),
         "counts": counts,
-        "stage": project["current_stage"],
+        "stage": shadow["current_stage"],
     }

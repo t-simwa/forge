@@ -56,7 +56,7 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 247 passed |
+| `python -m pytest` | 253 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Mutation, contract, accessibility and performance checks | skip cleanly without rules, a budget or a runnable app; fail on declared errors, blocking violations and budget breaches |
@@ -64,6 +64,7 @@ forge --json stack --action detect  stack detected
 | Remote deployment | exercises command and webhook adapters, environment/artifact/config approval binding, revocation, health checks and both successful and failed deployment records |
 | Extensions and presets | exercises catalog discovery, manifest validation, legacy HMAC signature verification, dependency checks, overlay composition, additive gate requirements, tamper detection and gate-weakening rejection |
 | Plugin trust and signed registry | exercises RFC 8032 Ed25519 vectors and tamper/low-order rejection, keygen/key loading, trust store validation/expiry/revocation/rotation, fail-closed manifest policy, legacy HMAC compatibility gating, installed-extension gate blocking and forced removal, registry index validation/signing/listing, shared-directory and HTTP install/digest/identity/redirect/limit checks and CLI flows |
+| Review 8.4 defect fixes | exercises allowed approval-mode error text, reserved serial workers, zero-bypass ruleset, publish blocked until gate pass/current evidence and ordered after gate, existing deploy start/health/smoke/stop rehearsal, rejection of authored JUnit/CycloneDX/SARIF with tool generation authoritative, approval card diff/command/artifact/environment previews in JSON/text/UI, and read-only status/review projections with deterministic step IDs and unchanged project bytes |
 | Brownfield mode | exercises baseline capture, risk classification, preserved test digests, full test rerun, contract compatibility, gate requirements and CLI persistence |
 | Portfolio dashboard | exercises cross-project stage duration, cost, defect aggregation, CLI output and the `/api/portfolio` endpoint |
 | Stage skills | exercises skill generation, metadata and gate/artifact validation, placeholder rejection, golden-case coverage and CLI output |

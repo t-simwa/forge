@@ -859,3 +859,36 @@ project is in scope. `tests/test_plugin_trust.py` covers RFC vectors, keygen/key
 validation/revocation/expiry, Ed25519 manifest policy and legacy HMAC compatibility, installation
 and gate blocking on revocation, registry index validation/signing/listing, shared-directory and
 HTTP registry install/errors, digest/identity checks and CLI flows.
+
+## 4.34 Review 8.4 defect fixes
+
+`autonomy.update_settings` validates the approval mode before mutating settings and reports only
+the allowed mode (`every_step`). `workers` is stored for configuration compatibility but explicitly
+marked reserved with `execution: "serial"` in settings, the approval card budget, CLI help and docs.
+`github._ruleset_payload` already has zero `bypass_actors` with PR review, required `verify` and
+merge queue; tests assert the zero-bypass contract. Local deployment already builds, starts,
+health-checks and smoke-checks both candidate and previous release, then stops them; the rehearsal
+tests pin the start/stop contract.
+
+Release ordering now keeps `publish` out of stage candidates until the release gate verifies
+successfully, places it after `gate` and before `advance`, and `_execute_publish` independently
+rejects a non-passing gate or non-current gate evidence packet (`release_gate`) before calling
+supply-chain or GitHub publication. `artifacts.GENERATED_KINDS` (`junit`, `cyclonedx`, `sarif`)
+cannot be scaffolded, added or validated as authored content; generated artifact specs are removed
+from authorable stage contracts (`verification/junit`, `release/sbom`) and directed to the
+supply-chain/security tools whose generated reports and gates remain authoritative.
+
+Approval cards add a `preview` object with `diff` (headline, working-tree state, planned files, patch
+excerpt and review command), `commands` (step-specific action commands), `artifacts` (planned target
+paths, tool-generated release/security reports and existence state) and `environment` (root,
+workspace, stage, executor, approval mode, serial execution, git state, repository, release, deploy
+target, policy network and secrets summary). Text rendering and the web Run tab show the preview;
+the card hash covers it.
+
+Autonomy step IDs are deterministic from project, stage and key. `sync(project, persist=False)`
+reconciles a deep copy without creating workspaces or saving; `view`, `current`, review endpoints
+and CLI review/policy paths use read-only projections, and UI `status_view` deep-copies its project.
+Explicit `sync`, `present`/`next`, approve, reject and state-changing CLI actions still persist.
+`tests/test_defects_84.py` covers the settings message, reserved workers, zero-bypass ruleset,
+publish ordering/gating, generated-evidence rejection, approval previews, and unchanged project state
+and in-memory snapshots during status/review reads.

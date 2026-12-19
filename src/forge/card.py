@@ -348,6 +348,238 @@ def _commands(project: dict[str, Any], step: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _diff_preview(
+    project: dict[str, Any], step: dict[str, Any], tree: dict[str, Any], changed: list[str]
+) -> dict[str, Any]:
+    root = Path(project["root"])
+    patch = ""
+    if tree.get("available"):
+        patch = (
+            _git(root, "diff", "HEAD", "--no-color", "--unified=1")
+            or _git(root, "diff", "--no-color", "--unified=1")
+            or ""
+        )
+    limit = 4000
+    return {
+        "headline": (
+            f"{tree.get('file_count', 0)} working-tree files, "
+            f"+{tree.get('additions', 0)}/-{tree.get('deletions', 0)}"
+            if tree.get("available")
+            else "working tree unavailable"
+        ),
+        "working_tree": tree,
+        "planned_files": changed[:50],
+        "patch": patch[:limit],
+        "patch_truncated": len(patch) > limit,
+        "command": f'forge review "{project["id"]}" --view diff --step {step["id"]}',
+    }
+
+
+def _preview_commands(
+    project: dict[str, Any], step: dict[str, Any], planned: list[dict[str, Any]]
+) -> list[str]:
+    kind = step.get("kind")
+    stage = step["stage"]
+    if kind == "implementation":
+        validations = sorted({row["validation"] for row in planned if row.get("validation")})
+        return validations or [
+            "edit files in isolated task workspaces",
+            "run task validation commands",
+        ]
+    if kind == "artifacts":
+        rows = []
+        for row in planned:
+            if row.get("kind") == "artifact":
+                rows.append(f"write .forge/artifacts/{stage}/{row['key']}/<version>/artifact.md")
+        return rows[:12]
+    if kind == "research":
+        return ["parallel_web_search", "parallel_web_fetch", "write research.json"]
+    if kind == "questions":
+        return [
+            f'forge next "{project["id"]}" --stage {stage}',
+            f'forge answer "{project["id"]}" --stage {stage} --question <id> --value <value>',
+        ]
+    commands = {
+        "verification": [
+            f'forge verify "{project["id"]}" --independent',
+            f'forge browser "{project["id"]}" --stage {stage} --record',
+            "forge security --control <all> --record",
+        ],
+        "repository": [
+            "git init",
+            "git add -A",
+            "git commit -m <message>",
+            "gh repo create <owner>/<repo> --private",
+            "git push -u origin main",
+            "gh api repos/<owner>/<repo>/rulesets",
+        ],
+        "ci": [
+            f'forge github "{project["id"]}" --action ci',
+            "git push origin <branch>",
+        ],
+        "supply-chain": [f'forge supply-chain "{project["id"]}" --stage {stage} --record'],
+        "publish": [
+            f"verify release gate for {stage}",
+            "git tag -a v<version> -m <message>",
+            "git push origin v<version>",
+            "gh release create v<version> --notes-file <notes> <assets...>",
+        ],
+        "deploy": [
+            "docker build -t <image> .",
+            "docker run --rm -d --name <container> -p 127.0.0.1::<port> <image>",
+            "GET <health_url>",
+            "smoke GET <smoke_paths>",
+            "docker stop <container>; docker rm <container>",
+        ],
+        "evidence": [
+            f'forge validate "{project["id"]}" --stage {stage} --record',
+            "forge security --control <all> --record",
+        ],
+        "gate": [
+            f'forge gate "{project["id"]}" --stage {stage} --action pass',
+            "verify evidence packet and approval binding",
+        ],
+        "advance": [f'forge stage "{project["id"]}" --stage {stage} --action next'],
+        "human": [
+            f'forge wizard "{project["id"]}" --action status',
+            "complete human-only credential/infrastructure steps",
+        ],
+    }
+    return commands.get(str(kind or ""), _runs(project, step))
+
+
+def _preview_artifacts(
+    project: dict[str, Any],
+    step: dict[str, Any],
+    planned: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    root = Path(project["root"])
+    kind = step.get("kind")
+    stage = step["stage"]
+    rows: list[dict[str, Any]] = []
+
+    def add(path: str, artifact_kind: str, action: str, relative_to_root: bool = True) -> None:
+        exists = (root / path).exists() if relative_to_root else Path(path).exists()
+        rows.append(
+            {
+                "path": path,
+                "kind": artifact_kind,
+                "action": action,
+                "exists": exists,
+            }
+        )
+
+    if kind == "implementation":
+        for path in sorted({path for row in planned for path in row.get("files") or []}):
+            add(str(path), "source file", "create or modify")
+    if kind == "artifacts":
+        for row in planned:
+            if row.get("kind") == "artifact":
+                add(
+                    f".forge/artifacts/{stage}/{row['key']}",
+                    str(row.get("artifact_kind") or "artifact"),
+                    "author, validate and approve",
+                )
+    if stage == "release" or kind in {"supply-chain", "publish"}:
+        for name in (
+            "sbom.cdx.json",
+            "junit.xml",
+            "coverage.json",
+            "attestation.json",
+            "release-manifest.json",
+        ):
+            add(
+                f".forge/release/evidence/{name}",
+                "tool-generated release evidence",
+                "generate and verify" if kind != "publish" else "attach to release",
+            )
+        if kind == "publish":
+            version = str((project.get("release") or {}).get("version") or "0.1.0").lstrip("v")
+            add(
+                ".forge/artifacts/release/release-notes/v1/artifact.md",
+                "release notes",
+                "attach as release body",
+            )
+            rows.append(
+                {
+                    "path": f"release tag v{version}",
+                    "kind": "git tag",
+                    "action": "sign and push through PR flow",
+                    "exists": False,
+                }
+            )
+    if kind in {"verification", "evidence", "gate"} or stage in evidence_store.HIGH_RISK_STAGES:
+        add(f".forge/security/{stage}/security.sarif", "security SARIF", "generate from tool")
+        add(f".forge/security/{stage}/security.json", "security report", "generate from tool")
+    if kind in {"repository", "ci"}:
+        add(".github/workflows/forge-ci.yml", "CI workflow", "generate and push")
+        add("Dockerfile", "container baseline", "keep in repository")
+    if kind == "deploy":
+        add("Dockerfile", "container image", "build")
+        add("docker-compose.yml", "compose baseline", "inspect")
+    return rows[:40]
+
+
+def _preview_environment(
+    project: dict[str, Any],
+    step: dict[str, Any],
+    stage: Any,
+    tree: dict[str, Any],
+    candidate: dict[str, Any],
+    settings: dict[str, Any],
+    policy_view: dict[str, Any],
+) -> dict[str, Any]:
+    raw_repository = project.get("repository")
+    repository: dict[str, Any] = raw_repository if isinstance(raw_repository, dict) else {}
+    raw_release = project.get("release")
+    release: dict[str, Any] = raw_release if isinstance(raw_release, dict) else {}
+    raw_operations = project.get("operations")
+    operations: dict[str, Any] = raw_operations if isinstance(raw_operations, dict) else {}
+    raw_deploy = project.get("deploy")
+    deploy_config: dict[str, Any] = raw_deploy if isinstance(raw_deploy, dict) else {}
+    version = str(release.get("version") or "0.1.0")
+    environment = {
+        "root": project["root"],
+        "workspace": step.get("workspace"),
+        "stage": stage.id,
+        "step_kind": step.get("kind"),
+        "profile": project.get("profile"),
+        "executor": settings.get("executor"),
+        "approval_mode": settings.get("approval", "every_step"),
+        "execution": settings.get("execution", "serial"),
+        "git_available": bool(tree.get("available")),
+        "branch": candidate.get("branch"),
+        "commit": candidate.get("commit"),
+        "dirty": candidate.get("dirty"),
+        "repository": {
+            "provider": repository.get("provider", "github"),
+            "owner": repository.get("owner"),
+            "name": repository.get("name"),
+            "url": repository.get("url"),
+            "visibility": repository.get("visibility") or settings.get("github"),
+            "base_branch": repository.get("base_branch", "main"),
+            "status": repository.get("status"),
+        },
+        "release": {
+            "version": version,
+            "tag": release.get("tag") or f"v{version.lstrip('v')}",
+            "published": bool(release.get("published")),
+        },
+        "deploy": {
+            "mode": settings.get("deploy") or operations.get("mode") or "local_docker",
+            "environment": operations.get("environment")
+            or operations.get("deploy_target")
+            or deploy_config.get("environment")
+            or "local_docker",
+            "health_url": operations.get("health_url") or deploy_config.get("health_url"),
+            "url": operations.get("url") or deploy_config.get("url"),
+        },
+        "network": policy_view.get("network"),
+        "secrets": policy_view.get("secrets"),
+    }
+    return environment
+
+
 def build(
     project: dict[str, Any],
     step: dict[str, Any],
@@ -389,6 +621,13 @@ def build(
         if tree.get("available")
         else "working tree unavailable"
     )
+    policy_view = _policy(project, step)
+    preview_commands = _preview_commands(project, step, planned)
+    preview_artifacts = _preview_artifacts(project, step, planned)
+    preview_diff = _diff_preview(project, step, tree, changed)
+    preview_environment = _preview_environment(
+        project, step, stage, tree, candidate, settings, policy_view
+    )
     product = {
         "name": project["name"],
         "id": project["id"],
@@ -428,14 +667,22 @@ def build(
             "headline": diff_headline,
             "preview": f'forge review "{project["id"]}" --view diff --step {step["id"]}',
         },
+        "preview": {
+            "diff": preview_diff,
+            "commands": preview_commands,
+            "artifacts": preview_artifacts,
+            "environment": preview_environment,
+        },
         "runs": _runs(project, step),
         "evidence": _evidence(project, step),
-        "policy": _policy(project, step),
+        "policy": policy_view,
         "budget": {
             "tracked": bool(budget_state.get("limits")) or bool(routed.get("configured")),
             "executor": settings.get("executor"),
             "repair_attempts": settings.get("repair_attempts"),
             "workers": settings.get("workers"),
+            "workers_reserved": True,
+            "execution": settings.get("execution", "serial"),
             "spend": settings.get("spend"),
             "model": (routed.get("primary") or {}).get("selector"),
             "route": routed.get("kind"),
@@ -539,6 +786,46 @@ def render(card: dict[str, Any]) -> str:
         lines.extend(_wrap("", f"... {len(changes['planned']) - 6} more"))
     if changes.get("files"):
         lines.extend(_wrap("", "files: " + ", ".join(changes["files"][:8])))
+    preview = card.get("preview") or {}
+    preview_diff = preview.get("diff") or {}
+    if preview_diff.get("patch"):
+        patch_lines = str(preview_diff.get("patch")).splitlines()
+        lines.append(" DIFF       preview (first lines)")
+        for patch_line in patch_lines[:8]:
+            lines.append("   " + patch_line[:88])
+        if len(patch_lines) > 8 or preview_diff.get("patch_truncated"):
+            lines.append("   ...")
+    preview_commands = preview.get("commands") or []
+    if preview_commands:
+        lines.extend(_wrap("COMMANDS", str(preview_commands[0])))
+        for command in preview_commands[1:4]:
+            lines.extend(_wrap("", str(command)))
+        if len(preview_commands) > 4:
+            lines.extend(_wrap("", f"... {len(preview_commands) - 4} more"))
+    preview_artifacts = preview.get("artifacts") or []
+    for artifact in preview_artifacts[:5]:
+        state = "exists" if artifact.get("exists") else "planned"
+        lines.extend(
+            _wrap(
+                "ARTIFACTS",
+                f"{artifact.get('path')} [{artifact.get('kind')}; {artifact.get('action')}; {state}]",
+            )
+        )
+    if len(preview_artifacts) > 5:
+        lines.extend(_wrap("", f"... {len(preview_artifacts) - 5} more"))
+    preview_env = preview.get("environment") or {}
+    if preview_env:
+        repo = preview_env.get("repository") or {}
+        release = preview_env.get("release") or {}
+        deploy = preview_env.get("deploy") or {}
+        environment_text = (
+            f"root {preview_env.get('root')} · stage {preview_env.get('stage')} · "
+            f"executor {preview_env.get('executor')} · approval {preview_env.get('approval_mode')} · "
+            f"repo {repo.get('owner') or 'unset'}/{repo.get('name') or 'unset'} "
+            f"({repo.get('visibility') or 'unset'}) · release {release.get('version')} "
+            f"{release.get('tag')} · deploy {deploy.get('mode')} {deploy.get('environment')}"
+        )
+        lines.extend(_wrap("ENVIRON", environment_text))
     lines.extend(_wrap("RUNS", " · ".join(card["runs"])))
     for row in card["evidence"]:
         lines.extend(
@@ -562,7 +849,8 @@ def render(card: dict[str, Any]) -> str:
             "BUDGET",
             f"model {routed_model} · remaining {remaining if remaining is not None else 'unset'}"
             f"{preview_text} · executor {budget.get('executor')} · repair attempts "
-            f"{budget.get('repair_attempts')} · spend {budget.get('spend')}",
+            f"{budget.get('repair_attempts')} · workers {budget.get('workers')} "
+            f"(reserved; execution {budget.get('execution', 'serial')}) · spend {budget.get('spend')}",
         )
     )
     approval = card["approval"]
