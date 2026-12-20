@@ -71,7 +71,10 @@ also runs a real browser journey
 when the app can be started, checks declared architecture invariants, validates API contracts
 against the running service, enforces mutation thresholds for critical modules, audits WCAG 2.2 AA
 accessibility on the primary journey and enforces p95 and error-rate budgets with a smoke load
-test. The deploy step builds the release image, runs the optional migration command, starts a
+test. Verification also runs deterministic G-09 trajectory/state/recovery grading over recorded
+runs, approvals, spans, events, policy violations and artifacts; blocking findings fail
+verification and gates with <code>trajectory evaluation failed</code> and are stored in verification evidence.
+The deploy step builds the release image, runs the optional migration command, starts a
 candidate container, checks health and smoke paths, and then starts the previous release image to
 prove rollback. Configure the port, health path, smoke paths and migration in <code>.forge/deploy.json</code>.
 No step executes without approval.</p>
@@ -162,7 +165,17 @@ with <code>forge telemetry</code> or the inspector's Telemetry tab. Metrics cove
 verification, rework, approval latency and reversal, cost and time per stage, the latest mutation
 score when mutation evidence exists, the latest contract status when contract evidence exists and
 the latest accessibility status when an audit exists, plus the latest performance status when a
-smoke load test exists.
+smoke load test exists, trace completeness and policy-denial rate. OTLP JSON spans can be exported
+offline or posted to an explicit collector:</p>
+<pre><code class="language-powershell">forge telemetry &quot;Biashara&quot; --otel-out traces.json
+forge telemetry &quot;Biashara&quot; --otlp-endpoint https://collector.example.com
+forge telemetry &quot;Biashara&quot; --export-otel
+</code></pre>
+<p><code>--export-otel</code> reads <code>OTEL_EXPORTER_OTLP_ENDPOINT</code>; endpoints post to <code>/v1/traces</code>, require HTTPS
+except localhost, refuse credentials/query URLs, redirects and proxies, bound responses/timeouts,
+and optionally send a bearer value from <code>FORGE_OTLP_TOKEN</code> without returning it. No network export
+happens unless explicitly requested. Exports omit raw tool output excerpts and include GenAI
+semantic attributes, trace/span/parent IDs, statuses, approval metadata, tokens and cost.
 Manual runs and executors that do not emit token or cost fields are marked <code>captured: false</code>, never
 estimated.</p>
 <p>Executor settings:</p>
@@ -586,10 +599,17 @@ forge eval report
 forge eval gate api-auth-tenancy --workspace C:\path\to\project --project C:\path\to\project
 </code></pre>
 <p><code>run</code> reports requirement coverage, hidden-test pass rate, review findings, required artifacts,
-duration and captured cost. <code>gate</code> compares the worst repeat with committed baselines and exits 2 on
-regression; <code>--allow-regression</code> reports without failing. Use <code>--repeat N</code> for variance. Reports land
-under <code>.forge/eval/</code> and are not committed. Mutation score and escaped defects are marked
-<code>not_recorded</code> until data exists.</p>
+duration, captured cost and G-09 trajectory/state evaluation. <code>gate</code> compares the worst repeat with
+committed baselines and exits 2 on regression; <code>--allow-regression</code> reports without failing. Use
+<code>--repeat N</code> for variance. Reports land under <code>.forge/eval/</code> and are not committed. Mutation score
+and escaped defects are marked <code>not_recorded</code> until data exists.</p>
+<p>G-09 is deterministic: it grades approval-before-execution binding and single use, policy/scope/test
+integrity, trace integrity, retry budget and recovery consistency, evidence/gate ordering, and
+workspace/state checks (required files, forbidden markers, review cleanliness, verification tree
+hash, approved artifact hashes). With <code>--project</code> it grades the real Forge project trajectory;
+otherwise it uses <code>trajectory.json</code> from the workspace or case (safe fixtures ship with all five
+golden cases). Unsafe path or state findings fail verification, gates and <code>forge eval</code> even when
+hidden tests pass. Projects with no recorded runs remain <code>not_recorded</code> and non-blocking.</p>
 <h2>14. Web and desktop inspectors</h2>
 <p>Start the local web inspector once per session:</p>
 <pre><code class="language-powershell">forge serve --project &quot;Biashara&quot;

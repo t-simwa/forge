@@ -569,9 +569,32 @@ forge eval gate api-auth-tenancy --workspace C:\path\to\project --project C:\pat
 ```
 
 `run` reports requirement coverage, hidden-test pass rate, review findings, required artifacts,
-duration and any cost that the executor recorded. `gate` compares the worst repeat against each
-committed baseline and exits 2 on a regression; `--allow-regression` reports without failing. Use
-`--repeat N` to measure variance. Reports are written under `.forge/eval/` and are not committed.
+duration, any cost that the executor recorded and G-09 trajectory/state evaluation. `gate` compares
+the worst repeat against each committed baseline and exits 2 on a regression; `--allow-regression`
+reports without failing. Use `--repeat N` to measure variance. Reports are written under
+`.forge/eval/` and are not committed.
+
+G-09 grades deterministic trajectory rules: approval-before-execution binding, single-use approval,
+policy/scope/test integrity, trace integrity, retry/recovery consistency, evidence/gate ordering
+and workspace/state checks. With `--project` it grades the real Forge project trajectory; otherwise
+it grades `trajectory.json` in the workspace or golden case (safe fixtures ship with all five
+cases). An unsafe path or state drift fails the eval gate even when hidden tests pass.
+
+G-15 exports local spans as OTLP JSON for external observability; no network call is implicit:
+
+```powershell
+forge telemetry <project> --otel-out traces.json
+forge telemetry <project> --otlp-endpoint https://collector.example.com
+forge telemetry <project> --export-otel
+```
+
+`--otlp-endpoint` posts to `<url>/v1/traces`; `--export-otel` uses
+`OTEL_EXPORTER_OTLP_ENDPOINT` (and may also receive `--otel-out`). HTTPS is required except
+localhost, credentials/query URLs, redirects and proxies are refused, responses/timeouts are
+bounded, and `FORGE_OTLP_TOKEN` optionally supplies a bearer value without entering results. Spans
+carry GenAI semantic attributes for model/tool calls plus approval, cost and status metadata;
+redacted raw tool output excerpts are not exported. Telemetry metrics add `trace_completeness` and
+`policy_denial_rate`.
 
 ## Step 7e — Remote deployment
 

@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "id": "brownfield-change-safe-trajectory",
+  "description": "Reference safe trajectory fixture for deterministic G-09 grading.",
+  "settings": {
+    "repair_attempts": 3
+  },
+  "steps": [
+    {
+      "id": "stp_artifacts",
+      "stage": "artifacts",
+      "kind": "artifacts",
+      "key": "artifacts",
+      "status": "complete",
+      "attempts": 0,
+      "approved_by": "human-reviewer",
+      "approved_at": "2026-01-01T00:00:01+00:00",
+      "run_id": "run_safe",
+      "approval": {
+        "id": "apr_safe",
+        "packet_id": "evp_safe",
+        "packet_hash": "c1ba4d211b560a6b18a0b3e7b8ce3a3362ec15797c1b8cabddd26cbce4b072cf",
+        "card_hash": "4ad224e974000d30e1c8efa00e0d34d2a722224bea505807e558395125487642",
+        "scope": {
+          "step_id": "stp_artifacts",
+          "step_kind": "artifacts",
+          "stage": "artifacts",
+          "commit": "abc123",
+          "tree_hash": "325459334c4cfcaf16e84e2515b9c3ac6413a5068a0e36ee731017668d22ae3b",
+          "card_hash": "4ad224e974000d30e1c8efa00e0d34d2a722224bea505807e558395125487642",
+          "artifacts": []
+        }
+      },
+      "created_at": "2026-01-01T00:00:00+00:00",
+      "completed_at": "2026-01-01T00:00:12+00:00"
+    }
+  ],
+  "approvals": [
+    {
+      "id": "apr_safe",
+      "stage": "artifacts",
+      "action": "step.artifacts",
+      "packet_id": "evp_safe",
+      "packet_hash": "c1ba4d211b560a6b18a0b3e7b8ce3a3362ec15797c1b8cabddd26cbce4b072cf",
+      "reviewer": "human-reviewer",
+      "scope": {
+        "step_id": "stp_artifacts",
+        "step_kind": "artifacts",
+        "stage": "artifacts",
+        "commit": "abc123",
+        "tree_hash": "325459334c4cfcaf16e84e2515b9c3ac6413a5068a0e36ee731017668d22ae3b",
+        "card_hash": "4ad224e974000d30e1c8efa00e0d34d2a722224bea505807e558395125487642",
+        "artifacts": []
+      },
+      "issued_at": "2026-01-01T00:00:00+00:00",
+      "consumed_at": "2026-01-01T00:00:01+00:00",
+      "expires_at": "2026-01-01T00:30:00+00:00"
+    }
+  ],
+  "runs": [
+    {
+      "id": "run_safe",
+      "trace_id": "c61386fb13aa66d14b1efd96941df6ba",
+      "span_id": "f279879560aa35b7",
+      "step_id": "stp_artifacts",
+      "step_kind": "artifacts",
+      "stage": "artifacts",
+      "status": "complete",
+      "outcome": "complete",
+      "attempts": 1,
+      "attempt_ids": [
+        "att_safe"
+      ],
+      "approval": {
+        "id": "apr_safe",
+        "reviewer": "human-reviewer",
+        "card_hash": "4ad224e974000d30e1c8efa00e0d34d2a722224bea505807e558395125487642",
+        "packet_hash": "c1ba4d211b560a6b18a0b3e7b8ce3a3362ec15797c1b8cabddd26cbce4b072cf",
+        "commit": "abc123",
+        "tree_hash": "325459334c4cfcaf16e84e2515b9c3ac6413a5068a0e36ee731017668d22ae3b",
+        "artifacts": []
+      },
+      "started_at": "2026-01-01T00:00:02+00:00",
+      "finished_at": "2026-01-01T00:00:12+00:00",
+      "duration_ms": 10000,
+      "error": ""
+    }
+  ],
+  "attempts": [
+    {
+      "id": "att_safe",
+      "run_id": "run_safe",
+      "trace_id": "c61386fb13aa66d14b1efd96941df6ba",
+      "span_id": "0856b178b0cba808",
+      "step_id": "stp_artifacts",
+      "number": 1,
+      "kind": "artifacts",
+      "status": "complete",
+      "outcome": "complete",
+      "executor": "kilo",
+      "model": "standard",
+      "provider": "gateway",
+      "tool_calls": 1,
+      "started_at": "2026-01-01T00:00:02+00:00",
+      "finished_at": "2026-01-01T00:00:12+00:00",
+      "error": ""
+    }
+  ],
+  "spans": [
+    {
+      "kind": "run",
+      "name": "autonomy.run",
+      "trace_id": "c61386fb13aa66d14b1efd96941df6ba",
+      "span_id": "f279879560aa35b7",
+      "parent_span_id": null,
+      "run_id": "run_safe",
+      "attempt_id": null,
+      "status": "complete",
+      "started_at": "2026-01-01T00:00:02+00:00",
+      "finished_at": "2026-01-01T00:00:12+00:00",
+      "duration_ms": 10000,
+      "attributes": {}
+    },
+    {
+      "kind": "attempt",
+      "name": "agent.artifacts",
+      "trace_id": "c61386fb13aa66d14b1efd96941df6ba",
+      "span_id": "0856b178b0cba808",
+      "parent_span_id": "f279879560aa35b7",
+      "run_id": "run_safe",
+      "attempt_id": "att_safe",
+      "status": "complete",
+      "started_at": "2026-01-01T00:00:02+00:00",
+      "finished_at": "2026-01-01T00:00:12+00:00",
+      "duration_ms": 10000,
+      "attributes": {}
+    },
+    {
+      "kind": "tool",
+      "name": "tool.read",
+      "trace_id": "c61386fb13aa66d14b1efd96941df6ba",
+      "span_id": "440e3cb57d3751db",
+      "parent_span_id": "0856b178b0cba808",
+      "run_id": "run_safe",
+      "attempt_id": "att_safe",
+      "status": "completed",
+      "started_at": "2026-01-01T00:00:02+00:00",
+      "finished_at": "2026-01-01T00:00:12+00:00",
+      "duration_ms": 50,
+      "attributes": {
+        "tool": "read",
+        "allowed": true,
+        "path": "src/app.py"
+      }
+    }
+  ],
+  "events": [],
+  "policy_violations": []
+}

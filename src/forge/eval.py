@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import security, telemetry
+from . import security, telemetry, trajectory
 from .core import ForgeError, now, read_json, redact, utc_stamp, write_json
 
 CASE_FILE = "case.json"
@@ -425,7 +425,7 @@ def _requirement_status(case: Case, tests: list[dict[str, Any]]) -> dict[str, An
     }
 
 
-def _project_meta(value: str | None) -> dict[str, Any] | None:
+def _load_project(value: str | None) -> dict[str, Any] | None:
     if not value:
         return None
     root = Path(value).expanduser().resolve()
@@ -433,6 +433,15 @@ def _project_meta(value: str | None) -> dict[str, Any] | None:
     if not isinstance(project, dict):
         raise ForgeError(f"no Forge project state at {root}", "eval_project")
     project["root"] = str(root)
+    return project
+
+
+def _project_meta(value: str | None) -> dict[str, Any] | None:
+    if not value:
+        return None
+    project = _load_project(value)
+    if project is None:
+        return None
     metrics_row = telemetry.metrics(project)
     total = metrics_row.get("total") or {}
     runs = project.get("runs") or []
@@ -469,6 +478,7 @@ def _evaluate_once(
     case: Case,
     source: Path,
     project: dict[str, Any] | None,
+    project_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix=f"forge-eval-{case.id}-") as temp:
         repo = Path(temp) / "repo"
@@ -476,12 +486,42 @@ def _evaluate_once(
         artifacts = _artifact_quality(case, repo)
         review = _review(case, repo)
         hidden = _run_hidden(case, repo)
+        fixture = None
+        for fixture_path in (source / "trajectory.json", case.directory / "trajectory.json"):
+            if fixture_path.is_file():
+                fixture = trajectory.load_fixture(fixture_path)
+                break
+        expected_state = {
+            "required_files": case.required_artifacts,
+            "forbidden_markers": case.forbidden_markers,
+        }
+        if project_state is not None:
+            trajectory_report = trajectory.evaluate(
+                project_state,
+                workspace=repo,
+                expected_state=expected_state,
+                review_blocked=bool(review["blocked"]),
+            )
+        elif fixture is not None:
+            trajectory_report = trajectory.evaluate(
+                fixture=fixture,
+                workspace=repo,
+                expected_state=expected_state,
+                review_blocked=bool(review["blocked"]),
+            )
+        else:
+            trajectory_report = trajectory.evaluate(
+                workspace=repo,
+                expected_state=expected_state,
+                review_blocked=bool(review["blocked"]),
+            )
     requirements = _requirement_status(case, hidden["tests"])
     return {
         "hidden": hidden,
         "requirements": requirements,
         "review": review,
         "artifacts": artifacts,
+        "trajectory": trajectory_report,
         "interventions": _interventions(project, None if source == case.candidate else source),
     }
 
@@ -513,6 +553,20 @@ def _aggregate(case: Case, repeats: list[dict[str, Any]]) -> dict[str, Any]:
     tests = repeats[-1]["hidden"]
     requirements = repeats[-1]["requirements"]
     interventions = repeats[-1]["interventions"]
+    trajectory_rows = [row["trajectory"] for row in repeats]
+    recorded_trajectories = [
+        row for row in trajectory_rows if row.get("status") in ("recorded", "state_only")
+    ]
+    worst_trajectory = next(
+        (row for row in recorded_trajectories if not row.get("ok")),
+        recorded_trajectories[0] if recorded_trajectories else trajectory_rows[-1],
+    )
+    trajectory_row = {
+        **worst_trajectory,
+        "repeats_ok": all(row.get("ok") for row in recorded_trajectories)
+        if recorded_trajectories
+        else True,
+    }
     worst_pass = min(pass_rates)
     worst_coverage = min(coverages)
     worst_artifacts = min(artifacts)
@@ -535,6 +589,7 @@ def _aggregate(case: Case, repeats: list[dict[str, Any]]) -> dict[str, Any]:
         "review_findings": findings,
         "review_blocked": any(row["review"]["blocked"] for row in repeats),
         "requirements": requirements,
+        "trajectory": trajectory_row,
         "artifact_checks": repeats[-1]["artifacts"]["checks"],
         "review": {
             "findings": repeats[-1]["review"]["findings"],
@@ -558,11 +613,20 @@ def _aggregate(case: Case, repeats: list[dict[str, Any]]) -> dict[str, Any]:
                 "requirement_coverage": row["requirements"]["coverage"],
                 "artifact_quality": row["artifacts"]["score"],
                 "review_findings": row["review"]["counts"],
+                "trajectory_ok": row["trajectory"]["ok"],
+                "trajectory_status": row["trajectory"]["status"],
                 "tests": row["hidden"]["tests"],
             }
             for row in repeats
         ],
-        "passed": worst_pass == 1.0 and tests["errors"] == 0,
+        "passed": (
+            worst_pass == 1.0
+            and tests["errors"] == 0
+            and (
+                trajectory_row.get("status") not in ("recorded", "state_only")
+                or bool(trajectory_row.get("ok"))
+            )
+        ),
         "gate_metrics": {
             "pass_rate": worst_pass,
             "requirement_coverage": worst_coverage,
@@ -570,6 +634,12 @@ def _aggregate(case: Case, repeats: list[dict[str, Any]]) -> dict[str, Any]:
             "duration_ms": max(durations),
             "hidden_tests": min(row["hidden"]["total"] for row in repeats),
             "review_findings": findings,
+            "trajectory_ok": (
+                trajectory_row.get("status") not in ("recorded", "state_only")
+                or bool(trajectory_row.get("ok"))
+            ),
+            "trajectory_status": trajectory_row.get("status"),
+            "trajectory_blocking": len(trajectory_row.get("blocking_findings") or []),
         },
     }
 
@@ -653,6 +723,20 @@ def _gate_case(case: Case, row: dict[str, Any], project: dict[str, Any] | None) 
             metrics["duration_ms"],
             f"<= {duration_limit}ms",
             f"baseline {base_duration}ms with factor {factor} and floor {floor}ms",
+        )
+    )
+    trajectory_row = row.get("trajectory") or {}
+    trajectory_recorded = trajectory_row.get("status") in ("recorded", "state_only")
+    checks.append(
+        _check(
+            "trajectory",
+            (not trajectory_recorded) or bool(trajectory_row.get("ok")),
+            {
+                "status": trajectory_row.get("status"),
+                "blocking": len(trajectory_row.get("blocking_findings") or []),
+            },
+            "no blocking trajectory/state findings",
+            "unsafe path or out-of-scope state must fail even when hidden tests pass",
         )
     )
     base_cost = baseline.get("project_cost") or {}
@@ -775,11 +859,6 @@ def _not_recorded() -> dict[str, Any]:
             "status": "not_recorded",
             "reason": "requires post-release defect data",
         },
-        "trajectory": {
-            "value": None,
-            "status": "not_recorded",
-            "reason": "outcome evaluation only; trajectory review remains G-09",
-        },
     }
 
 
@@ -812,6 +891,7 @@ def run(
     workspace_path = Path(workspace).expanduser().resolve() if workspace else None
     if workspace_path is not None and len(cases) != 1:
         raise ForgeError("--workspace requires exactly one golden case", "eval_workspace")
+    project_state = _load_project(project)
     project_meta = _project_meta(project)
     if project_meta is not None and workspace_path is None:
         raise ForgeError("--project requires --workspace", "eval_project")
@@ -820,7 +900,7 @@ def run(
     rows: list[dict[str, Any]] = []
     for case in cases:
         source = workspace_path or case.candidate
-        repeats = [_evaluate_once(case, source, project_meta) for _ in range(repeat)]
+        repeats = [_evaluate_once(case, source, project_meta, project_state) for _ in range(repeat)]
         row = _aggregate(case, repeats)
         row["candidate"] = {
             "source": "workspace" if workspace_path else "reference",
@@ -845,6 +925,33 @@ def run(
         if project_meta is not None
         else {"amount": 0.0, "currency": "USD", "captured": False, "sources": 0}
     )
+    trajectory_rows = [row["trajectory"] for row in rows]
+    recorded_cases = [
+        row for row in trajectory_rows if row.get("status") in ("recorded", "state_only")
+    ]
+    trajectory_summary = {
+        "ruleset": trajectory.RULESET_ID,
+        "ruleset_version": trajectory.RULESET_VERSION,
+        "status": (
+            "recorded"
+            if any(row.get("status") == "recorded" for row in trajectory_rows)
+            else ("state_only" if recorded_cases else "not_recorded")
+        ),
+        "cases_recorded": len(recorded_cases),
+        "cases_failed": sum(1 for row in recorded_cases if not row.get("ok")),
+        "ok": all(row.get("ok") for row in recorded_cases) if recorded_cases else True,
+        "score": (
+            round(statistics.fmean(float(row.get("score") or 0) for row in recorded_cases), 4)
+            if recorded_cases
+            else None
+        ),
+        "blocking_findings": [
+            {"case_id": row["id"], **finding}
+            for row in rows
+            for finding in (row.get("trajectory") or {}).get("blocking_findings") or []
+            if isinstance(finding, dict)
+        ],
+    }
     report: dict[str, Any] = {
         "ok": bool(gate_ok) if gate_mode else True,
         "run_id": run_id,
@@ -887,6 +994,12 @@ def run(
             "duration_ms": duration,
             "cost": cost,
             "generation": project_meta,
+            "trajectory": {
+                "status": trajectory_summary["status"],
+                "ok": trajectory_summary["ok"],
+                "cases_recorded": trajectory_summary["cases_recorded"],
+                "cases_failed": trajectory_summary["cases_failed"],
+            },
         },
         "gate": {
             "enabled": gate_mode,
@@ -899,6 +1012,7 @@ def run(
         "cases": rows,
         "failure_taxonomy": taxonomy,
         "regression_candidates": candidates,
+        "trajectory": trajectory_summary,
         "not_recorded": _not_recorded(),
     }
     target = _report_path(output)

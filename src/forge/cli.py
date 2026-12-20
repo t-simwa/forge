@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from . import (
     gateway,
     github,
     incidents,
+    otel,
     performance,
     plugin_trust,
     policy,
@@ -949,12 +951,24 @@ def cmd_review(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
 def cmd_telemetry(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     project, _root = resolve(args, config)
-    return telemetry.view(
+    result = telemetry.view(
         project,
         show_cost=args.cost,
         show_traces=args.traces,
         limit=args.limit,
     )
+    if args.export_otel or args.otel_out or args.otlp_endpoint:
+        endpoint = args.otlp_endpoint
+        if not endpoint and args.export_otel:
+            endpoint = os.environ.get(otel.OTLP_ENDPOINT_ENV)
+        output = Path(args.otel_out).expanduser() if args.otel_out else None
+        if not output and not endpoint:
+            raise ForgeError(
+                f"--export-otel requires --otel-out, --otlp-endpoint or {otel.OTLP_ENDPOINT_ENV}",
+                "otel_config",
+            )
+        result["otel"] = otel.export(project, output=output, endpoint=endpoint)
+    return result
 
 
 def cmd_compress(args: argparse.Namespace, config: Config) -> dict[str, Any]:
@@ -2456,6 +2470,13 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--cost", action="store_true", help="include cost breakdowns")
     x.add_argument("--traces", action="store_true", help="include recent spans")
     x.add_argument("--limit", type=int, default=50)
+    x.add_argument("--otel-out", help="write OTLP JSON spans to this file")
+    x.add_argument("--otlp-endpoint", help="POST OTLP JSON spans to this collector URL")
+    x.add_argument(
+        "--export-otel",
+        action="store_true",
+        help=f"export using --otlp-endpoint or {otel.OTLP_ENDPOINT_ENV}",
+    )
     x.set_defaults(func=cmd_telemetry)
 
     x = sub.add_parser("compress")

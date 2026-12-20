@@ -1,6 +1,6 @@
 # 14. Installation verification
 
-Verified: 2026-12-19
+Verified: 2026-12-20
 Host: Windows, Python 3.12.4
 
 ## Engine
@@ -47,6 +47,8 @@ forge --json wizard --action audit --stage operate  human-only steps checked
 forge --json gateway --action status  gateway status checked
 forge --json cache --action status  cache status checked
 forge --json extension trust --path <project> --trust-action status  extension trust status checked
+forge --json telemetry <project> --otel-out traces.json  OTLP JSON export checked
+forge --json eval run  trajectory-aware golden suite checked
 forge --json stack --action detect  stack detected
 ```
 
@@ -56,7 +58,7 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 253 passed |
+| `python -m pytest` | 261 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Mutation, contract, accessibility and performance checks | skip cleanly without rules, a budget or a runnable app; fail on declared errors, blocking violations and budget breaches |
@@ -65,6 +67,8 @@ forge --json stack --action detect  stack detected
 | Extensions and presets | exercises catalog discovery, manifest validation, legacy HMAC signature verification, dependency checks, overlay composition, additive gate requirements, tamper detection and gate-weakening rejection |
 | Plugin trust and signed registry | exercises RFC 8032 Ed25519 vectors and tamper/low-order rejection, keygen/key loading, trust store validation/expiry/revocation/rotation, fail-closed manifest policy, legacy HMAC compatibility gating, installed-extension gate blocking and forced removal, registry index validation/signing/listing, shared-directory and HTTP install/digest/identity/redirect/limit checks and CLI flows |
 | Review 8.4 defect fixes | exercises allowed approval-mode error text, reserved serial workers, zero-bypass ruleset, publish blocked until gate pass/current evidence and ordered after gate, existing deploy start/health/smoke/stop rehearsal, rejection of authored JUnit/CycloneDX/SARIF with tool generation authoritative, approval card diff/command/artifact/environment previews in JSON/text/UI, and read-only status/review projections with deterministic step IDs and unchanged project bytes |
+| G-09 trajectory, state and recovery evaluation | exercises safe golden fixtures, unsafe policy/approval/scope/test-tamper/retry/trace/order failures, state checks, verification/eval-gate blocking on unsafe paths, real-project verification integration, and safe trajectory fixtures for all five golden cases |
+| G-15 OpenTelemetry export and observability | exercises OTLP JSON mapping (GenAI/model/tool/approval/cost attributes, trace/parent IDs, statuses), trace completeness and policy-denial metrics, file and HTTP exports, mocked collector auth/headers, redirect/URL/error refusals, CLI flags, and redaction/no-token leakage |
 | Brownfield mode | exercises baseline capture, risk classification, preserved test digests, full test rerun, contract compatibility, gate requirements and CLI persistence |
 | Portfolio dashboard | exercises cross-project stage duration, cost, defect aggregation, CLI output and the `/api/portfolio` endpoint |
 | Stage skills | exercises skill generation, metadata and gate/artifact validation, placeholder rejection, golden-case coverage and CLI output |
@@ -100,4 +104,5 @@ forge --json stack --action detect  stack detected
 - Docker is absent on this host; the deploy step records a skip instead of claiming deployment.
 - Remote deployment adapters are verified with local command and webhook fixtures; live provider credentials and hosted rollback are not part of this verification.
 - Plugin trust is pinned-key Ed25519, not an external CA, transparency log or Sigstore identity layer. Explicit trust files (`--trust-file`/`FORGE_EXTENSION_TRUST`) are not copied into the project store; persist them in `.forge/extensions/trust.json` for permanent gate enforcement.
+- G-09 grading is deterministic and rule-based; projects with no recorded autonomy runs report `not_recorded` and stay non-blocking, while golden reference fixture trajectories are static safe fixtures. G-15 exports OTLP JSON only (file or HTTP POST), not protobuf OTLP, and makes no network call unless explicitly requested.
 - The cache is opt-in, stores blobs unencrypted under `.forge/cache`, and reads remote entries only explicitly or with `auto_pull`; remote verification checks blob digests and entry shape, not upstream trust.

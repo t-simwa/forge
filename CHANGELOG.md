@@ -28,6 +28,27 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Trajectory, state and recovery evaluation (G-09): `src/forge/trajectory.py` adds deterministic
+  `forge-trajectory-v1` grading over project runs, attempts, spans, approvals, events and policy
+  violations or explicit trajectory fixtures. Checks cover approval-before-execution scope and
+  single-use binding, policy denials/unsafe tool flags, scope containment, test tampering, trace
+  completeness/integrity, retry budgets, recovery consistency, evidence/gate ordering and state
+  assertions (required files, forbidden markers, verification approval tree hash, approved artifact
+  hashes, review state). `verification.validate_result` and `_execute_verification` fail on blocking
+  trajectory findings and record the trajectory summary/digest in verification state and evidence;
+  `evidence.verify_gate` re-evaluates and blocks; `forge eval` grades real `--project` trajectories
+  or `trajectory.json` fixtures (safe fixtures added to all five golden cases), shows trajectory
+  metrics in reports, and adds a trajectory gate check so a passing output through an unsafe path
+  fails. Projects with no recorded autonomy runs report `not_recorded` and remain non-blocking.
+- OpenTelemetry observability (G-15): `src/forge/otel.py` maps run, attempt, model and tool spans to
+  OTLP JSON with GenAI semantic attributes (`gen_ai.system`, `gen_ai.request.model`,
+  `gen_ai.usage.*`, `gen_ai.tool.name`, operation name), trace/span/parent IDs, nanosecond
+  timestamps, statuses, approval metadata and token/cost attributes while omitting raw tool output.
+  `forge telemetry` adds `--otel-out` local OTLP JSON export and optional `--otlp-endpoint` /
+  `--export-otel` OTLP/HTTP JSON POST with `OTEL_EXPORTER_OTLP_ENDPOINT`, `FORGE_OTLP_TOKEN` bearer
+  auth, HTTPS/localhost URL validation, no redirects/proxies, bounded responses/timeouts and
+  explicit-only export. Telemetry metrics add trace completeness and policy-denial rate with
+  diagnostics; offline local behavior remains the default.
 - Plugin trust and signature verification: `src/forge/ed25519.py` and
   `src/forge/plugin_trust.py` add pure-Python RFC 8032 Ed25519 signing/verification (32-byte seeds,
   16-hex SHA-256 key IDs, low-order/invalid-point rejection), a pinned trust store at

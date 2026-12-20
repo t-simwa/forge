@@ -858,6 +858,83 @@ def _cache_status(project: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _trace_completeness(project: dict[str, Any]) -> dict[str, Any]:
+    try:
+        spans = read_jsonl(telemetry_file(project))
+    except ForgeError:
+        spans = []
+    runs = [row for row in project.get("runs") or [] if isinstance(row, dict)]
+    attempts = [row for row in project.get("attempts") or [] if isinstance(row, dict)]
+    span_ids: set[str] = set()
+    duplicate_ids = 0
+    for span in spans:
+        span_id = str(span.get("span_id") or "")
+        if not span_id:
+            continue
+        if span_id in span_ids:
+            duplicate_ids += 1
+        span_ids.add(span_id)
+    orphan_spans = sum(
+        1
+        for span in spans
+        if span.get("parent_span_id") and str(span.get("parent_span_id")) not in span_ids
+    )
+    finished_runs = [row for row in runs if row.get("status") != "running"]
+    finished_attempts = [row for row in attempts if row.get("status") != "running"]
+    if not finished_runs and not finished_attempts:
+        return _not_recorded("no finished runs or attempts recorded")
+    run_present = 0
+    for run in finished_runs:
+        if any(
+            span.get("kind") == "run"
+            and (
+                (run.get("id") and span.get("run_id") == run.get("id"))
+                or (run.get("span_id") and span.get("span_id") == run.get("span_id"))
+            )
+            for span in spans
+        ):
+            run_present += 1
+    attempt_present = 0
+    for attempt in finished_attempts:
+        if any(
+            span.get("kind") == "attempt"
+            and (
+                (attempt.get("id") and span.get("attempt_id") == attempt.get("id"))
+                or (attempt.get("span_id") and span.get("span_id") == attempt.get("span_id"))
+            )
+            for span in spans
+        ):
+            attempt_present += 1
+    expected = len(finished_runs) + len(finished_attempts)
+    present = run_present + attempt_present
+    result = _pct(present / expected if expected else None, present, expected)
+    result.update(
+        {
+            "run_spans": run_present,
+            "attempt_spans": attempt_present,
+            "orphan_spans": orphan_spans,
+            "duplicate_span_ids": duplicate_ids,
+        }
+    )
+    return result
+
+
+def _policy_denial_rate(project: dict[str, Any]) -> dict[str, Any]:
+    violations = [row for row in project.get("policy_violations") or [] if isinstance(row, dict)]
+    tool_calls = sum(
+        _int(row.get("tool_calls"))
+        for row in project.get("attempts") or []
+        if isinstance(row, dict)
+    )
+    denials = len(violations)
+    denominator = tool_calls + denials
+    if not denominator:
+        return _not_recorded("no policy decisions recorded")
+    result = _pct(denials / denominator, denials, denominator)
+    result.update({"policy_violations": denials, "tool_calls": tool_calls})
+    return result
+
+
 def metrics(project: dict[str, Any]) -> dict[str, Any]:
     runs = list(project.get("runs", []))
     attempts = list(project.get("attempts", []))
@@ -927,6 +1004,8 @@ def metrics(project: dict[str, Any]) -> dict[str, Any]:
         "accessibility_status": _accessibility_status(project),
         "performance_status": _performance_status(project),
         "cache": _cache_status(project),
+        "trace_completeness": _trace_completeness(project),
+        "policy_denial_rate": _policy_denial_rate(project),
         "total": {
             "runs": len(runs),
             "attempts": len(attempts),
@@ -1017,12 +1096,29 @@ def render(data: dict[str, Any]) -> str:
         lines.append(
             f"  {key}: {value if value is not None else row.get('reason', 'not recorded')}"
         )
+    for key in ("trace_completeness", "policy_denial_rate"):
+        row = metrics_row.get(key) or {}
+        value = row.get("value")
+        lines.append(
+            f"  {key}: {value if value is not None else row.get('reason', 'not recorded')}"
+        )
     cache_row = metrics_row.get("cache") or {}
     if cache_row.get("hits") or cache_row.get("entries"):
         lines.append(
             f"  cache: {cache_row.get('hits', 0)} hits / {cache_row.get('misses', 0)} misses, "
             f"{cache_row.get('reused_bytes', 0)} bytes reused, "
             f"{cache_row.get('reused_duration_ms', 0)}ms saved"
+        )
+    otel_result = data.get("otel") or {}
+    if otel_result:
+        target = (
+            (otel_result.get("file") or {}).get("path")
+            or (otel_result.get("http") or {}).get("endpoint")
+            or ""
+        )
+        lines.append(
+            f"OTel export: {otel_result.get('spans', 0)} spans / "
+            f"{otel_result.get('traces', 0)} traces -> {target}"
         )
     lines.append("Recent runs:")
     rows = data.get("runs") or []

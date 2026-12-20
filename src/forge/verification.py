@@ -273,6 +273,7 @@ def validate_result(
     accessibility: dict[str, Any] | None = None,
     performance: dict[str, Any] | None = None,
     brownfield: dict[str, Any] | None = None,
+    trajectory: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     errors: list[str] = []
     verdict = str(result.get("verdict", "")).lower()
@@ -356,6 +357,20 @@ def validate_result(
     if brownfield and not brownfield.get("ok", True):
         details = "; ".join(str(row) for row in (brownfield.get("blockers") or [])[:5])
         errors.append(f"brownfield compatibility is incomplete: {details or 'missing evidence'}")
+    from . import trajectory as trajectory_engine
+
+    trajectory_summary = trajectory_engine.summary(trajectory)
+    if (
+        trajectory
+        and trajectory.get("status") in ("recorded", "state_only")
+        and (trajectory.get("ok") is False or trajectory.get("blocking_findings"))
+    ):
+        findings = trajectory.get("blocking_findings") or []
+        details = "; ".join(
+            f"{row.get('name')}: {row.get('detail')}" if isinstance(row, dict) else str(row)
+            for row in findings[:5]
+        )
+        errors.append(f"trajectory evaluation failed: {details or 'blocking trajectory findings'}")
     return {
         "ok": not errors,
         "errors": errors,
@@ -428,4 +443,5 @@ def validate_result(
             "required": (brownfield or {}).get("required") or [],
             "blockers": (brownfield or {}).get("blockers") or [],
         },
+        "trajectory": trajectory_summary,
     }

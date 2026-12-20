@@ -69,8 +69,8 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Repository intelligence** | 500 buildable repositories plus relevant outside-top-500 supplements. |
 | **Step-approved autonomy** | A resumable runbook for research, questions, implementation, artifacts, repository, CI, release, deploy, evidence, gate and advance. Every step requires approval. |
 | **Approval card** | Shows the action, risk, acts-on scope, planned changes, working-tree diff preview, command list, artifact list, environment preview, evidence, policy, budget state (including reserved workers), expiry and recovery; `forge review` exposes full diff and evidence. |
-| **Run telemetry** | Every run, attempt, model step and tool call gets a trace ID with duration, tokens, cost, outcome and error; `forge telemetry` and the web inspector report successes, rework, approval latency and cost per stage. |
-| **Golden evaluation** | Five hidden-test projects cover API tenancy, a full-stack journey, a brownfield change, a security fix and an accessible UI; `forge eval` reports coverage, pass rate, review findings, artifacts, variance, cost-quality Pareto and a strict regression gate. |
+| **Run telemetry and OpenTelemetry export** | Every run, attempt, model step and tool call gets a trace ID with duration, tokens, cost, outcome and error; `forge telemetry` and the web inspector report successes, rework, approval latency, cost per stage, trace completeness and policy-denial rate, and can export OTLP JSON to a file or POST it to a collector. |
+| **Golden evaluation and trajectory grading** | Five hidden-test projects cover API tenancy, a full-stack journey, a brownfield change, a security fix and an accessible UI; `forge eval` reports coverage, pass rate, review findings, artifacts, variance, cost-quality Pareto, strict regression gate, and deterministic trajectory/state/recovery evaluation using real project traces or golden fixtures. |
 | **Task-graph TDD** | Each delivery task runs in an isolated git worktree through red, green, affected-test validation, independent review, commit and merge; the full suite runs once at integration. |
 | **Private GitHub delivery** | Creates private repositories, ships changes through reviewed pull requests, enforces a green `verify` check and merge queue, and enables secret scanning, push protection and Dependabot. |
 | **Stack-aware delivery** | Detects Python, Node, Go, Rust, Java, .NET or generic projects and generates the matching CI, Docker and validation baseline. |
@@ -247,6 +247,22 @@ and sign, with HTTPS (localhost HTTP allowed), bounded responses, no redirects a
 manifests. Registry output carries the signing key and publisher; private keys are never written to
 project state.
 
+G-09 trajectory evaluation grades every recorded run's approval binding, policy/scope/test
+integrity, trace integrity, retry/recovery state and evidence ordering, plus state checks for
+required files, forbidden markers, verification tree binding and approved artifact hashes. Recorded
+violations block independent verification, stage gates and `forge eval` even when hidden tests pass;
+projects with no autonomy runs report `not_recorded` and stay non-blocking. Golden reference cases
+include safe trajectory fixtures; `--project` grades the real Forge project trajectory.
+
+G-15 OpenTelemetry export maps existing run, attempt, model and tool spans to OTLP JSON with GenAI
+semantic attributes, trace/span IDs, timestamps, statuses, approval and cost metadata. Use
+`forge telemetry <project> --otel-out traces.json` for local export or `--otlp-endpoint <url>`
+(`--export-otel` reads `OTEL_EXPORTER_OTLP_ENDPOINT`) for optional OTLP/HTTP JSON POST. HTTPS is
+required except localhost; credentials/query URLs, redirects and proxies are refused, responses are
+bounded, and `FORGE_OTLP_TOKEN` optionally supplies a bearer value without appearing in results.
+Network export is never implicit. Telemetry metrics add `trace_completeness` and
+`policy_denial_rate`.
+
 ## Lifecycle
 
 <details>
@@ -287,7 +303,7 @@ project state.
 | `forge next` | Show research request, question batches and navigator |
 | `forge run` | Present the step card, approve, reject or inspect the autonomous runbook |
 | `forge review` | Show the working-tree diff or the evidence packet for a step |
-| `forge telemetry` | Show run, attempt and span telemetry with tokens, cost and metrics |
+| `forge telemetry` | Show run, attempt and span telemetry with tokens, cost, trace/policy metrics; export OTLP JSON with `--otel-out` or POST with `--otlp-endpoint`/`--export-otel` |
 | `forge eval` | List, run, report or gate the golden evaluation suite and a real project workspace |
 | `forge migrate` | Preview or apply a state schema migration with a backup |
 | `forge stack` | Detect the stack or write the CI/Docker baseline |
@@ -402,7 +418,7 @@ Resume works in a fresh process with no chat history.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 253 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local/remote artifact cache, plugin Ed25519 trust/signature verification and signed registry, review 8.4 defect fixes, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
+| Unit and integration tests | 261 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local/remote artifact cache, plugin Ed25519 trust/signature verification and signed registry, review 8.4 defect fixes, trajectory/state/recovery evaluation, OpenTelemetry OTLP export and observability metrics, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

@@ -1072,6 +1072,9 @@ def _execute_verification(
         }
         performance_entries = []
     brownfield_report = brownfield.audit(project, stage.id)
+    from . import trajectory as trajectory_engine
+
+    trajectory_report = trajectory_engine.evaluate(project, stage=stage.id)
     checked = verification.validate_result(
         result,
         security_report,
@@ -1082,6 +1085,7 @@ def _execute_verification(
         accessibility_report,
         performance_report,
         brownfield_report,
+        trajectory_report,
     )
     state["verification"] = {
         "verdict": checked["verdict"],
@@ -1100,6 +1104,8 @@ def _execute_verification(
         "reviewed_commit": result.get("reviewed_commit"),
         "review_packet": str(Path(step["workspace"]) / "review-packet.json"),
         "review_root_hash": step.get("review_hash"),
+        "trajectory": trajectory_engine.summary(trajectory_report),
+        "trajectory_digest": trajectory_report.get("trajectory_digest"),
         "ok": checked["ok"],
         "errors": checked["errors"],
     }
@@ -1118,11 +1124,13 @@ def _execute_verification(
             "stdout": json.dumps(result, indent=2)[:8000],
             "stderr": "",
             "kind": "verification",
+            "trajectory": trajectory_engine.summary(trajectory_report),
         },
     )
     return {
         "ok": True,
         "verification": result,
+        "trajectory": trajectory_report,
         "security": security_report,
         "architecture": architecture_report,
         "mutation": mutation_report,

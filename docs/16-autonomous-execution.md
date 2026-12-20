@@ -92,10 +92,15 @@ hash-chained `events.jsonl` and the project state (`runs`, `attempts`).
 | `forge telemetry <project>` | Run, attempt and span totals with recorded metrics |
 | `forge telemetry <project> --cost` | Tokens and cost by stage and by model |
 | `forge telemetry <project> --traces` | Recent raw spans |
+| `forge telemetry <project> --otel-out traces.json` | Export OTLP JSON spans to a file |
+| `forge telemetry <project> --otlp-endpoint <url>` | POST OTLP JSON spans to an explicit collector `/v1/traces` endpoint |
+| `forge telemetry <project> --export-otel` | Export to `OTEL_EXPORTER_OTLP_ENDPOINT` (and optional `--otel-out`) |
 | `forge migrate <project> --dry-run` | Preview the schema 4 defaults, missing keys and backup path |
 
 Metrics are computed from real telemetry: step success, first-pass verification, rework, approval
-latency, approval reversal, cost per stage and time per stage. Mutation score is recorded from
+latency, approval reversal, cost per stage and time per stage, plus G-15 `trace_completeness`
+(finished run/attempt spans present over expected, with orphan/duplicate diagnostics) and
+`policy_denial_rate` (policy violations over recorded tool-call decisions plus violations). Mutation score is recorded from
 `.forge/mutation/report.json` and contract status from `.forge/contract/report.json` when evidence
 exists; accessibility status is read from `.forge/accessibility/report.json` and performance status
 from `.forge/performance/report.json`. Escaped defects and
@@ -103,6 +108,15 @@ spec coverage remain `not_recorded` until their evidence exists. Manual runs and
 not emit token or cost fields record `captured: false`; Forge never estimates
 them.
 The web inspector's Telemetry tab renders the same summary and calls `GET /api/telemetry`.
+
+OpenTelemetry export maps spans to OTLP JSON with `service.name=forge`, trace/span/parent IDs,
+nanosecond timestamps, span kinds, status codes and GenAI semantic attributes (`gen_ai.system`,
+`gen_ai.request.model`, `gen_ai.usage.input_tokens`/`output_tokens`, `gen_ai.operation.name`,
+`gen_ai.tool.name`) plus approval, cost and tool metadata; raw output excerpts are omitted. OTLP
+HTTP export appends `/v1/traces`, requires HTTPS except localhost, refuses credentials/query URLs,
+redirects and proxies, bounds responses/timeouts, and sends an optional bearer value from
+`FORGE_OTLP_TOKEN` without returning it. No network call happens unless `--otlp-endpoint`,
+`--export-otel` or an explicit API call requests it.
 
 ## Golden evaluation
 
@@ -120,12 +134,17 @@ access and an accessible responsive UI. Each case separates the visible `candida
 | `forge eval gate <case> --workspace <path> --project <path>` | Evaluate a real project and attach its telemetry cost and interventions |
 
 The report records hidden-test pass rate, requirement coverage, review findings from secret/SAST
-controls, required-artifact quality, duration, cost when captured, human interventions and
-`not_recorded` mutation score and escaped defects. `--repeat N` adds mean, min, max and standard
-deviation. The gate checks hidden-test count, pass rate, requirement coverage, artifact quality,
-critical/high/medium/low review findings and duration; `--allow-regression` reports without a failing
-exit. Repeated failures are emitted as regression candidates. Mutation score, escaped defects and
-trajectory evaluation remain `not_recorded`; G-09 owns trajectory and state grading.
+controls, required-artifact quality, duration, cost when captured, human interventions, G-09
+trajectory/state/recovery evaluation, and `not_recorded` mutation score and escaped defects.
+`--repeat N` adds mean, min, max and standard deviation. The gate checks hidden-test count, pass
+rate, requirement coverage, artifact quality, critical/high/medium/low review findings, duration
+and blocking trajectory findings; `--allow-regression` reports without a failing exit. Repeated
+failures are emitted as regression candidates. G-09 grades the real Forge trajectory when
+`--project` is supplied, otherwise a `trajectory.json` fixture (safe fixtures ship with all five
+golden cases; an unsafe fixture fails even when hidden tests pass), plus workspace state checks
+(required files, forbidden markers, review cleanliness). Rule checks cover approval-before-action,
+policy/scope/test integrity, trace integrity, retry budget, recovery consistency, evidence order
+and state binding. Mutation score and escaped defects remain `not_recorded`.
 
 ## Task graph and TDD
 
@@ -280,6 +299,12 @@ forge policy <project> --kind research
 - The build stage runs an independent verifier after artifacts. It receives a read-only copy of the
   project and the spec, tests and evidence, not the implementer's narrative. Critical findings block
   the gate. Any modification to the review copy invalidates the verification.
+- Verification also runs G-09 trajectory/state evaluation: when the project has recorded autonomy
+  execution, blocking findings on approval binding, policy/scope/test integrity, trace integrity,
+  retry/recovery consistency, evidence ordering, required files, forbidden markers or state hashes
+  fail verification with `trajectory evaluation failed` and are recorded in verification state and
+  evidence; gates re-evaluate the trajectory. Projects with no recorded runs report `not_recorded`
+  and remain non-blocking.
 - Verification also runs a headless browser journey for runnable apps. Forge auto-detects Vite, Next,
   generic Node dev servers, Django and static sites, or accepts `--url`, `--start-command` and
   `--journey`. The journey is declarative JSON with a smoke default; trace, console log, accessibility
@@ -454,7 +479,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 253 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 261 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

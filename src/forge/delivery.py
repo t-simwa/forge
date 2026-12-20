@@ -97,6 +97,8 @@ def record_evidence(
     }
     if payload.get("cache") is not None:
         entry["cache"] = payload["cache"]
+    if payload.get("trajectory") is not None:
+        entry["trajectory"] = payload["trajectory"]
     state = ensure_stage_state(project, stage_id)
     state.setdefault("evidence", []).append(entry)
     root = Path(project["root"]) / ".forge" / "evidence"

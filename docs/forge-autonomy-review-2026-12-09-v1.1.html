@@ -76,17 +76,17 @@ hr { border:0; border-top:1px solid #c7bda9; margin:8mm 0; }
   <div class="eyebrow">Forge · Autonomy · Delivery · UX · v1.1</div>
   <h1>Forge Autonomous Delivery Review</h1>
   <div class="sub">From a step-approved control plane to a professional software factory</div>
-  <div class="badge">Decision brief · 9 December 2026 · v1.1 · implementation checkpoint 19 December 2026</div>
+  <div class="badge">Decision brief · 9 December 2026 · v1.1 · implementation checkpoint 20 December 2026</div>
   <div class="meta">
     <div><b>Prepared for</b><br>Ted Simwa</div>
     <div><b>Version</b><br>1.1</div>
     <div><b>Scope</b><br>Architecture, autonomy, identity, evaluation, security, delivery, operations and Kilo UX</div>
-    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 19 December checkpoint: 253 tests, full local verify, golden evaluation, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract, accessibility, performance, deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets, context compression, the local/remote artifact cache, Ed25519 plugin trust with a signed registry and all section 8.4 defect fixes</div>
+    <div><b>Evidence</b><br>v1.1 audit: 22 tests, 70 repositories, 500-repository screen. 20 December checkpoint: 261 tests, full local verify, golden evaluation with trajectory grading, experience design, architecture invariants, the context plane, test-impact selection, mutation, contract, accessibility, performance, deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets, context compression, the local/remote artifact cache, Ed25519 plugin trust with a signed registry, all section 8.4 defect fixes, deterministic G-09 trajectory/state/recovery evaluation and G-15 OpenTelemetry export</div>
   </div>
   <div class="footer">Private working document. v1.1 preserves v1.0 and adds the identity, evaluation, observability, supply-chain, governance and accessibility controls. The 11 December 2026 addendum records the implemented P0 set without rewriting the original audit; 12 December adds golden evaluation, the experience/service-design stage, architecture invariants, the context plane and task-level test-impact selection; 13–14 December adds mutation testing, contract testing, the accessibility gate, the performance
 gate, deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield
 compatibility mode, the portfolio dashboard, portable stage skills, model routing/budgets and context compression;
-17–19 December adds signed approval records, incident/postmortem workflow, the human-only wizard, the provider-neutral gateway, the local/remote artifact cache and Ed25519 plugin trust with a signed registry.</div>
+17–20 December adds signed approval records, incident/postmortem workflow, the human-only wizard, the provider-neutral gateway, the local/remote artifact cache, Ed25519 plugin trust with a signed registry, deterministic G-09 trajectory/state/recovery evaluation and G-15 OpenTelemetry export.</div>
 </section>
 <main>
 <section class="toc">
@@ -128,7 +128,7 @@ compatibility mode, the portfolio dashboard, portable stage skills, model routin
 <li><a href="#sec-35">Appendix D — Target command surface</a></li>
 <li><a href="#sec-36">Appendix E — Glossary</a></li>
 <li><a href="#sec-37">Appendix F — v1.1 sources</a></li></ol>
-  <p class="toc-note"><a href="#sec-impl"><strong>Implementation status — 19 December 2026</strong></a></p>
+  <p class="toc-note"><a href="#sec-impl"><strong>Implementation status — 20 December 2026</strong></a></p>
 </section>
 <h1>Forge Autonomous Delivery Review</h1>
 <p><strong>From a step-approved control plane to a professional software factory</strong></p>
@@ -166,13 +166,13 @@ compatibility mode, the portfolio dashboard, portable stage skills, model routin
 </tr>
 <tr>
 <td>Implementation status</td>
-<td>F-01 through F-35 delivered. Trajectory evaluation and external observability remain open.</td>
+<td>F-01 through F-35 delivered; G-09 trajectory/state/recovery evaluation and G-15 OpenTelemetry export delivered. Durable cross-session memory, hosted rollback/environment promotion, cross-repository branch orchestration and an operated public registry service remain open.</td>
 </tr>
 </tbody>
 </table>
-<h2 id="sec-impl">Implementation status — 19 December 2026</h2>
+<h2 id="sec-impl">Implementation status — 20 December 2026</h2>
 <p>This addendum records what has been implemented since the 9 December 2026 review. It preserves the original audit as the baseline and adds the checkpoint that matters for the decision: which P0 controls now exist, how they are enforced, and what is still open.</p>
-<blockquote><strong>Checkpoint.</strong> F-01 through F-35 are implemented; F-01 through F-34 are on <code>main</code>, and F-35 plus all eight section 8.4 defect fixes are included in this change. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 253 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, the browser journey is audited against WCAG 2.2 AA, a deterministic smoke load test enforces p95 and error-rate budgets, the deploy step rehearses migration, health, smoke and rollback to the previous release image, approved remote deployments run through command or webhook adapters with a mandatory health check, declarative presets, extensions and overlays add gate requirements without core edits, brownfield mode proves a preserved baseline, risk map and compatibility evidence, the portfolio dashboard compares stage duration, cost and escaped defects across projects, every lifecycle stage ships as a validated portable skill, model routing enforces task tiers and cost/token budgets with fallback, validates package and repository dependency graphs for monorepos and multiple local repositories while enforcing boundaries, cycles, build order and drift, optional HMAC-SHA256 signatures bind the event chain and all gate/step, deployment and artifact approvals with key-id fingerprints, re-signing of approval state and tamper rejection in verification and gates, the incident and postmortem workflow keeps operate live with structured incidents, postmortem finalization and corrective-action tracking whose unresolved state and recurrence block and reopen the operate gate, the human-only credential and infrastructure wizard guides a person through sensitive setup with a built-in and custom catalog, keeps secret values only in a gitignored <code>.env.local</code> through hidden terminal input, checks presence or manual acknowledgement and blocks gates while pausing autonomy for human steps, a provider-neutral OpenAI-compatible model gateway adds ordered gateway and model fallback, strict URL/key/redirect hygiene, bounded responses and a gateway_calls spend ledger merged into telemetry totals, cost-per-stage, portfolio metrics and router budgets, a local and remote artifact cache reuses verification results, restores configured build outputs, caches artifact/docs/research payloads and syncs digest-verified entries with shared-directory or HTTPS remotes, and context compression bounds prompts, handoffs and logs while preserving fatal lines. This is a material improvement, not a v1.0 declaration: trajectory evaluation and external observability export remain open.</blockquote>
+<blockquote><strong>Checkpoint.</strong> F-01 through F-35 are implemented; F-01 through F-34 are on <code>main</code>, and F-35, all eight section 8.4 defect fixes plus G-09 trajectory/state/recovery evaluation and G-15 OpenTelemetry export are included in this change. <code>python scripts/verify.py</code> passes Ruff, format, mypy, 261 tests, package build and the history secret scan. The lifecycle has seventeen stages, build-onward gates check declared architecture boundaries against a deterministic code graph, the context plane answers symbol, documentation, decision, impact and handoff queries without reading the whole repository, task green phases run only the affected tests while graph completion runs the full suite once, mutation testing enforces thresholds on declared critical modules, contract testing validates OpenAPI and AsyncAPI documents against the running service, the browser journey is audited against WCAG 2.2 AA, a deterministic smoke load test enforces p95 and error-rate budgets, the deploy step rehearses migration, health, smoke and rollback to the previous release image, approved remote deployments run through command or webhook adapters with a mandatory health check, declarative presets, extensions and overlays add gate requirements without core edits, brownfield mode proves a preserved baseline, risk map and compatibility evidence, the portfolio dashboard compares stage duration, cost and escaped defects across projects, every lifecycle stage ships as a validated portable skill, model routing enforces task tiers and cost/token budgets with fallback, validates package and repository dependency graphs for monorepos and multiple local repositories while enforcing boundaries, cycles, build order and drift, optional HMAC-SHA256 signatures bind the event chain and all gate/step, deployment and artifact approvals with key-id fingerprints, re-signing of approval state and tamper rejection in verification and gates, the incident and postmortem workflow keeps operate live with structured incidents, postmortem finalization and corrective-action tracking whose unresolved state and recurrence block and reopen the operate gate, the human-only credential and infrastructure wizard guides a person through sensitive setup with a built-in and custom catalog, keeps secret values only in a gitignored <code>.env.local</code> through hidden terminal input, checks presence or manual acknowledgement and blocks gates while pausing autonomy for human steps, a provider-neutral OpenAI-compatible model gateway adds ordered gateway and model fallback, strict URL/key/redirect hygiene, bounded responses and a gateway_calls spend ledger merged into telemetry totals, cost-per-stage, portfolio metrics and router budgets, a local and remote artifact cache reuses verification results, restores configured build outputs, caches artifact/docs/research payloads and syncs digest-verified entries with shared-directory or HTTPS remotes, and context compression bounds prompts, handoffs and logs while preserving fatal lines. This is a material improvement, not a v1.0 declaration: trajectory evaluation and external observability export remain open.</blockquote>
 <h3>Checkpoint summary</h3>
 <table class="checkpoint">
 <thead>
@@ -430,6 +430,20 @@ compatibility mode, the portfolio dashboard, portable stage skills, model routin
 <td><code>src/forge/ed25519.py</code>, <code>src/forge/plugin_trust.py</code>, <code>extensions.py</code>, <code>cli.py</code>; pure-Python RFC 8032 Ed25519 signing/verification, pinned trust store with expiry/revocation/rotation, fail-closed public-key policy when a trust store or env trust policy is active, Ed25519 manifest signing/validation, signed shared-directory/HTTPS registry with digest/identity verification, trust and registry CLI actions and audit events</td>
 <td><code>tests/test_plugin_trust.py</code>; RFC vectors and tamper/low-order rejection, keygen/key loading, trust store validation/expiry/revocation, manifest policy and legacy HMAC gating, installed-extension gate blocking and forced removal, registry index validation/signing/listing, shared-directory and HTTP install/digest/identity/redirect/limit checks and CLI flows</td>
 </tr>
+<tr>
+<td>G-09</td>
+<td>Trajectory, state and recovery evaluation <em>(delivered)</em></td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/trajectory.py</code>, <code>verification.py</code>, <code>autonomy.py</code>, <code>evidence.py</code>, <code>eval.py</code>; deterministic approval/policy/scope/test/trace/retry/recovery/evidence/state grading in verification, gates and eval, with safe fixtures for all five golden cases</td>
+<td><code>tests/test_observability.py</code>; safe fixtures, unsafe policy/approval/scope/tamper/retry/trace/order failures, state checks, verification/eval-gate blocking and real-project integration</td>
+</tr>
+<tr>
+<td>G-15</td>
+<td>OpenTelemetry export and observability <em>(delivered)</em></td>
+<td><span class="status done">Complete</span></td>
+<td><code>src/forge/otel.py</code>, <code>telemetry.py</code>, <code>cli.py</code>; OTLP JSON mapping with GenAI attributes, file and OTLP/HTTP POST export, auth/redirect/size/timeout guards, trace completeness and policy-denial metrics</td>
+<td><code>tests/test_observability.py</code>; OTLP document/file/HTTP/CLI, mock collector auth, redirect/URL/error refusals, metrics and redaction checks</td>
+</tr>
 </tbody>
 </table>
 <h3>F-01 — Gates are bound to evidence packets</h3>
@@ -467,10 +481,10 @@ compatibility mode, the portfolio dashboard, portable stage skills, model routin
 <p><code>src/forge/telemetry.py</code> gives every approved run a run span, every agent invocation an attempt span, and every model step and completed or failed tool call its own child span. Spans share a generated trace ID and record duration, tokens, cost, provider, model, prompt version, tool arguments hash, output hash, status, outcome and error. The run and attempt lifecycle is persisted in the project state and mirrored into the hash-chained event log, so telemetry is durable without a new service.</p>
 <p>The executor parses <code>kilo run --format json</code> events directly: <code>step_finish</code> supplies the model, finish reason, token breakdown and cost, and <code>tool_use</code> supplies the tool name, arguments, result and timing. Raw spans are appended to <code>.forge/telemetry.jsonl</code>. Fields the executor does not emit, and every manual run, are recorded as <code>captured: false</code> rather than estimated.</p>
 <p>Schema 4 adds <code>runs</code>, <code>attempts</code>, <code>approvals</code>, <code>evidence_packets</code>, <code>releases</code> and <code>deployments</code> with an idempotent, forward-only migration, a versioned backup and <code>forge migrate &lt;project&gt; --dry-run</code>. Legacy approvals are carried forward with a <code>legacy</code> marker. Existing step state is not rewritten.</p>
-<p><code>forge telemetry &lt;project&gt; --cost --traces</code> reports run totals, recent runs, tokens and cost by stage and model, and metrics derived from real data: step success, first-pass verification, rework, approval latency, approval reversal, cost and time per stage. Escaped defects and spec coverage are reported as <code>not_recorded</code> until their evidence exists; mutation score is reported from <code>.forge/mutation/report.json</code> when mutation evidence exists. The web inspector adds a Telemetry tab over <code>GET /api/telemetry</code>. This closes F-11; OpenTelemetry export and external FinOps reconciliation remain open.</p>
+<p><code>forge telemetry &lt;project&gt; --cost --traces</code> reports run totals, recent runs, tokens and cost by stage and model, and metrics derived from real data: step success, first-pass verification, rework, approval latency, approval reversal, cost and time per stage. Escaped defects and spec coverage are reported as <code>not_recorded</code> until their evidence exists; mutation score is reported from <code>.forge/mutation/report.json</code> when mutation evidence exists. The web inspector adds a Telemetry tab over <code>GET /api/telemetry</code>. This closes F-11; G-15 now adds OTLP JSON file/HTTP export, trace-completeness and policy-denial metrics, while external FinOps reconciliation remains open.</p>
 <h3>F-12 — Golden evaluation harness</h3>
 <p><code>src/forge/eval.py</code> and <code>tests/golden/</code> add five self-contained projects: an authenticated multi-tenant API, a full-stack primary journey, a brownfield order-pricing change, a document-access security fix and an accessible responsive UI. Each case keeps a visible <code>candidate/</code>, hidden acceptance tests, a requirement-to-test map and a committed baseline. Hidden tests are copied in only after secret and SAST review runs on the candidate.</p>
-<p><code>forge eval list|run|report|gate</code> reports hidden-test pass rate, requirement coverage, review findings, required-artifact quality, duration, captured cost and human interventions; mutation score, escaped defects and trajectory are marked <code>not_recorded</code>. <code>--repeat N</code> adds mean, min, max and standard deviation, and a Pareto view compares quality against cost. <code>gate</code> uses the worst repeat and exits 2 when hidden-test count, pass rate, requirement coverage, artifact quality, review severity or duration regresses; <code>--allow-regression</code> reports without failing. Repeated failures become regression candidates. <code>--workspace</code> evaluates a real Forge project against one case, and <code>--project</code> attaches its telemetry cost and interventions. This closes F-12 and G-10/G-11; G-09 trajectory and state grading remains open.</p>
+<p><code>forge eval list|run|report|gate</code> reports hidden-test pass rate, requirement coverage, review findings, required-artifact quality, duration, captured cost and human interventions; mutation score and escaped defects are marked <code>not_recorded</code>, while G-09 trajectory/state evaluation is graded from the real <code>--project</code> trajectory or a golden/workspace <code>trajectory.json</code> fixture. <code>--repeat N</code> adds mean, min, max and standard deviation, and a Pareto view compares quality against cost. <code>gate</code> uses the worst repeat and exits 2 when hidden-test count, pass rate, requirement coverage, artifact quality, review severity, duration or trajectory integrity regresses; <code>--allow-regression</code> reports without failing. Repeated failures become regression candidates. <code>--workspace</code> evaluates a real Forge project against one case, and <code>--project</code> attaches its telemetry cost, interventions and trajectory. This closes F-12, G-09 and G-10/G-11.</p>
 <h3>F-13 — Experience and service-design stage</h3>
 <p>The lifecycle now has a seventeenth stage, <strong>Experience and service design</strong>, after users and before feasibility. It uses gate G2.5 so the established G3–G15 gate IDs stay stable, and existing projects receive the new stage through the idempotent migration path without losing answers or evidence.</p>
 <p>The stage asks the project for the critical journey, required interface states, the accessibility bar, the usability evidence method and where a human takes over. Its required artifact, <code>experience-design.md</code>, validates a numbered primary journey, information architecture, empty/loading/error/recovery states, WCAG and keyboard accessibility, usability method/participants/findings, a service blueprint with human handoffs, and cited sources. Drafts and incomplete artifacts fail validation, so they cannot pass the gate.</p>
@@ -900,13 +914,44 @@ commands, artifacts and environment rendered in text and the web Run tab; and de
 IDs plus a non-persisting <code>sync(persist=False)</code> make view/current/status/review projections
 deep-copied read-only operations, with UI status also deep-copying and no project.json save or
 in-memory mutation during reads. <code>tests/test_defects_84.py</code> covers each fix.</p>
+<h3>G-09 — Trajectory, state and recovery evaluation (delivered)</h3>
+<p><code>src/forge/trajectory.py</code> adds deterministic <code>forge-trajectory-v1</code> grading over
+recorded runs, attempts, steps, spans, approvals, events, policy violations and gate state, or an
+explicit <code>trajectory.json</code> fixture. Checks enforce approval-before-execution with a human
+reviewer, bound packet/card/scope, consumed single-use approval and timing; policy denials and
+unsafe tool flags; out-of-scope paths; test tampering; trace ID/parent/span completeness for
+finished runs and attempts; retry budgets, attempt consistency and recovery ordering; evidence/gate
+ordering; and state assertions for required files, forbidden markers, review cleanliness,
+verification approval tree hash and approved artifact hashes. Reports include checks, blocking
+findings, score, recovered runs, counts, ruleset version, trajectory digest and status
+(<code>recorded</code>, <code>state_only</code>, <code>not_recorded</code>). Blocking findings fail
+<code>verification.validate_result</code> and <code>_execute_verification</code> (stored in
+verification state and evidence), are re-evaluated by <code>evidence.verify_gate</code>, and are
+graded in <code>forge eval</code> from the real <code>--project</code> trajectory or a golden/workspace
+fixture. Safe fixtures ship with all five golden cases, and an unsafe path fails the eval gate even
+when hidden tests pass. Projects with no recorded autonomy runs remain non-blocking
+<code>not_recorded</code>.</p>
+<h3>G-15 — OpenTelemetry export and observability (delivered)</h3>
+<p><code>src/forge/otel.py</code> maps existing run, attempt, model and tool spans to OTLP JSON
+(<code>resourceSpans</code> with <code>service.name=forge</code>, <code>forge.telemetry</code> scope,
+trace/span/parent IDs, nanosecond timestamps, span kinds and status codes) with GenAI semantic
+attributes (<code>gen_ai.system</code>, <code>gen_ai.request.model</code>,
+<code>gen_ai.usage.input_tokens</code>/<code>output_tokens</code>, <code>gen_ai.operation.name</code>,
+<code>gen_ai.tool.name</code>), approval/cost/token/tool metadata, and omits raw tool output. The
+telemetry CLI adds <code>--otel-out</code> OTLP JSON file export and optional
+<code>--otlp-endpoint</code>/<code>--export-otel</code> OTLP/HTTP JSON POST
+(<code>OTEL_EXPORTER_OTLP_ENDPOINT</code>, optional <code>FORGE_OTLP_TOKEN</code> bearer auth) with
+HTTPS/localhost URL validation, no redirects or proxies, bounded responses/timeouts and no implicit
+network calls. <code>telemetry.metrics</code> adds <code>trace_completeness</code> with orphan and
+duplicate diagnostics and <code>policy_denial_rate</code> over tool-call decisions plus violations.
+<code>tests/test_observability.py</code> covers G-09 and G-15 behavior.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>
 <li><strong>Security and release evidence are part of the runbook.</strong> <code>toolchain.py</code>, <code>stacks.py</code>, <code>verification.py</code>, <code>autonomy.py</code>, <code>delivery.py</code> and <code>cli.py</code> were updated so security and supply-chain evidence are stage gates, verifier inputs and recorded evidence sources rather than side commands.</li>
 <li><strong>Documentation was updated with the code.</strong> <code>CHANGELOG.md</code>, <code>README.md</code>, <code>commands/forge.md</code>, <code>docs/13-implementation-status.md</code>, <code>docs/16-autonomous-execution.md</code> and the user guide now describe the evidence packet, verifier, task graph, policy, PR flow, security gates, supply-chain evidence, browser verification, the approval card, run telemetry, golden evaluation, the experience/service-design stage, architecture invariants, the context plane, affected-test selection, mutation testing, contract testing, the accessibility gate,
 the performance gate, deployment/rollback rehearsal, remote deployment adapters, the extension catalog, brownfield
-compatibility mode, the portfolio dashboard, stage-skill packaging, model routing/budgets, context compression, workspace and multi-repository graphs, signed event logs and approval records, incident and postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local and remote artifact cache, Ed25519 plugin trust and signed registry, all section 8.4 defect fixes, and the 253-test suite.</li>
+compatibility mode, the portfolio dashboard, stage-skill packaging, model routing/budgets, context compression, workspace and multi-repository graphs, signed event logs and approval records, incident and postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local and remote artifact cache, Ed25519 plugin trust and signed registry, all section 8.4 defect fixes, G-09 trajectory/state/recovery evaluation, G-15 OpenTelemetry export and the 261-test suite.</li>
 </ul>
 <h3>What this changes in the audit</h3>
 <p>The original findings remain the correct description of the 9 December baseline, but their status is now mixed:</p>
@@ -918,12 +963,14 @@ local image starts, passes health and smoke checks, and rolls back to the previo
 adds explicit, artifact-bound command and webhook deployments with mandatory health checks. F-23 adds declarative
 presets, extensions and overlays whose requirements are enforced by stage gates and cannot weaken them. F-24 adds
 brownfield baseline tests, a context-backed risk map and compatibility evidence required by brownfield gates. F-25
-adds cross-project stage duration, cost and escaped-defect comparison through the portfolio CLI and inspector. Durable
-cross-session memory, trajectory, hosted rollback and external OpenTelemetry export remain open, and the attestation
-is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
+adds cross-project stage duration, cost and escaped-defect comparison through the portfolio CLI and inspector. G-09 now adds deterministic trajectory/state/recovery grading in verification, gates and eval, and G-15 adds
+OTLP JSON file/HTTP OpenTelemetry export plus trace-completeness and policy-denial metrics. Durable
+cross-session memory, hosted rollback/environment promotion, cross-repository branch orchestration and an
+operated public registry service remain open, and the attestation is unsigned unless
+<code>FORGE_COSIGN_KEY</code> is set.</li>
 <li><strong>Still open:</strong> A-15 parallel workers and A-17 tool-led artifacts beyond security.</li>
 </ul>
-<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings, prove a release with real artifacts and commit-bound provenance, rehearse local deployment and rollback, run approved remote deployments through command or webhook adapters with health verification, add presets, extensions and overlays without core edits while blocking gate weakening, prove brownfield baseline, risk and compatibility evidence, and compare stage duration, cost and escaped defects across projects. It still cannot demonstrate hosted rollback, environment promotion or trajectory grading, but it now shows a full decision card for every step, records run, attempt, model and tool telemetry with cost, and gates against a five-project golden evaluation baseline, with an explicit experience and service-design stage before solution feasibility.</p>
+<p>The v1.0 exit condition is closer but not met. The control plane can bind approvals, verify independently, execute reviewed tasks, enforce scoped permissions, deliver through pull requests, block on deterministic security findings, prove a release with real artifacts and commit-bound provenance, rehearse local deployment and rollback, run approved remote deployments through command or webhook adapters with health verification, add presets, extensions and overlays without core edits while blocking gate weakening, prove brownfield baseline, risk and compatibility evidence, and compare stage duration, cost and escaped defects across projects. It now grades trajectory/state/recovery and exports OTLP OpenTelemetry spans, but still cannot demonstrate hosted rollback, environment promotion or cross-repository branch orchestration; it shows a full decision card for every step, records run, attempt, model and tool telemetry with cost, and gates against a five-project golden evaluation baseline with trajectory findings, with an explicit experience and service-design stage before solution feasibility.</p>
 <h3>Verification snapshot</h3>
 <table>
 <thead>
@@ -935,7 +982,7 @@ is unsigned unless <code>FORGE_COSIGN_KEY</code> is set.</li>
 <tbody>
 <tr>
 <td><code>python -m pytest -q</code></td>
-<td>253 passed</td>
+<td>261 passed</td>
 </tr>
 <tr>
 <td><code>python -m ruff check src tests</code></td>
@@ -1540,7 +1587,7 @@ testing is tool-backed for declared critical modules.</li>
 </tr>
 </tbody>
 </table>
-<blockquote><strong>Status at the 19 December 2026 checkpoint.</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-09 and A-14 are substantially addressed by F-01 through F-07. A-07 and A-12 are partially addressed: secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, F-17 adds a mutation gate for declared critical Python modules, F-19
+<blockquote><strong>Status at the 20 December 2026 checkpoint.</strong> A-01, A-02, A-03, A-04, A-05, A-06, A-09 and A-14 are substantially addressed by F-01 through F-07. A-07 and A-12 are partially addressed: secret, SAST, SCA, licence, IaC, SARIF, SBOM, JUnit, coverage and unsigned commit-bound provenance now exist, F-17 adds a mutation gate for declared critical Python modules, F-19
 adds a WCAG 2.2 AA accessibility gate on the primary journey, and F-20 adds a deterministic p95 and error-rate
 performance gate, while externally signed provenance does not. A-13 is substantially addressed: F-21 proves a
 local image starts, passes health and smoke checks and rolls back to the previous release image, and F-22 adds
@@ -1557,7 +1604,11 @@ rotation, fail-closed public-key enforcement for manifests and gates, and a sign
 or HTTPS registry whose index and manifests are bound by digest and identity. All eight section 8.4
 defects are resolved: accurate approval error, reserved serial workers, verified zero-bypass ruleset
 and deploy rehearsal, publish gated after release gate, authored machine evidence rejected, approval
-previews, and read-only status/review projections. A-08, A-10, A-11 and A-15 through A-17 remain open. The original findings are retained as the audit baseline rather
+previews, and read-only status/review projections. G-09 adds deterministic trajectory/state/recovery
+grading to verification, gates and eval (unsafe paths fail even when outputs pass); G-15 adds OTLP
+JSON file/HTTP OpenTelemetry export plus trace-completeness and policy-denial metrics. Durable
+cross-session memory, hosted rollback/environment promotion, cross-repository branch orchestration
+and an operated public registry service remain open. A-08, A-10, A-11 and A-15 through A-17 remain open. The original findings are retained as the audit baseline rather
 than rewritten.</blockquote>
 <h3>4.3 What this means in practice</h3>
 <p>A typical current run can produce a project that looks complete:</p>
@@ -3669,7 +3720,7 @@ forge agent register --name release --role deployer --scope env:staging
 <li>a regression gate for prompt, model and tool changes;</li>
 <li>a failure taxonomy that turns repeated failures into new tests.</li>
 </ul>
-<p><strong>Implemented 12 December 2026 as F-12.</strong> <code>forge eval</code> runs the five projects with hidden tests, repeats, variance, a cost-quality Pareto report, a strict baseline gate and regression candidates. Trajectory and state grading remain G-09.</p>
+<p><strong>Implemented 12 December 2026 as F-12.</strong> <code>forge eval</code> runs the five projects with hidden tests, repeats, variance, a cost-quality Pareto report, a strict baseline gate and regression candidates. <strong>G-09 is now delivered (20 December 2026):</strong> deterministic trajectory/state/recovery grading is enforced in verification, gates and eval, with safe fixtures in all five golden cases and unsafe-path failures even when hidden tests pass.</p>
 <h3>19.5 New recommendations</h3>
 <table>
 <thead>
@@ -3682,7 +3733,7 @@ forge agent register --name release --role deployer --scope env:staging
 <tbody>
 <tr>
 <td>G-09</td>
-<td>Add trajectory and state evaluation to the verification gate</td>
+<td>Add trajectory and state evaluation to the verification gate <em>(delivered)</em></td>
 <td>P0</td>
 </tr>
 <tr>
@@ -3800,7 +3851,7 @@ forge agent register --name release --role deployer --scope env:staging
 <tbody>
 <tr>
 <td>G-15</td>
-<td>Emit OpenTelemetry spans for every run and tool call</td>
+<td>Emit OpenTelemetry spans for every run and tool call <em>(delivered)</em></td>
 <td>P0</td>
 </tr>
 <tr>
@@ -4618,9 +4669,9 @@ forge policy explain &lt;project&gt; --step &lt;id&gt;
 <li>G-02 signed tool registry;</li>
 <li>G-03 exact tool-call approval;</li>
 <li>G-04 OAuth audience validation;</li>
-<li>G-09 trajectory and state evaluation;</li>
+<li>G-09 trajectory and state evaluation <em>(delivered)</em>;</li>
 <li>G-10 hidden acceptance tests;</li>
-<li>G-15 OpenTelemetry spans;</li>
+<li>G-15 OpenTelemetry spans <em>(delivered)</em>;</li>
 <li>G-16 per-step budgets;</li>
 <li>G-20 policy per tool call;</li>
 <li>G-21 sandbox;</li>
@@ -4807,7 +4858,7 @@ forge policy explain &lt;project&gt; --step &lt;id&gt;
 <li>durable execution and deployment proof.</li>
 </ul>
 <p>If Forge implements the v1.1 P0 set, it moves from “a promising step-approved orchestrator” to “a credible software factory.” If it implements only the v1.0 list, it will still produce projects that look complete but cannot prove they are safe, compliant or reproducible.</p>
-<blockquote><strong>Post-review note — 19 December 2026.</strong> The implemented controls now extend through workspace graphs, signed event and approval records, incident and postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local and remote artifact cache, Ed25519 plugin trust with a signed extension registry and context compression: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry, a five-project hidden-test suite with a strict regression gate, an explicit experience/service-design stage, architecture invariants checked against a deterministic code graph, a local deploy step that proves migration, health, smoke and rollback to the previous release, separately approved command and webhook deployments with artifact-bound approvals and health checks, a validated extension/preset/overlay catalog that adds gate requirements without core edits, brownfield baseline, risk-map and compatibility evidence enforced by gates, cross-project stage duration, cost and escaped-defect reporting, a validated Agent Skill for every lifecycle stage evaluated against the golden suite, task/risk tier routing with cost, token and time budgets plus fallback, prompt, handoff and log compression that preserves fatal lines, a local/remote artifact cache that reuses verification results, restores build outputs, caches artifact/docs/research payloads and syncs digest-verified entries with shared-directory or HTTPS remotes, pinned Ed25519 plugin trust with fail-closed signature enforcement, revocation/expiry/rotation and a signed shared-directory/HTTPS registry whose index and manifests are digest- and identity-verified, and all eight section 8.4 fixed defects (approval-mode message, reserved serial workers, verified zero-bypass ruleset and deploy rehearsal, gated post-gate publication, rejected authored JUnit/SBOM/SARIF, approval previews, read-only projections). The verdict is therefore revised from “all controls missing” to “the trust core, release proof, evaluation baseline, architecture constraints, local deployment proof, remote deployment adapters, the extension catalog, brownfield compatibility, portfolio metrics, portable stage skills, model routing/budgets, context compression, multi-repo and monorepo graphs that enforce dependency boundaries, build order and drift and feed workspace-aware context, optional HMAC-signed event and approval records with tamper checks in verification and gates, an incident and postmortem workflow with gate blocking, corrective actions and recurrence looping, a human-only credential and infrastructure wizard that keeps secret values out of agent context and blocks gates until people complete required setup, a provider-neutral gateway with strict fallback and spend tracking merged into telemetry and budgets, a local/remote artifact cache with reusable verification, build outputs, artifacts, dossiers and research payloads, pinned Ed25519 plugin trust with trust-store enforcement and a signed registry client, and the section 8.4 correctness fixes exist; hosted rollback, environment promotion, cross-repository branch orchestration, trajectory grading, external observability and an operated public registry service are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
+<blockquote><strong>Post-review note — 20 December 2026.</strong> The implemented controls now extend through workspace graphs, signed event and approval records, incident and postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local and remote artifact cache, Ed25519 plugin trust with a signed extension registry and context compression: evidence packets, independent verification, task-graph TDD, policy and sandboxing, exact tool permissions, PR-only delivery, deterministic security gates, real release evidence, run telemetry, a five-project hidden-test suite with a strict regression gate, an explicit experience/service-design stage, architecture invariants checked against a deterministic code graph, a local deploy step that proves migration, health, smoke and rollback to the previous release, separately approved command and webhook deployments with artifact-bound approvals and health checks, a validated extension/preset/overlay catalog that adds gate requirements without core edits, brownfield baseline, risk-map and compatibility evidence enforced by gates, cross-project stage duration, cost and escaped-defect reporting, a validated Agent Skill for every lifecycle stage evaluated against the golden suite, task/risk tier routing with cost, token and time budgets plus fallback, prompt, handoff and log compression that preserves fatal lines, a local/remote artifact cache that reuses verification results, restores build outputs, caches artifact/docs/research payloads and syncs digest-verified entries with shared-directory or HTTPS remotes, pinned Ed25519 plugin trust with fail-closed signature enforcement, revocation/expiry/rotation and a signed shared-directory/HTTPS registry whose index and manifests are digest- and identity-verified, all eight section 8.4 fixed defects (approval-mode message, reserved serial workers, verified zero-bypass ruleset and deploy rehearsal, gated post-gate publication, rejected authored JUnit/SBOM/SARIF, approval previews, read-only projections), G-09 deterministic trajectory/state/recovery grading in verification, gates and eval (unsafe path fails even when output passes), and G-15 OTLP JSON file/HTTP OpenTelemetry export with trace-completeness and policy-denial metrics. The verdict is therefore revised from “all controls missing” to “the trust core, release proof, evaluation baseline, architecture constraints, local deployment proof, remote deployment adapters, the extension catalog, brownfield compatibility, portfolio metrics, portable stage skills, model routing/budgets, context compression, multi-repo and monorepo graphs that enforce dependency boundaries, build order and drift and feed workspace-aware context, optional HMAC-signed event and approval records with tamper checks in verification and gates, an incident and postmortem workflow with gate blocking, corrective actions and recurrence looping, a human-only credential and infrastructure wizard that keeps secret values out of agent context and blocks gates until people complete required setup, a provider-neutral gateway with strict fallback and spend tracking merged into telemetry and budgets, a local/remote artifact cache with reusable verification, build outputs, artifacts, dossiers and research payloads, pinned Ed25519 plugin trust with trust-store enforcement and a signed registry client, the section 8.4 correctness fixes, G-09 trajectory/state/recovery grading and G-15 OpenTelemetry export exist; hosted rollback, environment promotion, cross-repository branch orchestration, durable cross-session memory and an operated public registry service are still missing.” Forge is closer to a credible factory, but it is not yet at the v1.0 exit condition.</blockquote>
 <hr />
 <h2 id="sec-32">Appendix A — Forty-repository shortlist</h2>
 <p>The following repositories were screened from the 500-repository landscape and read for relevance to Forge. “Adopt” is a pattern recommendation, not a code-reuse decision.</p>

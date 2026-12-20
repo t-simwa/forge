@@ -892,3 +892,37 @@ Explicit `sync`, `present`/`next`, approve, reject and state-changing CLI action
 `tests/test_defects_84.py` covers the settings message, reserved workers, zero-bypass ruleset,
 publish ordering/gating, generated-evidence rejection, approval previews, and unchanged project state
 and in-memory snapshots during status/review reads.
+
+## 4.35 Trajectory evaluation and OpenTelemetry export
+
+`src/forge/trajectory.py` implements deterministic `forge-trajectory-v1` grading. It normalizes
+recorded project runs, attempts, spans, steps, approvals, events, policy violations and gate state
+(pending/manual prompt runs are omitted), or a `trajectory.json` fixture. Rule checks cover
+approval-before-execution with human reviewer, bound packet/card/scope and single-use consumption;
+policy denials/unsafe tool flags; out-of-scope paths; test tamper signals; trace ID/parent/span
+integrity for finished runs and attempts; retry budgets, attempt consistency and recovery ordering;
+and evidence ordering/gate packet binding. State checks cover required files, forbidden markers,
+review cleanliness, verification approval tree hash and approved artifact hashes. Reports include
+checks, blocking findings, score, recovered runs, counts, ruleset version, trajectory digest and
+status (`recorded`, `state_only`, `not_recorded`). Recorded blocking findings fail
+`verification.validate_result` and `_execute_verification` (recorded in verification state/evidence
+and returned by the step), are re-evaluated by `evidence.verify_gate`, and are graded by
+`forge eval` from the real `--project` trajectory or a golden/workspace `trajectory.json` fixture.
+Eval reports and gate checks include trajectory status/score/blocking findings; safe fixtures ship
+with all five golden cases, and an unsafe path fails even when hidden tests pass. Projects with no
+recorded autonomy runs remain non-blocking `not_recorded`.
+
+`src/forge/otel.py` maps `.forge/telemetry.jsonl` spans to OTLP JSON (`resourceSpans` with
+`service.name=forge`, `forge.telemetry` scope, 32-hex trace IDs, 16-hex span IDs, parent IDs,
+nanosecond timestamps, span kinds, status codes and typed attributes). Model/tool/run spans expose
+GenAI semantic attributes (`gen_ai.system`, `gen_ai.request.model`, `gen_ai.usage.input_tokens`,
+`gen_ai.usage.output_tokens`, `gen_ai.operation.name`, `gen_ai.tool.name`), forge stage/step/run/
+attempt fields, approval id/reviewer/hashes, flattened token/cost fields and safe tool flags;
+redacted raw output excerpts are omitted. `forge telemetry` adds `--otel-out` OTLP JSON file export
+and optional `--otlp-endpoint`/`--export-otel` OTLP/HTTP JSON POST (`OTEL_EXPORTER_OTLP_ENDPOINT`,
+`FORGE_OTLP_TOKEN` bearer auth); URLs require HTTPS except localhost, reject credentials/queries,
+disable redirects/proxies, bound responses and timeouts, and network export is explicit-only.
+`telemetry.metrics` adds `trace_completeness` (finished run/attempt spans expected/present with
+orphan/duplicate diagnostics) and `policy_denial_rate` (violations over tool-call decisions plus
+violations). `tests/test_observability.py` covers G-09 fixture/state/recovery/unsafe/eval-gate/
+verification integration and G-15 document/file/HTTP/CLI/redaction/metrics behavior.

@@ -342,6 +342,21 @@ def verify_gate(project: dict[str, Any], stage: str) -> dict[str, Any]:
         supply = supply_chain.verify(project, stage)
         result["supply_chain"] = supply
         result["errors"].extend(supply["errors"])
+    from . import trajectory as trajectory_engine
+
+    trajectory_report = trajectory_engine.evaluate(project, stage=stage)
+    result["trajectory"] = trajectory_engine.summary(trajectory_report)
+    if trajectory_report.get("status") in ("recorded", "state_only") and not trajectory_report.get(
+        "ok"
+    ):
+        details = "; ".join(
+            str(row.get("name")) + ": " + str(row.get("detail"))
+            for row in (trajectory_report.get("blocking_findings") or [])[:5]
+            if isinstance(row, dict)
+        )
+        result["errors"].append(
+            "trajectory evaluation failed: " + (details or "blocking trajectory findings")
+        )
     if stage in HIGH_RISK_STAGES:
         from . import accessibility, context, contract, mutation, performance
 

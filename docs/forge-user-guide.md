@@ -80,7 +80,10 @@ also runs a real browser journey
 when the app can be started, checks declared architecture invariants, validates API contracts
 against the running service, enforces mutation thresholds for critical modules, audits WCAG 2.2 AA
 accessibility on the primary journey and enforces p95 and error-rate budgets with a smoke load
-test. The deploy step builds the release image, runs the optional migration command, starts a
+test. Verification also runs deterministic G-09 trajectory/state/recovery grading over recorded
+runs, approvals, spans, events, policy violations and artifacts; blocking findings fail
+verification and gates with `trajectory evaluation failed` and are stored in verification evidence.
+The deploy step builds the release image, runs the optional migration command, starts a
 candidate container, checks health and smoke paths, and then starts the previous release image to
 prove rollback. Configure the port, health path, smoke paths and migration in `.forge/deploy.json`.
 No step executes without approval.
@@ -196,7 +199,20 @@ with `forge telemetry` or the inspector's Telemetry tab. Metrics cover step succ
 verification, rework, approval latency and reversal, cost and time per stage, the latest mutation
 score when mutation evidence exists, the latest contract status when contract evidence exists and
 the latest accessibility status when an audit exists, plus the latest performance status when a
-smoke load test exists.
+smoke load test exists, trace completeness and policy-denial rate. OTLP JSON spans can be exported
+offline or posted to an explicit collector:
+
+```powershell
+forge telemetry "Biashara" --otel-out traces.json
+forge telemetry "Biashara" --otlp-endpoint https://collector.example.com
+forge telemetry "Biashara" --export-otel
+```
+
+`--export-otel` reads `OTEL_EXPORTER_OTLP_ENDPOINT`; endpoints post to `/v1/traces`, require HTTPS
+except localhost, refuse credentials/query URLs, redirects and proxies, bound responses/timeouts,
+and optionally send a bearer value from `FORGE_OTLP_TOKEN` without returning it. No network export
+happens unless explicitly requested. Exports omit raw tool output excerpts and include GenAI
+semantic attributes, trace/span/parent IDs, statuses, approval metadata, tokens and cost.
 Manual runs and executors that do not emit token or cost fields are marked `captured: false`, never
 estimated.
 
@@ -743,10 +759,18 @@ forge eval gate api-auth-tenancy --workspace C:\path\to\project --project C:\pat
 ```
 
 `run` reports requirement coverage, hidden-test pass rate, review findings, required artifacts,
-duration and captured cost. `gate` compares the worst repeat with committed baselines and exits 2 on
-regression; `--allow-regression` reports without failing. Use `--repeat N` for variance. Reports land
-under `.forge/eval/` and are not committed. Mutation score and escaped defects are marked
-`not_recorded` until data exists.
+duration, captured cost and G-09 trajectory/state evaluation. `gate` compares the worst repeat with
+committed baselines and exits 2 on regression; `--allow-regression` reports without failing. Use
+`--repeat N` for variance. Reports land under `.forge/eval/` and are not committed. Mutation score
+and escaped defects are marked `not_recorded` until data exists.
+
+G-09 is deterministic: it grades approval-before-execution binding and single use, policy/scope/test
+integrity, trace integrity, retry budget and recovery consistency, evidence/gate ordering, and
+workspace/state checks (required files, forbidden markers, review cleanliness, verification tree
+hash, approved artifact hashes). With `--project` it grades the real Forge project trajectory;
+otherwise it uses `trajectory.json` from the workspace or case (safe fixtures ship with all five
+golden cases). Unsafe path or state findings fail verification, gates and `forge eval` even when
+hidden tests pass. Projects with no recorded runs remain `not_recorded` and non-blocking.
 
 ## 14. Web and desktop inspectors
 
