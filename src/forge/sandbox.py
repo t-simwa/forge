@@ -37,8 +37,10 @@ def root(project: dict[str, Any], step_id: str) -> Path:
     return Path(project["root"]) / ".forge" / "sandbox" / step_id
 
 
-def prepare(project: dict[str, Any], step_id: str) -> Path:
+def prepare(project: dict[str, Any], step_id: str, *, reuse: bool = False) -> Path:
     target = root(project, step_id)
+    if reuse and target.exists():
+        return target
     if target.exists():
         shutil.rmtree(target)
     target.parent.mkdir(parents=True, exist_ok=True)

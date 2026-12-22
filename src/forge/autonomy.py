@@ -7,6 +7,7 @@ import shlex
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
@@ -21,6 +22,7 @@ from . import (
     context,
     github,
     incidents,
+    journal,
     stacks,
     telemetry,
     toolchain,
@@ -742,6 +744,8 @@ def _run_agent(
     stage: Stage,
     prompt: str,
     cwd: Path | None = None,
+    *,
+    resume: bool = False,
 ) -> dict[str, Any]:
     result = agent.run_prompt(
         project,
@@ -752,6 +756,7 @@ def _run_agent(
         kind=step["kind"],
         run_id=step.get("run_id"),
         trace_step_id=step["id"],
+        resume=resume,
     )
     step["result"] = {
         k: v for k, v in result.items() if k not in ("stdout_excerpt", "stderr_excerpt")
@@ -872,7 +877,7 @@ def _run_validations(project: dict[str, Any], stage: Stage) -> dict[str, Any]:
 
 
 def _execute_research(
-    project: dict[str, Any], step: dict[str, Any], stage: Stage
+    project: dict[str, Any], step: dict[str, Any], stage: Stage, *, resume: bool = False
 ) -> dict[str, Any]:
     from .research import record_research
 
@@ -919,7 +924,11 @@ def _execute_research(
         result = {"status": "existing", "ok": True, "prompt": str(output)}
     else:
         prompt = _research_prompt(project, step, stage)
-        result = _run_agent(project, step, stage, prompt)
+        result = (
+            _run_agent(project, step, stage, prompt, resume=True)
+            if resume
+            else _run_agent(project, step, stage, prompt)
+        )
     if result.get("status") == "manual":
         return result
     payload = agent.read_output(project, step["id"], "research.json")
@@ -963,9 +972,13 @@ def _execute_research(
 
 
 def _execute_implementation(
-    project: dict[str, Any], step: dict[str, Any], stage: Stage
+    project: dict[str, Any], step: dict[str, Any], stage: Stage, *, resume: bool = False
 ) -> dict[str, Any]:
-    result = task_engine.execute(project, step, stage.id)
+    result = (
+        task_engine.execute(project, step, stage.id, resume=True)
+        if resume
+        else task_engine.execute(project, step, stage.id)
+    )
     if result.get("status") == "manual":
         return result
     if not result.get("ok"):
@@ -974,7 +987,7 @@ def _execute_implementation(
 
 
 def _execute_artifacts(
-    project: dict[str, Any], step: dict[str, Any], stage: Stage
+    project: dict[str, Any], step: dict[str, Any], stage: Stage, *, resume: bool = False
 ) -> dict[str, Any]:
     expected = []
     for spec in specs_for(stage.id, project["profile"]):
@@ -987,7 +1000,11 @@ def _execute_artifacts(
         result = {"status": "existing", "ok": True}
     else:
         prompt = _artifact_prompt(project, step, stage)
-        result = _run_agent(project, step, stage, prompt)
+        result = (
+            _run_agent(project, step, stage, prompt, resume=True)
+            if resume
+            else _run_agent(project, step, stage, prompt)
+        )
     if result.get("status") == "manual":
         return result
     entries = _register_artifacts(project, step, stage)
@@ -996,7 +1013,7 @@ def _execute_artifacts(
 
 
 def _execute_verification(
-    project: dict[str, Any], step: dict[str, Any], stage: Stage
+    project: dict[str, Any], step: dict[str, Any], stage: Stage, *, resume: bool = False
 ) -> dict[str, Any]:
     state = ensure_stage_state(project, stage.id)
     tasks = (project.get("delivery") or {}).get("tasks", [])
@@ -1010,7 +1027,11 @@ def _execute_verification(
         prepared = verification.prepare(project, step, stage.id)
         step["review_root"] = str(prepared["root"])
         step["review_hash"] = prepared["before"]
-        agent_result = _run_agent(project, step, stage, prepared["prompt"], cwd=prepared["root"])
+        agent_result = (
+            _run_agent(project, step, stage, prepared["prompt"], cwd=prepared["root"], resume=True)
+            if resume
+            else _run_agent(project, step, stage, prepared["prompt"], cwd=prepared["root"])
+        )
         if agent_result.get("status") == "manual":
             return agent_result
         after = verification.hash_tree(prepared["root"])
@@ -1749,9 +1770,11 @@ def _execute_advance(project: dict[str, Any], step: dict[str, Any], stage: Stage
     return {"ok": True, "from": stage.id, "to": new_stage}
 
 
-def _dispatch(project: dict[str, Any], step: dict[str, Any]) -> dict[str, Any]:
+def _dispatch(
+    project: dict[str, Any], step: dict[str, Any], *, resume: bool = False
+) -> dict[str, Any]:
     stage = stage_def(step["stage"])
-    handlers = {
+    handlers: dict[str, Callable[..., dict[str, Any]]] = {
         "research": _execute_research,
         "questions": _execute_questions,
         "implementation": _execute_implementation,
@@ -1768,7 +1791,50 @@ def _dispatch(project: dict[str, Any], step: dict[str, Any]) -> dict[str, Any]:
         "gate": _execute_gate,
         "advance": _execute_advance,
     }
-    return handlers[step["kind"]](project, step, stage)
+    resumable = {"research", "implementation", "artifacts", "verification"}
+
+    def action() -> dict[str, Any]:
+        handler = handlers[step["kind"]]
+        if step["kind"] in resumable and resume:
+            result = handler(project, step, stage, resume=True)
+        else:
+            result = handler(project, step, stage)
+        save_project(project)
+        return result
+
+    run_id = step.get("run_id") or f"step:{step['id']}"
+    activity = journal.run_activity(
+        project,
+        run_id=run_id,
+        activity_key=f"step:{step['id']}",
+        kind="step",
+        name=f"step.{step['kind']}",
+        action=action,
+        args={
+            "step_id": step["id"],
+            "stage": step["stage"],
+            "kind": step["kind"],
+            "run_id": run_id,
+        },
+        idempotent=True,
+        owner=run_id,
+        step_id=step["id"],
+        metadata={"stage": step["stage"], "kind": step["kind"]},
+        summary=f"step {step['id']} ({step['kind']})",
+    )
+    value = activity.get("value")
+    if isinstance(value, dict) and value.get("status") in (
+        "manual",
+        "awaiting_human",
+        "awaiting_answers",
+    ):
+        journal.reopen_activity(
+            project,
+            run_id=run_id,
+            activity_key=f"step:{step['id']}",
+            reason=f"step is awaiting {value.get('status')}",
+        )
+    return value if isinstance(value, dict) else {"ok": bool(activity.get("ok", True))}
 
 
 def _repair(project: dict[str, Any], step: dict[str, Any], error: str) -> None:
@@ -1795,6 +1861,81 @@ def _repair(project: dict[str, Any], step: dict[str, Any], error: str) -> None:
     }
     if result.get("status") != "manual" and not result.get("ok"):
         raise ForgeError("repair agent step failed", "agent_failed")
+
+
+def _finalize_step_result(
+    project: dict[str, Any],
+    auto: dict[str, Any],
+    step: dict[str, Any],
+    run: dict[str, Any] | None,
+    result: dict[str, Any],
+) -> dict[str, Any]:
+    if isinstance(result, dict) and result.get("status") == "awaiting_human":
+        step["status"] = "awaiting_human"
+        auto["history"].append(
+            {"step": step["id"], "kind": step["kind"], "status": "awaiting_human", "at": now()}
+        )
+        if run is not None:
+            telemetry.finish_run(project, run, status="awaiting_human", outcome="human")
+        save_project(project)
+        checkpoint(project)
+        return {
+            "ok": True,
+            "step": step,
+            "execution": "human",
+            "message": result.get("message"),
+            "steps": result.get("steps", []),
+            "blockers": result.get("blockers", []),
+            "run": telemetry.run_summary(run) if run is not None else None,
+        }
+    if isinstance(result, dict) and result.get("status") == "manual":
+        step["status"] = "awaiting_execution"
+        auto["history"].append(
+            {"step": step["id"], "kind": step["kind"], "status": "awaiting_execution", "at": now()}
+        )
+        if run is not None:
+            telemetry.finish_run(project, run, status="awaiting_execution", outcome="manual")
+        save_project(project)
+        checkpoint(project)
+        return {
+            "ok": True,
+            "step": step,
+            "execution": "manual",
+            "prompt": result.get("prompt"),
+            "run": telemetry.run_summary(run) if run is not None else None,
+            "message": "Approve the step again after running the prompt with an agent.",
+        }
+    if isinstance(result, dict) and result.get("status") == "awaiting_answers":
+        step["status"] = "awaiting_approval"
+        if run is not None:
+            telemetry.finish_run(
+                project, run, status="awaiting_answers", outcome="awaiting_answers"
+            )
+        save_project(project)
+        return {"ok": True, "step": step, "execution": "awaiting_answers", **result}
+    step["status"] = "complete"
+    step["completed_at"] = now()
+    step["result"] = result
+    if run is not None:
+        telemetry.finish_run(project, run, status="complete", outcome="complete")
+    auto["history"].append(
+        {"step": step["id"], "kind": step["kind"], "status": "complete", "at": now()}
+    )
+    append_event(
+        Path(project["root"]),
+        project,
+        "autonomy.step.completed",
+        {"step": step["id"], "kind": step["kind"], "stage": step["stage"]},
+    )
+    save_project(project)
+    checkpoint(project)
+    return {
+        "ok": True,
+        "step": step,
+        "result": result,
+        "run": telemetry.run_summary(run) if run is not None else None,
+        "next": present(project)["step"],
+    }
 
 
 def approve(
@@ -1943,72 +2084,244 @@ def approve(
                 error=str(exc),
             )
         raise
-    if isinstance(result, dict) and result.get("status") == "awaiting_human":
-        step["status"] = "awaiting_human"
-        auto["history"].append(
-            {"step": step["id"], "kind": step["kind"], "status": "awaiting_human", "at": now()}
-        )
-        if run is not None:
-            telemetry.finish_run(project, run, status="awaiting_human", outcome="human")
-        save_project(project)
-        checkpoint(project)
-        return {
-            "ok": True,
-            "step": step,
-            "execution": "human",
-            "message": result.get("message"),
-            "steps": result.get("steps", []),
-            "blockers": result.get("blockers", []),
-            "run": telemetry.run_summary(run) if run is not None else None,
-        }
-    if isinstance(result, dict) and result.get("status") == "manual":
-        step["status"] = "awaiting_execution"
-        auto["history"].append(
-            {"step": step["id"], "kind": step["kind"], "status": "awaiting_execution", "at": now()}
-        )
-        if run is not None:
-            telemetry.finish_run(project, run, status="awaiting_execution", outcome="manual")
-        save_project(project)
-        checkpoint(project)
-        return {
-            "ok": True,
-            "step": step,
-            "execution": "manual",
-            "prompt": result.get("prompt"),
-            "run": telemetry.run_summary(run) if run is not None else None,
-            "message": "Approve the step again after running the prompt with an agent.",
-        }
-    if isinstance(result, dict) and result.get("status") == "awaiting_answers":
-        step["status"] = "awaiting_approval"
-        if run is not None:
-            telemetry.finish_run(
-                project, run, status="awaiting_answers", outcome="awaiting_answers"
+    return _finalize_step_result(project, auto, step, run, result)
+
+
+def _attempt_ms(attempt: dict[str, Any]) -> int:
+    started = attempt.get("started_at")
+    if not isinstance(started, str):
+        return 0
+    try:
+        from datetime import UTC, datetime
+
+        began = datetime.fromisoformat(started.replace("Z", "+00:00"))
+        if began.tzinfo is None:
+            began = began.replace(tzinfo=UTC)
+        return max(0, int((datetime.now(UTC) - began.astimezone(UTC)).total_seconds() * 1000))
+    except ValueError:
+        return 0
+
+
+def resume_interrupted(
+    project: dict[str, Any], step_id: str | None = None, *, execute: bool = True
+) -> dict[str, Any]:
+    auto = sync(project)
+    target: dict[str, Any] | None = None
+    if step_id:
+        target = next((s for s in auto["steps"] if s["id"] == step_id), None)
+        if target is None:
+            raise ForgeError(f"unknown step: {step_id}", "step")
+    else:
+        for row in auto["steps"]:
+            if row.get("status") in ("running", "interrupted") and row.get("run_id"):
+                target = row
+                break
+        if target is None:
+            raise ForgeError(
+                "no interrupted step to resume; use --step to select one",
+                "journal_resume",
             )
-        save_project(project)
-        return {"ok": True, "step": step, "execution": "awaiting_answers", **result}
-    step["status"] = "complete"
-    step["completed_at"] = now()
-    step["result"] = result
-    if run is not None:
-        telemetry.finish_run(project, run, status="complete", outcome="complete")
-    auto["history"].append(
-        {"step": step["id"], "kind": step["kind"], "status": "complete", "at": now()}
+    step = target
+    run = next(
+        (row for row in project.get("runs", []) if row.get("id") == step.get("run_id")),
+        None,
     )
+    if step["status"] in DONE:
+        if run is not None and run.get("status") in ("running", "interrupted"):
+            telemetry.finish_run(
+                project,
+                run,
+                status="complete",
+                outcome="complete",
+                error=None,
+            )
+            append_event(
+                Path(project["root"]),
+                project,
+                "autonomy.run.recovered",
+                {"step": step["id"], "run_id": run["id"], "stage": step["stage"]},
+            )
+            save_project(project)
+            checkpoint(project)
+            return {
+                "ok": True,
+                "resumed": True,
+                "reconciled": True,
+                "step": step,
+                "run": telemetry.run_summary(run),
+                "recovery": {
+                    "reconciled_activities": [],
+                    "interrupted_attempts": [],
+                    "approval_id": (step.get("approval") or {}).get("id"),
+                },
+            }
+        return {
+            "ok": True,
+            "resumed": False,
+            "step": step,
+            "message": "Step is already complete.",
+        }
+    if run is None:
+        raise ForgeError("interrupted step has no run to resume", "journal_resume")
+    approval_info = step.get("approval") or {}
+    approval_id = approval_info.get("id") or (run.get("approval") or {}).get("id")
+    if not approval_id:
+        raise ForgeError(
+            "resume requires the original step approval; re-approval is required",
+            "approval_resume",
+        )
+    validation = evidence_store.validate_approval(project, approval_id, allow_consumed=True)
+    if not validation["ok"]:
+        errors = validation.get("errors") or ["approval is invalid"]
+        code = (
+            "approval_expired"
+            if any("expired" in str(row) for row in errors)
+            else "approval_resume"
+        )
+        raise ForgeError(
+            "approval cannot be used for resume: " + "; ".join(str(row) for row in errors),
+            code,
+        )
+    approval_row = validation["approval"]
+    scope = approval_row.get("scope") or approval_info.get("scope") or {}
+    binding_errors: list[str] = []
+    if scope.get("step_id") and scope["step_id"] != step["id"]:
+        binding_errors.append("step scope mismatch")
+    if scope.get("step_kind") and scope["step_kind"] != step["kind"]:
+        binding_errors.append("step kind scope mismatch")
+    if scope.get("stage") and scope["stage"] != step["stage"]:
+        binding_errors.append("stage scope mismatch")
+    if (
+        approval_info.get("card_hash")
+        and scope.get("card_hash")
+        and approval_info.get("card_hash") != scope.get("card_hash")
+    ):
+        binding_errors.append("card hash mismatch")
+    candidate = evidence_store.candidate(project, step["stage"])
+    for key in ("commit", "tree_hash", "artifacts"):
+        if key in scope and scope.get(key) != candidate.get(key):
+            binding_errors.append(f"{key} changed since approval")
+    approved_candidate = approval_row.get("candidate")
+    if (
+        isinstance(approved_candidate, dict)
+        and approved_candidate.get("fingerprint")
+        and approved_candidate.get("fingerprint") != candidate.get("fingerprint")
+    ):
+        binding_errors.append("working tree state changed since approval")
+    packet_id = approval_info.get("packet_id") or approval_row.get("packet_id")
+    packet_path_text = approval_info.get("packet_path")
+    if not packet_path_text and packet_id:
+        packet_path_text = str(evidence_store.packet_path(project, str(packet_id)))
+    if not packet_id or not packet_path_text or not Path(str(packet_path_text)).is_file():
+        binding_errors.append("approval evidence packet is missing")
+    else:
+        packet = read_json(Path(str(packet_path_text)), None)
+        if not isinstance(packet, dict):
+            binding_errors.append("approval evidence packet is unreadable")
+        else:
+            if packet.get("sha256") != approval_row.get("packet_hash"):
+                binding_errors.append("approval packet hash mismatch")
+            verification_report = evidence_store.verify_packet(project, packet)
+            if not verification_report.get("ok"):
+                binding_errors.extend(
+                    verification_report.get("errors") or ["evidence packet is stale"]
+                )
+    if binding_errors:
+        raise ForgeError(
+            "approval scope changed; re-approval is required: "
+            + "; ".join(str(row) for row in binding_errors),
+            "approval_resume",
+        )
+    if not execute:
+        return {
+            "ok": True,
+            "resumed": False,
+            "step": step,
+            "run": telemetry.run_summary(run),
+            "resume_context": journal.resume_context(project, run["id"]),
+        }
+    recovered = journal.recover_stale(project, run_id=run["id"], force=True)
+    interrupted_attempts: list[str] = []
+    for attempt in project.get("attempts", []):
+        if attempt.get("run_id") != run["id"] or attempt.get("status") != "running":
+            continue
+        telemetry.finish_attempt(
+            project,
+            run,
+            attempt,
+            status="failed",
+            outcome="interrupted",
+            duration_ms=_attempt_ms(attempt),
+            error="process interrupted; resumed from durable journal",
+        )
+        attempt_key = f"attempt:{attempt['id']}"
+        activity = journal.get_activity(project, run_id=run["id"], activity_key=attempt_key)
+        if activity is not None and activity.get("status") in ("running", "uncertain"):
+            journal.fail_activity(
+                project,
+                run_id=run["id"],
+                activity_key=attempt_key,
+                error="process interrupted; resumed from durable journal",
+                status="failed",
+                summary="attempt interrupted before completion",
+            )
+        interrupted_attempts.append(str(attempt["id"]))
+    telemetry.resume_run(project, run, reason="durable journal resume")
+    step["status"] = "running"
+    step["error"] = None
     append_event(
         Path(project["root"]),
         project,
-        "autonomy.step.completed",
-        {"step": step["id"], "kind": step["kind"], "stage": step["stage"]},
+        "autonomy.step.resumed",
+        {
+            "step": step["id"],
+            "kind": step["kind"],
+            "stage": step["stage"],
+            "run_id": run["id"],
+            "approval_id": approval_id,
+            "recovered_activities": len(recovered.get("recovered") or []),
+        },
     )
     save_project(project)
-    checkpoint(project)
-    return {
-        "ok": True,
-        "step": step,
-        "result": result,
-        "run": telemetry.run_summary(run) if run is not None else None,
-        "next": present(project)["step"],
+    try:
+        result = _dispatch(project, step, resume=True)
+    except ForgeError as exc:
+        step["status"] = "failed"
+        step["error"] = str(exc)
+        step["attempts"] = int(step.get("attempts", 0)) + 1
+        if run.get("status") != "failed":
+            telemetry.finish_run(project, run, status="failed", outcome="error", error=str(exc))
+        auto["history"].append(
+            {
+                "step": step["id"],
+                "kind": step["kind"],
+                "status": "failed",
+                "error": step["error"],
+                "at": now(),
+            }
+        )
+        append_event(
+            Path(project["root"]),
+            project,
+            "autonomy.step.failed",
+            {"step": step["id"], "kind": step["kind"], "error": step["error"]},
+        )
+        save_project(project)
+        checkpoint(project)
+        raise ForgeError(step["error"], "step_failed") from None
+    except Exception as exc:
+        if run.get("status") != "failed":
+            telemetry.finish_run(project, run, status="failed", outcome="exception", error=str(exc))
+            save_project(project)
+        raise
+    response = _finalize_step_result(project, auto, step, run, result)
+    response["resumed"] = True
+    response["recovery"] = {
+        "recovered_activities": len(recovered.get("recovered") or []),
+        "interrupted_attempts": interrupted_attempts,
+        "approval_id": approval_id,
     }
+    return response
 
 
 def reject(project: dict[str, Any], step_id: str, reason: str) -> dict[str, Any]:

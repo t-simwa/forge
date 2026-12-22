@@ -99,7 +99,31 @@ Present the card to the user and ask for approval. Do not execute a step without
 is single-use, expires after 30 minutes and is bound to the card hash, commit, tree and artifact
 hashes shown. Status and review views are read-only projections with deterministic step IDs; only
 `next`, explicit `sync`, approve/reject and state-changing CLI actions persist. `workers` is reserved
-and execution is serial (`--workers` is accepted for compatibility only). Every run records a trace ID, attempts, tokens, cost, model and tool spans; inspect
+and execution is serial (`--workers` is accepted for compatibility only).
+
+### Durable journal and crash-safe resume (G-38/G-42)
+
+Every run, attempt, model call, tool call and Forge step/side-effect activity is recorded in a local
+SQLite journal at `.forge/journal.db` (override `FORGE_JOURNAL_PATH`). Kilo JSON events are streamed
+live; completed tools/models and terminal telemetry spans are persisted without duplication. On a
+process kill, resume the interrupted step within its original unexpired approval scope:
+
+```powershell
+forge journal <project> --action status
+forge journal <project> --action inspect --run <run-id>
+forge journal <project> --action verify
+forge journal <project> --action recover --force
+forge run <project> --action resume --step <step-id>
+```
+
+Completed step results replay without re-running handlers or duplicating side effects; completed and
+uncertain activities appear in the resume prompt. Uncertain in-flight non-idempotent activities
+require reconciliation before retry (GitHub publish and deploy run are journal-protected). Resume
+blocks on expired approval, changed candidate/tree/artifact/packet binding or missing approval and
+requires re-approval. Interrupted attempts become failed/`interrupted`, resume events are recorded,
+and the original approval identity is preserved. `journal verify` exits 2 on corruption; `recover`
+marks stale running leases uncertain. Crash-injection tests cover process kills during tools and
+during resume. Every run records a trace ID, attempts, tokens, cost, model and tool spans; inspect
 it with `forge telemetry <project> --cost --traces` or the inspector's Telemetry tab. Cost is only
 shown when the executor emits it; manual runs are marked not captured.
 

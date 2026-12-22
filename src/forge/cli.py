@@ -23,6 +23,7 @@ from . import (
     gateway,
     github,
     incidents,
+    journal,
     otel,
     performance,
     plugin_trust,
@@ -883,7 +884,30 @@ def cmd_upgrade(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     }
 
 
-RUN_ACTIONS = ("status", "next", "sync", "approve", "reject", "settings")
+RUN_ACTIONS = ("status", "next", "sync", "resume", "approve", "reject", "settings")
+
+
+def cmd_journal(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    project, _root = resolve(args, config)
+    action = args.action
+    if action == "status":
+        return {"action": action, **journal.status(project, run_id=args.run)}
+    if action == "inspect":
+        return {
+            "action": action,
+            "ok": True,
+            "run_id": args.run,
+            "activities": journal.list_activities(project, run_id=args.run),
+            "events": journal.events(project, run_id=args.run, limit=args.limit),
+        }
+    if action == "verify":
+        return {"action": action, **journal.verify_journal(project)}
+    if action == "recover":
+        return {
+            "action": action,
+            **journal.recover_stale(project, run_id=args.run, force=args.force),
+        }
+    raise ForgeError("journal action must be status, inspect, verify or recover", "journal_action")
 
 
 def cmd_run(args: argparse.Namespace, config: Config) -> dict[str, Any]:
@@ -900,6 +924,10 @@ def cmd_run(args: argparse.Namespace, config: Config) -> dict[str, Any]:
         save_project(project)
         checkpoint(project)
         return {"ok": True, **data}
+    if args.action == "resume":
+        result = autonomy.resume_interrupted(project, args.step)
+        update_registry_row(config, project)
+        return result
     if args.action == "approve":
         if not args.step:
             raise ForgeError("run approve requires --step", "step")
@@ -931,7 +959,8 @@ def cmd_run(args: argparse.Namespace, config: Config) -> dict[str, Any]:
         checkpoint(project)
         return {"ok": True, "settings": result}
     raise ForgeError(
-        "run action must be status, next, sync, approve, reject or settings", "run_action"
+        "run action must be status, next, sync, resume, approve, reject or settings",
+        "run_action",
     )
 
 
@@ -2436,7 +2465,7 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument(
         "--action",
         default="status",
-        choices=["status", "next", "sync", "approve", "reject", "settings"],
+        choices=["status", "next", "sync", "resume", "approve", "reject", "settings"],
     )
     x.add_argument("--step")
     x.add_argument("--card-hash")
@@ -2454,6 +2483,19 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--github", choices=["private", "public", "none"])
     x.add_argument("--spend", choices=["free_first", "approved_budget", "none"])
     x.set_defaults(func=cmd_run)
+
+    x = sub.add_parser("journal")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument(
+        "--action",
+        default="status",
+        choices=["status", "inspect", "verify", "recover"],
+    )
+    x.add_argument("--run")
+    x.add_argument("--force", action="store_true")
+    x.add_argument("--limit", type=int, default=200)
+    x.set_defaults(func=cmd_journal)
 
     x = sub.add_parser("review")
     review_sub = x.add_subparsers(dest="view", required=True)
@@ -2989,6 +3031,8 @@ def main() -> int:
             text = gateway.render(result, args.action)
         if not args.json and args.func is cmd_cache:
             text = cache.render(result, args.action)
+        if not args.json and args.func is cmd_journal:
+            text = journal.render(result, args.action)
         if not args.json and args.func is cmd_extension and args.action in ("trust", "registry"):
             text = plugin_trust.render(result, args.action)
         if not args.json and args.func is cmd_wizard:
@@ -3047,6 +3091,8 @@ def main() -> int:
         if args.func is cmd_incident and args.action == "audit" and not result.get("ok"):
             return 2
         if args.func is cmd_wizard and args.action == "audit" and not result.get("ok"):
+            return 2
+        if args.func is cmd_journal and args.action == "verify" and not result.get("ok"):
             return 2
         if (
             args.func is cmd_cache

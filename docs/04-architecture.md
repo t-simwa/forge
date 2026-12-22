@@ -926,3 +926,40 @@ disable redirects/proxies, bound responses and timeouts, and network export is e
 orphan/duplicate diagnostics) and `policy_denial_rate` (violations over tool-call decisions plus
 violations). `tests/test_observability.py` covers G-09 fixture/state/recovery/unsafe/eval-gate/
 verification integration and G-15 document/file/HTTP/CLI/redaction/metrics behavior.
+
+## 4.36 Durable run journal, idempotent resume and crash injection
+
+`src/forge/journal.py` owns `.forge/journal.db` (SQLite WAL, `FORGE_JOURNAL_PATH` override) with
+`activities` and append-only `journal_events` tables. Activities key on `(run_id, activity_key)` and
+carry kind, name, parent/attempt/step links, idempotency key (canonical run/key/kind/args hash),
+stored JSON result/result hash, summary, metadata, owner, lease expiry and timestamps. `start_activity`,
+`heartbeat_activity`, `complete_activity`, `fail_activity`, `reopen_activity`, `get_activity`,
+`list_activities`, `events`, `status` and `verify_journal` (integrity check plus idempotency/result
+hash validation; corrupt databases raise `journal_corrupt` or report `ok: false`) provide durable
+CRUD. `recover_stale` marks expired or forced running leases `uncertain`. `run_activity` replays
+completed/skipped/reconciled results without calling the action, rejects conflicting args or live
+leases (`journal_busy`), marks stale running rows uncertain, requires reconciliation
+(`completed`/`failed`/`blocked`/`retry`) for uncertain non-idempotent side effects, and safely retries
+idempotent or reconciled activities. `resume_context`/`replay_prompt` summarize completed and
+uncertain history.
+
+`agent.py` streams `kilo run --format json` via `subprocess.Popen` with reader threads/queue/timeout
+(while retaining the monkeypatched-`subprocess.run` test seam), journaling model/tool/attempt
+activities and terminal telemetry spans live, avoiding duplicate spans. Manual, unavailable and
+normal attempts journal lifecycle status; missing-step prompts remain reopenable. `run_prompt(resume=True)`
+reuses the sandbox and appends the completed/uncertain replay context after prompt compression.
+`tasks.py` propagates resume through task phases. `autonomy._dispatch` wraps handlers in a step
+activity (idempotent retry; handler side effects are saved before completion; manual/awaiting results
+reopen the activity), replaying stored results after crashes without re-execution. `github.publish`
+and `deploy.run` are journal-protected side effects with stored-result replay and reconciliation
+guards; uncertain publish/deploy outcomes block rather than duplicate. `autonomy.resume_interrupted`
+validates the original consumed approval (unexpired, signature, scope, candidate fingerprint,
+packet), marks interrupted attempts failed/`interrupted`, recovers stale activities, resumes the
+same approval/run identity, appends `autonomy.run.resumed`/`autonomy.step.resumed` events, and
+finalizes; expired or drifted scope raises `approval_expired`/`approval_resume`. If sync has already
+satisfied the step condition, resume finishes a lingering run with a recovery event. CLI adds
+`forge run --action resume --step` and `forge journal --action status|inspect|verify|recover`.
+`tests/test_journal.py` covers idempotency, leases, reconciliation, corruption, CLI journal
+operations, streamed model/tool journaling/telemetry dedupe, crash during tools, process kill during
+resume, crash after dispatch completion, resume prompt context, expiry/scope blocking and step
+replay.

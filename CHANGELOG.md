@@ -28,6 +28,22 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Durable run journal, idempotent resume and crash injection (G-38/G-42): `src/forge/journal.py`
+  adds a local SQLite journal at `.forge/journal.db` (override `FORGE_JOURNAL_PATH`) with an
+  append-only activity/event history, lease/owner heartbeat, idempotency keys, stored results and
+  conflict detection. `run_activity` replays completed activities without invoking the action,
+  rejects live leases, marks stale leases uncertain, requires reconciliation for uncertain
+  non-idempotent side effects, and allows safe retry for idempotent activities. Agent execution now
+  streams Kilo JSON events live through `subprocess.Popen`, journaling model/tool/attempt activities
+  and terminal telemetry spans without duplicates; resume prompts include completed/uncertain
+  activity context and reuse the sandbox. Step dispatch stores results before completion and replays
+  them after a crash; GitHub publish and deploy run are journal-protected with reconciliation
+  guards. `forge run --action resume` resumes interrupted steps only within the original unexpired
+  approval scope with unchanged candidate/tree/artifact/packet binding, records resume events,
+  finalizes interrupted attempts, and preserves single-use approval identity. `forge journal`
+  exposes status/inspect/verify/recover; corrupt journals fail verification and operations cleanly.
+  Crash-injection tests cover process kills during agent tools, during resume, and after dispatch
+  completion, asserting no duplicate side effects or lost state.
 - Trajectory, state and recovery evaluation (G-09): `src/forge/trajectory.py` adds deterministic
   `forge-trajectory-v1` grading over project runs, attempts, spans, approvals, events and policy
   violations or explicit trajectory fixtures. Checks cover approval-before-execution scope and

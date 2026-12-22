@@ -1,7 +1,7 @@
 # 13. Implementation status
 
 Version: 0.3.1  
-Date: 2026-12-20
+Date: 2026-12-22
 
 ## Implemented surfaces
 
@@ -40,6 +40,7 @@ Date: 2026-12-20
 | Derived live todos | Implemented | `status_view()` in `src/forge/ui.py` |
 | Step-approved autonomy runbook | Implemented | `src/forge/autonomy.py`, `forge run` |
 | Approval card and review views | Implemented | `src/forge/card.py`; `forge run next` decision card with diff/command/artifact/environment previews, `forge review diff`, `forge review evidence`, web Run-tab card with approve/reject/diff/evidence |
+| Durable run journal, resume and crash tests | Implemented | `src/forge/journal.py`, `agent.py`, `autonomy.py`, `github.py`, `deploy.py`, `cli.py`; SQLite activity/event journal with leases, idempotency keys, stored-result replay, uncertain-side-effect reconciliation, streamed model/tool activities, resume-prompt replay context, resume within original unexpired approval/scope, journal CLI and crash-injection tests |
 | Review 8.4 defect fixes | Implemented | `autonomy.py`, `card.py`, `artifacts.py`, `ui.py`, `cli.py`; accurate approval-mode error, reserved serial workers label, publish after gate pass with current evidence, hand-written JUnit/CycloneDX/SARIF rejection with tool gates authoritative, approval previews, and read-only status/review projections with deterministic step IDs |
 | Run telemetry, metrics and OpenTelemetry export | Implemented | `src/forge/telemetry.py`, `src/forge/otel.py`; run/attempt/model/tool spans with trace IDs, tokens, cost and outcome in `.forge/telemetry.jsonl`; `forge telemetry`, web Telemetry tab; success, first-pass, rework, approval latency/reversal, cost and time per stage, trace completeness and policy-denial rate; OTLP JSON file export and optional OTLP/HTTP POST with GenAI semantic attributes, safe URL/redirect/size/timeout constraints and optional `FORGE_OTLP_TOKEN` |
 | Golden evaluation harness and trajectory grading | Implemented | `src/forge/eval.py`, `src/forge/trajectory.py`, `tests/golden/`; five hidden-test projects with safe trajectory fixtures, requirement mapping, secret/SAST review, artifact quality, repeated-run variance, cost-quality Pareto, strict baseline gate and failure taxonomy; deterministic G-09 approval/policy/scope/test/trace/retry/evidence/state grading in eval and verification gates; `forge eval list|run|report|gate` |
@@ -75,7 +76,7 @@ Date: 2026-12-20
 | Contract testing | Implemented | `src/forge/contract.py`, `forge contract`; OpenAPI 3.x/AsyncAPI 2.x/3.x structural validation, live spec comparison, response probes, report and evidence |
 | Accessibility gate | Implemented | `src/forge/accessibility.py`, `forge accessibility`; WCAG 2.2 AA audit of the primary journey with axe-core or a native fallback, blocking critical impacts, report and evidence |
 | Performance gate | Implemented | `src/forge/performance.py`, `forge performance`; deterministic smoke load test with p95 and error-rate budgets, report and evidence |
-| Test suite | Implemented | 261 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, Ed25519 plugin trust and signed registry, review 8.4 defect fixes, G-09 trajectory/state/recovery evaluation, G-15 OpenTelemetry export and observability metrics, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, context compression, workspace/monorepo and multi-repository graphs, signed event logs and approvals, incident/postmortem workflow, human-only setup wizard, provider-neutral model gateway, local/remote artifact cache, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
+| Test suite | Implemented | 270 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, Ed25519 plugin trust and signed registry, review 8.4 defect fixes, G-09 trajectory/state/recovery evaluation, G-15 OpenTelemetry export and observability metrics, durable run journal and crash-safe idempotent resume, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, context compression, workspace/monorepo and multi-repository graphs, signed event logs and approvals, incident/postmortem workflow, human-only setup wizard, provider-neutral model gateway, local/remote artifact cache, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
 | Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
@@ -101,7 +102,7 @@ Date: 2026-12-20
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 261 passed |
+| `python -m pytest` | 270 passed |
 | Full 17-stage synthetic lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Event-chain verification | pass |
@@ -119,7 +120,7 @@ Date: 2026-12-20
 - Plugin trust is pinned-key Ed25519 without an external CA/transparency-log or Sigstore identity layer; a configured registry is trusted only through its signed index and trusted manifest keys, and private seed files must be protected by the operator. Trust stores live in the project or an explicit/env path; explicit trust files are not automatically copied into the project store.
 - Autonomy execution is serial; the `workers` setting is stored only for forward compatibility and explicitly labelled reserved. JUnit, CycloneDX SBOM and SARIF evidence is generated by tool gates (supply-chain and security), never authored through artifact scaffold/add; release publication occurs only after the release gate passes with current evidence.
 - The artifact cache is disabled until `.forge/cache.json` enables it. Remote cache access is explicit unless `auto_pull`/`auto_push` is set, and a configured remote is trusted to serve well-formed entries for requested keys after digest verification; local entries are not encrypted at rest.
-- G-09 trajectory grading is deterministic rule-based evaluation, not an LLM judge; it grades recorded project telemetry/events/approvals/evidence, explicit trajectory fixtures, and workspace state. Durable cross-session memory, hosted rollback/environment promotion, cross-repository branch orchestration and an operated public registry service remain open.
+- G-09 trajectory grading is deterministic rule-based evaluation, not an LLM judge; it grades recorded project telemetry/events/approvals/evidence, explicit trajectory fixtures, and workspace state. Durable run journal/resume is implemented for local SQLite execution; semantic cross-session memory beyond journal replay context, hosted rollback/environment promotion, cross-repository branch orchestration and an operated public registry service remain open.
 - G-15 OpenTelemetry export emits OTLP JSON (file or HTTP POST to `/v1/traces`) with optional bearer authentication; it does not ship protobuf OTLP or auto-instrumentation, and network export is explicit-only (offline local telemetry remains the default).
 - SBOM generation prefers `cyclonedx-py` or `syft` and falls back to deterministic manifest parsing; `cosign` signing requires `FORGE_COSIGN_KEY`.
 - Rust, Java and .NET coverage report `unsupported` with a reason when their coverage tooling is absent; the release gate still requires the coverage artifact.

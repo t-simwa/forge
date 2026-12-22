@@ -63,7 +63,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 | **Plugin trust and signed registry** | Ed25519 publisher keys pinned in `.forge/extensions/trust.json` or an explicit trust store; trusted, revoked, expired and unknown-key states fail closed, a trust store makes Ed25519 signatures mandatory, and a signed registry index plus digest-verified manifests work from a shared directory or HTTPS endpoint. |
 | **Architecture invariants** | Builds a deterministic import graph for Python, JS/TS and Go, checks declared module boundaries, allow-lists and acyclic dependencies, and blocks high-risk gates on violation. |
 | **Context plane** | Indexes source symbols, documentation, dependency versions, decisions, artifacts and changed files; `forge context` answers symbol, impact, docs, decision, test-plan and handoff queries without dumping the whole repository. |
-| **Exact resume** | Checkpoint after every answer, research result, recommendation, task, evidence record and gate. |
+| **Exact resume and durable run journal** | Project checkpoints after every answer, research result, recommendation, task, evidence record and gate; a local SQLite journal records run/attempt/model/tool/side-effect activities, replays without duplicate side effects after a crash, and requires original unexpired approval scope for resume. |
 | **Delivery waves** | Reviewable task contracts with validation commands and stop conditions. |
 | **Project dossier** | Markdown, HTML and PDF generated from state, sources, decisions and evidence. |
 | **Repository intelligence** | 500 buildable repositories plus relevant outside-top-500 supplements. |
@@ -301,7 +301,8 @@ Network export is never implicit. Telemetry metrics add `trace_completeness` and
 | `forge idea` | Create a project from text, document or repository |
 | `forge projects` | List or rebuild the registry |
 | `forge next` | Show research request, question batches and navigator |
-| `forge run` | Present the step card, approve, reject or inspect the autonomous runbook |
+| `forge run` | Present the step card, approve, reject, resume an interrupted run or inspect the autonomous runbook |
+| `forge journal` | Inspect, verify, recover or clear stale activities in the durable SQLite run journal |
 | `forge review` | Show the working-tree diff or the evidence packet for a step |
 | `forge telemetry` | Show run, attempt and span telemetry with tokens, cost, trace/policy metrics; export OTLP JSON with `--otel-out` or POST with `--otlp-endpoint`/`--export-otel` |
 | `forge eval` | List, run, report or gate the golden evaluation suite and a real project workspace |
@@ -377,6 +378,7 @@ metrics. The Kilo todo list is not used for Forge stages.
   project.json
   events.jsonl          hash-chained append-only history
   telemetry.jsonl       run, attempt, model and tool spans
+  journal.db            durable SQLite run/attempt/model/tool/side-effect journal
   mutation/report.json  latest mutation score and survivors
   contract/report.json  latest contract validation, drift and probe results
   accessibility/report.json  latest WCAG audit, violations and blocking count
@@ -395,6 +397,11 @@ metrics. The Kilo todo list is not used for Forge stages.
 ```powershell
 forge pause "Acme Books" --reason "end of day"
 forge resume "Acme Books"
+forge run "Acme Books" --action resume --step <step-id>
+forge journal "Acme Books" --action status
+forge journal "Acme Books" --action inspect --run <run-id>
+forge journal "Acme Books" --action verify
+forge journal "Acme Books" --action recover --force
 forge verify "Acme Books" --require-signatures
 forge incident "Acme Books" --action open --title "Checkout outage" --severity sev1 --owner alice --impact "Checkout errors"
 forge incident "Acme Books" --action resolve --incident <incident-id> --note "Failover restored service"
@@ -412,13 +419,20 @@ forge gateway "Acme Books" --action complete --model fast --prompt "Summarise th
 forge gateway "Acme Books" --action spend
 ```
 
-Resume works in a fresh process with no chat history.
+Resume works in a fresh process with no chat history. For an interrupted execution, the durable
+SQLite journal (`.forge/journal.db`, override with `FORGE_JOURNAL_PATH`) streams Kilo model/tool
+events live, records attempt and step activities with idempotency keys, and replays completed step
+results without re-executing handlers. Completed tool/model activities are included in the resume
+prompt; uncertain in-flight activities are listed for reconciliation before retry. Resume requires
+the original consumed approval to remain unexpired with unchanged card/tree/artifact/packet binding
+and records `autonomy.run.resumed`/`autonomy.step.resumed` events. Step dispatch, GitHub publish
+and deploy run use the journal's stored-result/reconciliation semantics.
 
 ## Quality
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 261 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local/remote artifact cache, plugin Ed25519 trust/signature verification and signed registry, review 8.4 defect fixes, trajectory/state/recovery evaluation, OpenTelemetry OTLP export and observability metrics, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
+| Unit and integration tests | 270 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local/remote artifact cache, plugin Ed25519 trust/signature verification and signed registry, review 8.4 defect fixes, trajectory/state/recovery evaluation, OpenTelemetry OTLP export and observability metrics, durable run journal and crash-safe idempotent resume, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

@@ -71,6 +71,24 @@ untracked files, explicitly labelled as a preview that may include unrelated cha
 web inspector renders the same card in the Run tab with Approve, Reject, Diff and Evidence controls
 over `/api/run`, including the preview block.
 
+## Durable run journal and crash-safe resume (G-38/G-42)
+
+`.forge/journal.db` is a local SQLite journal (override with `FORGE_JOURNAL_PATH`) recording
+run/attempt/model/tool/step/side-effect activities with idempotency keys, args/result hashes,
+stored results, owners, leases and an append-only event history. `run_activity` replays completed
+activities without calling the action again, rejects live leases, marks stale leases uncertain,
+requires reconciliation for uncertain non-idempotent side effects, and safely retries idempotent
+activities. Agent execution streams Kilo JSON events live via `Popen`, journaling tool/model/attempt
+activities and terminal spans without duplicate telemetry; resume prompts include completed and
+uncertain activity context. Step dispatch stores its result before completion so a crash after
+dispatch replays the stored result without re-running the handler; GitHub publish and deploy run are
+journal-protected with reconciliation guards. `forge run --action resume` accepts only the original
+unexpired approval with unchanged card/tree/artifact/packet binding, marks interrupted attempts and
+stale activities, records resume/recovery events, and requires re-approval on expiry or scope drift.
+`forge journal` exposes `status`, `inspect`, `verify` (exit 2 on integrity failure) and `recover`.
+Crash-injection tests cover kills during tool execution, during resume and after dispatch
+completion with no duplicate side effects or lost state.
+
 Status, view, review and policy projections are read-only: they run sync on a deep copy with
 deterministic step IDs so reads never save `project.json` or mutate the caller's object. Explicit
 mutations (`next`/present, sync, approve, reject and state-changing CLI actions) persist the
@@ -95,6 +113,8 @@ hash-chained `events.jsonl` and the project state (`runs`, `attempts`).
 | `forge telemetry <project> --otel-out traces.json` | Export OTLP JSON spans to a file |
 | `forge telemetry <project> --otlp-endpoint <url>` | POST OTLP JSON spans to an explicit collector `/v1/traces` endpoint |
 | `forge telemetry <project> --export-otel` | Export to `OTEL_EXPORTER_OTLP_ENDPOINT` (and optional `--otel-out`) |
+| `forge run <project> --action resume --step <id>` | Resume an interrupted step within its original unexpired approval scope |
+| `forge journal <project> --action status|inspect|verify|recover` | Inspect/verify the durable SQLite journal or mark stale running activities uncertain |
 | `forge migrate <project> --dry-run` | Preview the schema 4 defaults, missing keys and backup path |
 
 Metrics are computed from real telemetry: step success, first-pass verification, rework, approval
@@ -479,7 +499,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 261 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 270 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

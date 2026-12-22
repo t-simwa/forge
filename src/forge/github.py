@@ -9,8 +9,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import policy
-from .core import SECRET_PATTERNS, ForgeError, now, redact
+from . import journal, policy
+from .core import SECRET_PATTERNS, ForgeError, digest, now, redact
 from .stacks import ensure_baseline
 
 BASE_BRANCH = "main"
@@ -736,6 +736,70 @@ def previous_release(project: dict[str, Any], version: str | None = None) -> dic
 
 
 def publish(
+    project: dict[str, Any],
+    version: str,
+    notes: str,
+    kind: str = "publish",
+    assets: list[str] | None = None,
+) -> dict[str, Any]:
+    tag = f"v{version.lstrip('v')}"
+    run_id = f"github.publish:{project.get('id', 'project')}:{tag}"
+    asset_paths = [str(path) for path in (assets or [])]
+
+    def reconcile(_activity: dict[str, Any]) -> dict[str, Any]:
+        existing = next(
+            (
+                row
+                for row in project.get("releases") or []
+                if isinstance(row, dict) and str(row.get("tag")) == tag and row.get("ok") is True
+            ),
+            None,
+        )
+        if existing is not None:
+            return {
+                "status": "completed",
+                "result": {
+                    "ok": True,
+                    "tag": tag,
+                    "url": (project.get("repository") or {}).get("url"),
+                    "pull_request": existing.get("pull_request"),
+                    "result": {"ok": True, "reconciled": True},
+                },
+                "summary": f"GitHub release {tag} already exists",
+            }
+        return {
+            "status": "blocked",
+            "reason": (
+                f"GitHub release outcome for {tag} is uncertain; reconcile the release "
+                "on GitHub before retrying"
+            ),
+        }
+
+    result = journal.run_activity(
+        project,
+        run_id=run_id,
+        activity_key="github.publish",
+        kind="side_effect",
+        name=f"github.publish:{tag}",
+        action=lambda: _publish_impl(project, version, notes, kind, assets),
+        args={
+            "version": version,
+            "tag": tag,
+            "notes_hash": digest(notes),
+            "kind": kind,
+            "assets": asset_paths,
+        },
+        idempotent=False,
+        reconcile=reconcile,
+        owner=run_id,
+        metadata={"tag": tag, "kind": kind},
+        summary=f"publish GitHub release {tag}",
+    )
+    value = result.get("value")
+    return value if isinstance(value, dict) else {"ok": bool(result.get("ok"))}
+
+
+def _publish_impl(
     project: dict[str, Any],
     version: str,
     notes: str,

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from . import policy, signing, toolchain
+from . import journal, policy, signing, toolchain
 from .core import (
     ForgeError,
     digest,
@@ -450,18 +450,75 @@ def run(
     approval["consumed_at"] = now()
     approval["deployment_id"] = deployment["id"]
     signing.sign_record(approval)
-    try:
+    activity_run_id = f"deploy:{approval['id']}"
+
+    def execute_adapter() -> dict[str, Any]:
         if env["adapter"] == "command":
-            deployment["adapter_result"] = _run_command(project, env)
+            adapter_result = _run_command(project, env)
         else:
-            deployment["adapter_result"] = _webhook(
-                project, selected, env, artifact, deployment["id"]
-            )
+            adapter_result = _webhook(project, selected, env, artifact, deployment["id"])
         health = _wait_health(env["health_url"], int(env["health_timeout"]))
-        deployment["health"] = health
-        if not health.get("ok"):
+        return {"adapter_result": adapter_result, "health": health}
+
+    def reconcile_deploy(_activity: dict[str, Any]) -> dict[str, Any]:
+        existing = next(
+            (
+                row
+                for row in project.get("deployments") or []
+                if isinstance(row, dict)
+                and row.get("approval_id") == approval["id"]
+                and row.get("environment") == selected
+                and row.get("status") == "deployed"
+            ),
+            None,
+        )
+        if existing is not None:
+            return {
+                "status": "completed",
+                "result": {
+                    "adapter_result": existing.get("adapter_result"),
+                    "health": existing.get("health"),
+                },
+                "summary": f"deployment to {selected} already completed",
+            }
+        return {
+            "status": "blocked",
+            "reason": (
+                f"deployment outcome for {selected} is uncertain; reconcile the provider "
+                "before retrying"
+            ),
+        }
+
+    try:
+        activity = journal.run_activity(
+            project,
+            run_id=activity_run_id,
+            activity_key=f"deploy.run:{selected}",
+            kind="side_effect",
+            name=f"deploy.{env['adapter']}:{selected}",
+            action=execute_adapter,
+            args={
+                "environment": selected,
+                "adapter": env["adapter"],
+                "artifact_id": artifact.get("id"),
+                "artifact_digest": artifact.get("digest"),
+                "approval_id": approval["id"],
+                "version": deployment["version"],
+            },
+            idempotent=False,
+            reconcile=reconcile_deploy,
+            owner=activity_run_id,
+            metadata={"environment": selected, "deployment_id": deployment["id"]},
+            summary=f"deploy {deployment['version']} to {selected}",
+        )
+        raw_payload = activity.get("value")
+        payload: dict[str, Any] = raw_payload if isinstance(raw_payload, dict) else {}
+        deployment["adapter_result"] = payload.get("adapter_result")
+        deployment["health"] = payload.get("health")
+        if not isinstance(deployment["health"], dict) or not deployment["health"].get("ok"):
             raise ForgeError(
-                f"deployment health check failed for {selected}: {health}", "deploy_health"
+                f"deployment health check failed for {selected}: {deployment['health']}",
+                "deploy_health",
             )
         deployment["status"] = "deployed"
         deployment["completed_at"] = now()

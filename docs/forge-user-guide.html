@@ -636,6 +636,24 @@ forge resume &quot;Biashara&quot;
 forge verify &quot;Biashara&quot;
 </code></pre>
 <p><code>forge resume</code> reconstructs the checkpoint and next action. It never requires chat history.</p>
+<h3>Crash-safe run resumption and the durable journal</h3>
+<p>Agent execution streams Kilo model/tool events into <code>.forge/journal.db</code> (a local SQLite journal)
+as they happen. If the process is killed mid-step, inspect the journal and resume the interrupted
+step:</p>
+<pre><code class="language-powershell">forge journal &quot;Biashara&quot; --action status
+forge journal &quot;Biashara&quot; --action inspect --run &lt;run-id&gt;
+forge journal &quot;Biashara&quot; --action verify
+forge journal &quot;Biashara&quot; --action recover --force
+forge run &quot;Biashara&quot; --action resume --step &lt;step-id&gt;
+</code></pre>
+<p>Resume is allowed only for the original unexpired approval scope with unchanged candidate,
+tree, artifact and evidence-packet binding; expired or changed scope requires re-approval.
+Completed model/tool/step activities are replayed from the journal without repeating effects,
+completed and uncertain activities are listed in the resume prompt, and uncertain in-flight
+non-idempotent side effects require reconciliation before retry. Interrupted attempts are marked
+failed with outcome <code>interrupted</code>, <code>autonomy.run.resumed</code>/<code>autonomy.step.resumed</code> events are
+recorded, and the original single-use approval identity is preserved. <code>verify</code> exits <code>2</code> on a
+corrupt journal; <code>recover</code> marks stale running activities uncertain without duplicating side effects.</p>
 <p><code>forge verify</code> checks:</p>
 <ul>
 <li>event sequence;</li>

@@ -238,11 +238,25 @@ def start_run(
     return run
 
 
-def resume_run(project: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
-    if run.get("status") in ("awaiting_execution", "awaiting_answers"):
+def resume_run(
+    project: dict[str, Any], run: dict[str, Any], *, reason: str = "approval resumed"
+) -> dict[str, Any]:
+    if run.get("status") in ("awaiting_execution", "awaiting_answers", "running", "interrupted"):
+        previous = run.get("status")
         run["status"] = "running"
         run["outcome"] = None
         run["error"] = None
+        _event(
+            project,
+            "autonomy.run.resumed",
+            {
+                "run_id": run["id"],
+                "trace_id": run["trace_id"],
+                "step": run["step_id"],
+                "previous_status": previous,
+                "reason": reason,
+            },
+        )
         _persist(project)
     return run
 

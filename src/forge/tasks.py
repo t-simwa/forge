@@ -169,6 +169,8 @@ def _run_phase_agent(
     phase: str,
     prompt: str,
     cwd: Path,
+    *,
+    resume: bool = False,
 ) -> dict[str, Any] | None:
     output = _output(step, task, f"{phase}.json")
     if output.exists():
@@ -182,6 +184,7 @@ def _run_phase_agent(
         kind=f"task-{phase}",
         run_id=step.get("run_id"),
         trace_step_id=step["id"],
+        resume=resume,
     )
     if result.get("status") == "manual":
         return {
@@ -272,7 +275,12 @@ def _review_prompt(
 
 
 def _run_red(
-    project: dict[str, Any], step: dict[str, Any], task: dict[str, Any], worktree: Path
+    project: dict[str, Any],
+    step: dict[str, Any],
+    task: dict[str, Any],
+    worktree: Path,
+    *,
+    resume: bool = False,
 ) -> dict[str, Any] | None:
     if task["tdd"].get("red"):
         return None
@@ -285,6 +293,7 @@ def _run_red(
             "red",
             _red_prompt(project, task, worktree, output),
             worktree,
+            resume=resume,
         )
         if manual:
             return manual
@@ -371,7 +380,12 @@ def _run_selected_tests(
 
 
 def _run_green(
-    project: dict[str, Any], step: dict[str, Any], task: dict[str, Any], worktree: Path
+    project: dict[str, Any],
+    step: dict[str, Any],
+    task: dict[str, Any],
+    worktree: Path,
+    *,
+    resume: bool = False,
 ) -> dict[str, Any] | None:
     if task["tdd"].get("green"):
         return None
@@ -384,6 +398,7 @@ def _run_green(
             "green",
             _green_prompt(project, task, worktree, output),
             worktree,
+            resume=resume,
         )
         if manual:
             return manual
@@ -427,7 +442,12 @@ def _diff(worktree: Path) -> str:
 
 
 def _run_review(
-    project: dict[str, Any], step: dict[str, Any], task: dict[str, Any], worktree: Path
+    project: dict[str, Any],
+    step: dict[str, Any],
+    task: dict[str, Any],
+    worktree: Path,
+    *,
+    resume: bool = False,
 ) -> dict[str, Any] | None:
     if task["review"].get("ok"):
         return None
@@ -441,6 +461,7 @@ def _run_review(
             "review",
             _review_prompt(project, task, worktree, _diff(worktree), output),
             worktree,
+            resume=resume,
         )
         if manual:
             return manual
@@ -533,18 +554,34 @@ def _merge_task(project: dict[str, Any], task: dict[str, Any]) -> None:
 
 
 def run_task(
-    project: dict[str, Any], step: dict[str, Any], task: dict[str, Any]
+    project: dict[str, Any],
+    step: dict[str, Any],
+    task: dict[str, Any],
+    *,
+    resume: bool = False,
 ) -> dict[str, Any] | None:
     worktree = Path(task["worktree"]) if task.get("worktree") else _prepare_worktree(project, task)
     if not worktree.exists():
         worktree = _prepare_worktree(project, task)
-    manual = _run_red(project, step, task, worktree)
+    manual = (
+        _run_red(project, step, task, worktree, resume=True)
+        if resume
+        else _run_red(project, step, task, worktree)
+    )
     if manual:
         return manual
-    manual = _run_green(project, step, task, worktree)
+    manual = (
+        _run_green(project, step, task, worktree, resume=True)
+        if resume
+        else _run_green(project, step, task, worktree)
+    )
     if manual:
         return manual
-    manual = _run_review(project, step, task, worktree)
+    manual = (
+        _run_review(project, step, task, worktree, resume=True)
+        if resume
+        else _run_review(project, step, task, worktree)
+    )
     if manual:
         return manual
     if not task["commits"]:
@@ -603,7 +640,13 @@ def _run_integration(project: dict[str, Any], step: dict[str, Any], stage: str) 
     }
 
 
-def execute(project: dict[str, Any], step: dict[str, Any], stage: str) -> dict[str, Any]:
+def execute(
+    project: dict[str, Any],
+    step: dict[str, Any],
+    stage: str,
+    *,
+    resume: bool = False,
+) -> dict[str, Any]:
     _ensure_git(project)
     data = ensure_graph(project)
     tasks = data["tasks"]
@@ -616,7 +659,11 @@ def execute(project: dict[str, Any], step: dict[str, Any], stage: str) -> dict[s
                 continue
             data["execution"]["task_id"] = task["id"]
             task["status"] = "in_progress"
-            manual = run_task(project, step, task)
+            manual = (
+                run_task(project, step, task, resume=True)
+                if resume
+                else run_task(project, step, task)
+            )
             if manual:
                 data["execution"]["phase"] = manual["phase"]
                 data["execution"]["status"] = "awaiting_execution"
