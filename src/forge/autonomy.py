@@ -641,6 +641,9 @@ def _research_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage
             "Do not repeat searches or loop. Finish quickly and write the output file.",
             "5. Record source URL, title, publish date when available, excerpt, retrieved time and confidence. "
             "Cross-check critical claims against a second source and state contradictions or gaps honestly.",
+            "6. Every item in `claims` MUST include at least one URL from `sources`; never emit an empty "
+            "`sources` array. Put assumptions and gaps in `synthesis` or `contradictions`, not in claims. "
+            "Re-read every claim before writing and remove any claim that has no verified source.",
             "",
             _context_text(project, step, stage, limit=8),
             "",
@@ -673,7 +676,8 @@ def _research_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage
                 indent=2,
             ),
             "",
-            "Do not write `.forge/project.json` or mutate state directly.",
+            "Every claim's `sources` array must list at least one URL that appears in the top-level "
+            "`sources` list. Do not write `.forge/project.json` or mutate state directly.",
         ]
     )
 

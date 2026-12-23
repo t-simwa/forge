@@ -63,6 +63,52 @@ def test_manual_executor_writes_prompt_then_accepts_output(
     assert completed["next"]["kind"] == "questions"
 
 
+def test_research_validation_names_claim_without_source(
+    forge: Forge, project: tuple[dict, Path]
+) -> None:
+    _, root = project
+    step = _present(forge, root)["step"]
+    _approve(forge, root, step["id"])
+    output = Path(step["workspace"]) / "research.json"
+    output.write_text(
+        json.dumps(
+            {
+                "status": "complete",
+                "synthesis": "Recorded research.",
+                "sources": [
+                    {
+                        "url": "https://example.com/research",
+                        "title": "Research source",
+                        "excerpt": "Evidence.",
+                        "confidence": "high",
+                    }
+                ],
+                "claims": [
+                    {
+                        "claim": "Supported claim.",
+                        "sources": ["https://example.com/research"],
+                        "confidence": "high",
+                    },
+                    {
+                        "claim": "Unsupported assumption.",
+                        "sources": [],
+                        "confidence": "low",
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    failed = _approve(forge, root, step["id"], ok=False)
+    assert failed["code"] == "step_failed"
+    assert "claim 2" in failed["error"]
+    assert "Unsupported assumption" in failed["error"]
+    evidence = forge.run("review", "evidence", "--path", str(root), "--step", step["id"])
+    assert evidence["failure"]["error"] == failed["error"]
+    assert evidence["step"]["status"] == "failed"
+    assert evidence["step"]["error"] == failed["error"]
+
+
 def test_questions_step_requires_answers(forge: Forge, project: tuple[dict, Path]) -> None:
     _, root = project
     step = _present(forge, root)["step"]

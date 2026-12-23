@@ -959,6 +959,12 @@ def render_evidence(data: dict[str, Any]) -> str:
     )
     if gate.get("errors"):
         lines.append("  " + "; ".join(gate["errors"]))
+    failure = data.get("failure")
+    if failure:
+        lines.append(
+            f"Step failure: {failure.get('error') or 'unknown'}"
+            f" (attempts {failure.get('attempts') if failure.get('attempts') is not None else '?'})"
+        )
     if data.get("supply_chain") is not None:
         supply = data["supply_chain"]
         lines.append(f"Supply chain: {'ok' if supply.get('ok') else 'blocked'}")
@@ -1027,18 +1033,37 @@ def review_evidence(project: dict[str, Any], step: dict[str, Any]) -> dict[str, 
         )
     gate = evidence_store.verify_gate(project, stage_id)
     supply = supply_chain.verify(project, stage_id) if stage_id == "release" else None
+    error = str(step.get("error") or "")
+    status = step.get("status")
+    failure = (
+        {
+            "status": status,
+            "attempts": step.get("attempts"),
+            "error": error[:2000],
+        }
+        if error or status == "failed"
+        else None
+    )
     return {
         "ok": True,
         "view": "evidence",
         "project": project["id"],
         "stage": stage_id,
-        "step": {"id": step["id"], "kind": step.get("kind"), "title": step.get("title")},
+        "step": {
+            "id": step["id"],
+            "kind": step.get("kind"),
+            "title": step.get("title"),
+            "status": status,
+            "attempts": step.get("attempts"),
+            "error": error[:2000] or None,
+        },
         "candidate": evidence_store.candidate(project, stage_id),
         "artifacts": artifact_audit(project, stage_id)["stages"][0],
         "evidence": rows,
         "security": _security_status(project, stage_id),
         "browser": browser.latest(project, stage_id),
         "verification": state.get("verification") or {},
+        "failure": failure,
         "gate": {
             "status": state.get("gate_status"),
             "ok": gate.get("ok"),

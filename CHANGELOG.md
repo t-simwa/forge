@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Fixed
 
+- Research validation failures now name the offending claim index and text instead of only
+  reporting "every claim needs at least one source"; the research prompt requires each claim to
+  cite at least one URL from the recorded sources and keeps assumptions/gaps in synthesis or
+  contradictions, and `review evidence` now exposes the failed step status, attempt count and
+  error in both JSON and text output.
 - Research steps now use Parallel-only research without slow browser loops: `approval_rules`
   explicitly deny every Playwright/browser/webmcp tool (overriding merged global Kilo permissions),
   research launches get `PARALLEL_API_KEY` from the broker only for that step so the Parallel MCP

@@ -27,6 +27,7 @@ def stage_request(project: dict[str, Any], stage: Stage) -> dict[str, Any]:
             "Cross-check critical claims against a second source.",
             "Record source URL, title, date, excerpt and retrieval time.",
             "Use deep research only with budget approval.",
+            "Every claim needs at least one source URL; put gaps and assumptions in synthesis.",
         ],
         "record_with": f"forge research <project> --stage {stage.id} --file <research.json>",
     }
@@ -60,11 +61,16 @@ def record_research(
             "content_hash": digest(source),
         }
         recorded.append(entry)
-    for claim in claims:
-        if not claim.get("claim"):
-            raise ForgeError("every claim needs text", "claim_shape")
+    for index, claim in enumerate(claims, start=1):
+        claim_text = normalize(str(claim.get("claim") or ""))[:120]
+        if not claim_text:
+            raise ForgeError(f"claim {index} needs text", "claim_shape")
         if not claim.get("sources"):
-            raise ForgeError("every claim needs at least one source", "claim_source")
+            label = f"claim {index} ({claim_text!r})" if claim_text else f"claim {index}"
+            raise ForgeError(
+                f"every claim needs at least one source: {label} has no source URL",
+                "claim_source",
+            )
     state["research"] = {
         "status": payload.get("status", "complete"),
         "synthesis": payload.get("synthesis", ""),
