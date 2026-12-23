@@ -277,8 +277,8 @@ def test_research_prompt_is_parallel_only_and_not_auto_repaired(
     assert "browser automation" in prompt
     assert "shell/bash" in prompt
     assert "at most 3" in prompt.lower()
-    assert "never emit an empty" in prompt
-    assert "every claim's `sources` array must list at least one" in prompt.lower()
+    assert "unsupported warning for user review" in prompt
+    assert "unsupported claims are allowed" in prompt.lower()
 
     repaired: list[str] = []
 

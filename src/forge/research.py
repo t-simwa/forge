@@ -27,7 +27,7 @@ def stage_request(project: dict[str, Any], stage: Stage) -> dict[str, Any]:
             "Cross-check critical claims against a second source.",
             "Record source URL, title, date, excerpt and retrieval time.",
             "Use deep research only with budget approval.",
-            "Every claim needs at least one source URL; put gaps and assumptions in synthesis.",
+            "Cite a source URL for each claim where possible; unsupported claims are flagged for user review.",
         ],
         "record_with": f"forge research <project> --stage {stage.id} --file <research.json>",
     }
@@ -61,21 +61,30 @@ def record_research(
             "content_hash": digest(source),
         }
         recorded.append(entry)
+    recorded_claims = []
+    warnings = []
     for index, claim in enumerate(claims, start=1):
         claim_text = normalize(str(claim.get("claim") or ""))[:120]
         if not claim_text:
             raise ForgeError(f"claim {index} needs text", "claim_shape")
-        if not claim.get("sources"):
-            label = f"claim {index} ({claim_text!r})" if claim_text else f"claim {index}"
-            raise ForgeError(
-                f"every claim needs at least one source: {label} has no source URL",
-                "claim_source",
+        supported = bool(claim.get("sources"))
+        entry = {**claim, "supported": supported}
+        recorded_claims.append(entry)
+        if not supported:
+            warnings.append(
+                {
+                    "code": "unsupported_claim",
+                    "claim_index": index,
+                    "claim": claim_text,
+                    "message": f"claim {index} has no source URL and needs user review",
+                }
             )
     state["research"] = {
         "status": payload.get("status", "complete"),
         "synthesis": payload.get("synthesis", ""),
         "sources": recorded,
-        "claims": claims,
+        "claims": recorded_claims,
+        "warnings": warnings,
         "contradictions": payload.get("contradictions", []),
         "recorded_at": now(),
         "budget_units": int(payload.get("budget_units", 0)),

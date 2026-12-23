@@ -1013,9 +1013,10 @@ research Kilo process receives `PARALLEL_API_KEY` for its MCP server, the prompt
 automatic repair loops. Step workspace edit/write allows are emitted relative to every ancestor
 worktree anchor (including the Windows drive root Kilo selects for non-Git sandboxes) so Kilo's
 `write` pattern matches and `research.json` is accepted while writes outside the workspace remain
-denied. Research validation diagnostics now name the exact claim index and text that lacks a
-source, the research prompt explicitly requires every claim to cite a recorded source URL, and
-<code>review evidence</code> exposes failed-step status, attempts and error in JSON and text.</p>
+denied. Research claims without a source are now accepted with <code>supported: false</code> and
+an <code>unsupported_claim</code> warning surfaced in <code>review evidence</code> for user review
+instead of failing the step; <code>review evidence</code> also exposes failed-step status, attempts
+and error in JSON and text.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>

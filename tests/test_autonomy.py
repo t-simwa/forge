@@ -63,7 +63,7 @@ def test_manual_executor_writes_prompt_then_accepts_output(
     assert completed["next"]["kind"] == "questions"
 
 
-def test_research_validation_names_claim_without_source(
+def test_research_allows_unsupported_claim_with_warning(
     forge: Forge, project: tuple[dict, Path]
 ) -> None:
     _, root = project
@@ -99,14 +99,18 @@ def test_research_validation_names_claim_without_source(
         ),
         encoding="utf-8",
     )
-    failed = _approve(forge, root, step["id"], ok=False)
-    assert failed["code"] == "step_failed"
-    assert "claim 2" in failed["error"]
-    assert "Unsupported assumption" in failed["error"]
+    completed = _approve(forge, root, step["id"])
+    assert completed["step"]["status"] == "complete"
     evidence = forge.run("review", "evidence", "--path", str(root), "--step", step["id"])
-    assert evidence["failure"]["error"] == failed["error"]
-    assert evidence["step"]["status"] == "failed"
-    assert evidence["step"]["error"] == failed["error"]
+    research = evidence["research"]
+    assert research["warnings"][0]["code"] == "unsupported_claim"
+    assert research["warnings"][0]["claim_index"] == 2
+    assert "Unsupported assumption" in research["warnings"][0]["claim"]
+    assert research["unsupported_claims"][0]["claim"] == "Unsupported assumption."
+    rendered = forge.text("review", "evidence", "--path", str(root), "--step", step["id"])
+    assert rendered.returncode == 0, rendered.stderr
+    assert "Research warnings: 1 unsupported claim(s)" in rendered.stdout
+    assert "Unsupported assumption" in rendered.stdout
 
 
 def test_questions_step_requires_answers(forge: Forge, project: tuple[dict, Path]) -> None:

@@ -959,6 +959,16 @@ def render_evidence(data: dict[str, Any]) -> str:
     )
     if gate.get("errors"):
         lines.append("  " + "; ".join(gate["errors"]))
+    research = data.get("research") or {}
+    research_warnings = research.get("warnings") or []
+    if research_warnings:
+        lines.append(
+            f"Research warnings: {len(research_warnings)} unsupported claim(s) need user review"
+        )
+        for warning in research_warnings[:10]:
+            lines.append(
+                f"  claim {warning.get('claim_index')}: {warning.get('claim') or warning.get('message')}"
+            )
     failure = data.get("failure")
     if failure:
         lines.append(
@@ -1033,6 +1043,22 @@ def review_evidence(project: dict[str, Any], step: dict[str, Any]) -> dict[str, 
         )
     gate = evidence_store.verify_gate(project, stage_id)
     supply = supply_chain.verify(project, stage_id) if stage_id == "release" else None
+    research = state.get("research") or {}
+    research_view = {
+        "status": research.get("status"),
+        "sources": len(research.get("sources") or []),
+        "claims": len(research.get("claims") or []),
+        "unsupported_claims": [
+            {
+                "claim_index": index,
+                "claim": claim.get("claim"),
+                "confidence": claim.get("confidence"),
+            }
+            for index, claim in enumerate(research.get("claims") or [], start=1)
+            if not claim.get("supported", True)
+        ],
+        "warnings": research.get("warnings") or [],
+    }
     error = str(step.get("error") or "")
     status = step.get("status")
     failure = (
@@ -1063,6 +1089,7 @@ def review_evidence(project: dict[str, Any], step: dict[str, Any]) -> dict[str, 
         "security": _security_status(project, stage_id),
         "browser": browser.latest(project, stage_id),
         "verification": state.get("verification") or {},
+        "research": research_view,
         "failure": failure,
         "gate": {
             "status": state.get("gate_status"),
