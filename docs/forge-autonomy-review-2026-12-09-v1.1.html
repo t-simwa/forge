@@ -1010,7 +1010,10 @@ only marked recommended), never auto-opening a project. Research steps are harde
 mode: all Playwright/browser/webmcp tools are explicitly denied after wildcard policy, only the
 research Kilo process receives `PARALLEL_API_KEY` for its MCP server, the prompt permits bounded
 `parallel_web_search`/`parallel_web_fetch` only, research has a 300-second cap and is excluded from
-automatic repair loops.</p>
+automatic repair loops. Step workspace edit/write allows are emitted relative to every ancestor
+worktree anchor (including the Windows drive root Kilo selects for non-Git sandboxes) so Kilo's
+`write` pattern matches and `research.json` is accepted while writes outside the workspace remain
+denied.</p>
 <h3>Supporting changes delivered with the P0 set</h3>
 <ul>
 <li><strong>Local verification replaced hosted Actions.</strong> <code>scripts/verify.py</code> runs Ruff, format checking, mypy, the full test suite, the package build and <code>scripts/secret_scan.py</code> over history. The pre-push hook runs the same verification; tracked hooks make the setup portable.</li>

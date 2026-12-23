@@ -204,6 +204,12 @@ def test_approval_rules_are_step_scoped(tmp_path: Path) -> None:
     assert review["playwright_*"]["*"] == "deny"
     assert green["playwright_browser_evaluate"]["*"] == "deny"
 
+    drive_relative = Path(os.path.relpath(workspace, Path(workspace.anchor))).as_posix()
+    assert _permission(research["edit"], f"{relative_workspace}/research.json") == "allow"
+    assert _permission(research["edit"], f"{drive_relative}/research.json") == "allow"
+    assert _permission(research["edit"], "../../outside.json") == "deny"
+    assert _permission(research["edit"], "Projects/other-project/file.json") == "deny"
+
     external_workspace = str(workspace / "research.json")
     assert _permission(review["external_directory"], external_workspace) == "allow"
     assert _permission(review["external_directory"], str(tmp_path / "outside.txt")) == "deny"

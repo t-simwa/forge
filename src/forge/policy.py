@@ -540,17 +540,36 @@ def _relative_patterns(anchor: Path, target: Path) -> set[str]:
     }
 
 
+def _permission_anchors(run_root: Path, workspace: Path) -> set[Path]:
+    workspace_resolved = workspace.resolve()
+    anchors: set[Path] = set()
+    for start in (run_root.resolve(), workspace_resolved):
+        for candidate in (start, *start.parents):
+            if candidate != workspace_resolved:
+                anchors.add(candidate)
+    return anchors
+
+
 def approval_rules(
     project: dict[str, Any], kind: str, run_root: Path, workspace: Path
 ) -> dict[str, Any]:
     """Build a Kilo permission manifest for one step.
 
     The manifest is injected through KILO_PERMISSION and evaluated by Kilo before
-    a tool runs. Kilo sends file paths relative to the session worktree, so file
-    rules must be relative to run_root; external_directory rules stay absolute.
+    a tool runs. Kilo sends file paths relative to the session worktree: that is
+    run_root when the sandbox is a Git worktree, but Kilo falls back to a higher
+    ancestor (the drive root on Windows for non-Git projects) when it is not.
+    Include workspace-relative patterns for every ancestor anchor so the same
+    workspace rule matches regardless of which worktree Kilo chooses; never emit
+    a bare "**" anchor (that would allow the whole worktree).
+    external_directory rules stay absolute.
     """
     profile = profile_for(kind)
-    workspace_patterns = _relative_patterns(run_root, workspace)
+    workspace_patterns: set[str] = set()
+    for anchor in _permission_anchors(run_root, workspace):
+        for pattern in _relative_patterns(anchor, workspace):
+            if pattern != "**":
+                workspace_patterns.add(pattern)
 
     read: dict[str, str] = {"*": "allow"}
     read[".git/*"] = "deny"

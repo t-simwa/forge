@@ -12,7 +12,10 @@ All notable changes to this project are documented here. The format follows Keep
   server can start, prompts permit only `parallel_web_search`/`parallel_web_fetch` with bounded
   calls and forbid Playwright/browser/shell actions, research gets a 300-second cap, and research
   failures are no longer automatically "repaired" by restarting the same agent loop. Artifact
-  repairs now use the read-only artifacts profile instead of the implementation profile.
+  repairs now use the read-only artifacts profile instead of the implementation profile. Step
+  edit/write allow patterns now include workspace-relative forms for every ancestor worktree anchor
+  (including the Windows drive root Kilo uses for non-Git sandboxes), fixing denied `research.json`
+  writes when Kilo computes paths relative to `D:\` instead of the sandbox root.
 - `/forge` with no project no longer jumps into the active or sole project. `session --action home`
   always shows the welcome screen (no projects) or the project picker (existing projects, active one
   merely marked recommended), so the user explicitly chooses to continue or start new.

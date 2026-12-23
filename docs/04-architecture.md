@@ -1003,4 +1003,8 @@ MCP server can start; the research prompt allows only bounded `parallel_web_sear
 `parallel_web_fetch`, forbids memory/Playwright/browser/shell actions and fails honestly if
 Parallel is unavailable; research has a 300-second cap; and research failures are excluded from the
 automatic repair loop (only implementation/artifacts auto-repair, with artifact repairs using the
-read-only artifacts profile).
+read-only artifacts profile). Permission manifests also emit workspace-relative edit/write allow
+patterns for every ancestor anchor of the sandbox and workspace up to the filesystem root (skipping
+the workspace itself so no bare `**` allow is produced). This covers Kilo's actual worktree choice
+when a sandbox is not a Git repository: on Windows Kilo computes `write` paths relative to the drive
+root (for example `Projects/.../autonomy/<step>/research.json`), not relative to `run_root`.

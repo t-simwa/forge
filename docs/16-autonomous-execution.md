@@ -186,8 +186,10 @@ access and an accessible responsive UI. Each case separates the visible `candida
 Research steps are intentionally fast and bounded: their prompt allows only Parallel
 `parallel_web_search`/`parallel_web_fetch` (no Playwright, browser, webmcp, shell or memory),
 approval rules explicitly deny those browser tools over merged global Kilo permissions,
-`PARALLEL_API_KEY` is passed from the broker only to the research Kilo process, the step caps at
-300 seconds, and failed research is not auto-repaired into repeated agent loops. The report records hidden-test pass rate, requirement coverage, review findings from secret/SAST
+`PARALLEL_API_KEY` is passed from the broker only to the research Kilo process, edit/write rules
+allow the step workspace relative to every ancestor worktree anchor Kilo may choose (including the
+drive root for non-Git sandboxes), the step caps at 300 seconds, and failed research is not
+auto-repaired into repeated agent loops. The report records hidden-test pass rate, requirement coverage, review findings from secret/SAST
 controls, required-artifact quality, duration, cost when captured, human interventions, G-09
 trajectory/state/recovery evaluation, and `not_recorded` mutation score and escaped defects.
 `--repeat N` adds mean, min, max and standard deviation. The gate checks hidden-test count, pass
