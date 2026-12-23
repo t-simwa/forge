@@ -16,7 +16,28 @@ GitHub Actions was doing five things for Forge:
 
 The monthly quota was exhausted. Verification must not depend on a hosted minute budget.
 
-## What runs now
+## Fast per-change checks
+
+`python scripts/verify-fast.py` runs:
+
+1. `ruff check src tests`
+2. `ruff format --check src tests`
+3. `mypy src`
+4. optional targeted tests passed with `--tests <path> ...`
+5. optional full-history secret scan with `--secret-scan`
+
+The pre-push hook uses this fast path so each push does not rerun the full suite. Use the full
+release gate when you are ready:
+
+```powershell
+python scripts/verify.py
+# or
+python scripts/verify-fast.py --full
+# or temporarily force full checks on push
+$env:FORGE_VERIFY_FULL = "1"; git push origin main
+```
+
+## Full release verification
 
 `python scripts/verify.py` runs:
 
@@ -39,11 +60,13 @@ python scripts/install_hooks.py
 This configures `core.hooksPath=.githooks` and uses the tracked hooks:
 
 - `.githooks/commit-msg` — validates Conventional Commits and required sections;
-- `.githooks/pre-push` — runs the full local verification and blocks the push on failure.
+- `.githooks/pre-push` — runs fast local verification and blocks the push on failure.
 
 ## Manual use
 
 ```powershell
+python scripts/verify-fast.py
+python scripts/verify-fast.py --tests tests/test_autonomy.py tests/test_policy_sandbox.py
 python scripts/verify.py
 python scripts/secret_scan.py
 ```

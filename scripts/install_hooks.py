@@ -18,7 +18,10 @@ def main() -> int:
         check=True,
     )
     print("configured core.hooksPath=.githooks")
-    print("commit-msg validates the standard; pre-push runs the full local verification.")
+    print(
+        "commit-msg validates the standard; pre-push runs fast verification "
+        "(set FORGE_VERIFY_FULL=1 for the full suite)."
+    )
     return 0
 
 

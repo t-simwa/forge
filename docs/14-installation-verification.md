@@ -86,7 +86,7 @@ forge --json stack --action detect  stack detected
 | Provider-neutral gateway | exercises config/URL/key validation, mocked OpenAI-compatible chat and models calls, header/usage/configured-pricing costs, gateway_calls ledger merged into telemetry and budgets, gateway and model fallback, non-fallback and 4xx behavior, timeout fallback, redirect refusal, missing keys and redaction |
 | Local and remote artifact cache | exercises opt-in config and strict validation, content-addressed local integrity, TTL/LRU/prune/clear, manual CLI roundtrip, shared-directory push/pull/auto sync, HTTP bearer auth/listing/redirect/corruption, verification hit evidence and build-output restore, uncaptured-output reruns, docs/artifact/research reuse, archive path safety and telemetry/portfolio metrics |
 | Package build | wheel and sdist |
-| Local pre-push | Ruff, format, mypy, pytest, package build and full-history secret scan |
+| Local pre-push | Fast Ruff, format and mypy; full verify adds pytest, package build and full-history secret scan |
 | Private repository | confirmed |
 
 ## Documentation
@@ -102,7 +102,7 @@ forge --json stack --action detect  stack detected
 ## Notes
 
 - GitHub Actions workflows were removed and Actions was disabled after the included minutes were exhausted.
-- Verification now runs locally through `scripts/verify.py` and the pre-push hook.
+- Verification now runs locally through `scripts/verify.py` for full release checks and `scripts/verify-fast.py` for the pre-push fast path.
 - Dependabot alerts remain available; scheduled update runs were disabled.
 - CodeQL requires GitHub Advanced Security on private repositories and is not enabled.
 - Graphify, Archify and Playwright are external capabilities. `forge doctor` reports their availability but Forge does not vendor them.

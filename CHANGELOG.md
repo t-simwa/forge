@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows Keep
 
 ## [Unreleased]
 
+### Changed
+
+- Per-change verification is faster: `scripts/verify-fast.py` runs Ruff, format and mypy without
+  the full pytest suite, package build or history secret scan, and the pre-push hook now uses it.
+  Targeted tests use `--tests`; the secret scan is opt-in with `--secret-scan`.
+  Targeted tests can be added with `--tests`; `scripts/verify.py`, `verify-fast.py --full`, or
+  `FORGE_VERIFY_FULL=1` remains available for full release verification.
+
 ### Fixed
 
 - Research steps now accept claims without a source instead of failing; each unsupported claim is

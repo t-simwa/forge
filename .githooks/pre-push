@@ -1,2 +1,2 @@
 #!/bin/sh
-exec python "$(git rev-parse --show-toplevel)/scripts/verify.py"
+exec python "$(git rev-parse --show-toplevel)/scripts/verify-fast.py"

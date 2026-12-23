@@ -77,8 +77,8 @@ Date: 2026-12-22
 | Contract testing | Implemented | `src/forge/contract.py`, `forge contract`; OpenAPI 3.x/AsyncAPI 2.x/3.x structural validation, live spec comparison, response probes, report and evidence |
 | Accessibility gate | Implemented | `src/forge/accessibility.py`, `forge accessibility`; WCAG 2.2 AA audit of the primary journey with axe-core or a native fallback, blocking critical impacts, report and evidence |
 | Performance gate | Implemented | `src/forge/performance.py`, `forge performance`; deterministic smoke load test with p95 and error-rate budgets, report and evidence |
-| Test suite | Implemented | 276 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, Ed25519 plugin trust and signed registry, review 8.4 defect fixes, G-09 trajectory/state/recovery evaluation, G-15 OpenTelemetry export and observability metrics, durable run journal and crash-safe idempotent resume, interactive Kilo skill/session screens, Parallel-only research hardening, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, context compression, workspace/monorepo and multi-repository graphs, signed event logs and approvals, incident/postmortem workflow, human-only setup wizard, provider-neutral model gateway, local/remote artifact cache, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
-| Local verification | Implemented | `scripts/verify.py`, `scripts/secret_scan.py`, pre-push hook; GitHub Actions disabled |
+| Test suite | Implemented | 277 tests including full lifecycle, task graph, affected-test selection and integration, mutation, contract, accessibility and performance gates, local deployment/rollback rehearsal, remote deployment approvals and adapters, extension catalog and gate protection, Ed25519 plugin trust and signed registry, review 8.4 defect fixes, G-09 trajectory/state/recovery evaluation, G-15 OpenTelemetry export and observability metrics, durable run journal and crash-safe idempotent resume, interactive Kilo skill/session screens, Parallel-only research hardening, brownfield baseline/risk/compatibility, portfolio metrics, stage-skill packaging/evaluation, model routing/budgets, context compression, workspace/monorepo and multi-repository graphs, signed event logs and approvals, incident/postmortem workflow, human-only setup wizard, provider-neutral model gateway, local/remote artifact cache, autonomous runbook, telemetry, golden evaluation, evidence binding, architecture invariants, context-plane queries and handoff, security gates, supply-chain generation/verification, browser journey evidence and PR-only GitHub flow |
+| Local verification | Implemented | `scripts/verify-fast.py` pre-push fast path, `scripts/verify.py` full release gate, `scripts/secret_scan.py`; GitHub Actions disabled |
 | Private repository | Implemented | `https://github.com/t-simwa/forge` |
 
 ## Requirement trace
@@ -109,7 +109,7 @@ Date: 2026-12-22
 | Event-chain verification | pass |
 | HTML/PDF dossier | pass |
 | Package build | wheel and sdist built |
-| Local pre-push verification | Ruff, format, mypy, pytest, build and history secret scan |
+| Local pre-push verification | Fast path: Ruff, format and mypy; full verify adds pytest, build and history secret scan |
 | `forge doctor` | GitHub and desktop available; Docker absent on this host |
 | `forge desktop --check` | pywebview available |
 

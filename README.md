@@ -476,7 +476,7 @@ and deploy run use the journal's stored-result/reconciliation semantics.
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |
-| Verification | Local pre-push: Ruff, format, mypy, pytest, package build and full-history secret scan |
+| Verification | Local pre-push fast checks: Ruff, format and mypy; full verify (pytest, build, secret scan) before releases |
 | Security | Local full-history secret scan, Dependabot alerts, private vulnerability reporting |
 | Desktop | pywebview 5.x with WebView2 on Windows |
 
