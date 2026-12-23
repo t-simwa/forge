@@ -29,6 +29,18 @@ forge doctor
 </code></pre>
 <p><code>forge doctor</code> reports Python, MarkItDown, Archify, Playwright, Edge, GitHub authentication, desktop
 support and the stack toolchain.</p>
+<h3>Interactive Forge inside any Kilo session</h3>
+<p>Install the global skill and <code>/forge</code> launcher once:</p>
+<pre><code class="language-powershell">python D:\Projects\forge\scripts\install_kilo_integration.py
+</code></pre>
+<p>Then open any Kilo session and either run <code>/forge</code> or simply say “Use Forge to build …”, “continue
+my Forge project”, or “what is next in Forge?”. The skill drives the deterministic session engine
+(<code>forge --json session</code>), explains each screen in plain language, uses the <code>question</code> tool for every
+choice, tracks the runbook with <code>todowrite</code>, and runs only the exact command for the chosen option.
+Start, approve, review diff/evidence, answer stage questions, complete human/manual steps, recover
+interrupted runs and browse all features by category — or ask for a feature naturally. Every
+mutating step still needs your explicit approval and the exact card hash; secrets stay in the hidden
+local wizard. The detailed manual command reference is at <code>docs/forge-command-reference.md</code>.</p>
 <h2>3. Create a project</h2>
 <pre><code class="language-powershell">forge --json init
 forge --json idea &quot;A multi-tenant invoicing and reconciliation product for Kenyan SMEs&quot; `

@@ -10,7 +10,7 @@ import pytest
 
 from conftest import Forge
 from forge import agent, policy, sandbox, toolchain, verification
-from forge.core import ForgeError
+from forge.core import ForgeError, read_json
 
 
 def _project(root: Path) -> dict:
@@ -198,6 +198,11 @@ def test_approval_rules_are_step_scoped(tmp_path: Path) -> None:
     assert research["webfetch"]["*"] == "allow"
     assert research["parallel_*"]["*"] == "allow"
     assert research["edit"]["*"] == "deny"
+    assert research["playwright_*"]["*"] == "deny"
+    assert research["playwright_browser_*"]["*"] == "deny"
+    assert research["playwright_browser_evaluate"]["*"] == "deny"
+    assert review["playwright_*"]["*"] == "deny"
+    assert green["playwright_browser_evaluate"]["*"] == "deny"
 
     external_workspace = str(workspace / "research.json")
     assert _permission(review["external_directory"], external_workspace) == "allow"
@@ -219,9 +224,11 @@ def test_agent_removes_auto_and_sets_exact_permissions(
     def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         captured["command"] = command
         captured["env"] = kwargs.get("env")
+        captured["timeout"] = kwargs.get("timeout")
         return subprocess.CompletedProcess(command, 0, "", "")
 
     monkeypatch.setenv("FORGE_EXECUTOR", "kilo")
+    monkeypatch.setenv("PARALLEL_API_KEY", "parallel-test-key")
     monkeypatch.setattr(agent, "kilo_command", lambda: "kilo")
     monkeypatch.setattr(agent.subprocess, "run", fake_run)
 
@@ -230,9 +237,54 @@ def test_agent_removes_auto_and_sets_exact_permissions(
     env = captured["env"]
     assert isinstance(env, dict)
     assert "--auto" not in command
+    assert captured["timeout"] == 300
+    assert env["PARALLEL_API_KEY"] == "parallel-test-key"
     rules = json.loads(env["KILO_PERMISSION"])
     assert rules["*"]["*"] == "deny"
     assert rules["webfetch"]["*"] == "allow"
     assert rules["edit"]["*"] == "deny"
+    assert rules["playwright_browser_evaluate"]["*"] == "deny"
+    assert rules["playwright_*"]["*"] == "deny"
     assert result["approval"] == policy.approval_hash(rules)
     assert Path(result["approvals"]).exists()
+
+    agent.run_prompt(project, "step-impl", "prompt", "Build", kind="implementation")
+    impl_env = captured["env"]
+    assert isinstance(impl_env, dict)
+    assert "PARALLEL_API_KEY" not in impl_env
+
+
+def test_research_prompt_is_parallel_only_and_not_auto_repaired(
+    forge: Forge, project: tuple[dict, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from forge import autonomy
+    from forge.lifecycle import stage_def
+
+    _, root = project
+    state = read_json(root / ".forge" / "project.json", None)
+    state["root"] = str(root)
+    step = forge.run("run", "--path", str(root), "--action", "next")["step"]
+    prompt = autonomy._research_prompt(state, step, stage_def("intake"))
+    assert "parallel_web_search" in prompt
+    assert "parallel_web_fetch" in prompt
+    assert "NEVER use Playwright" in prompt
+    assert "browser automation" in prompt
+    assert "shell/bash" in prompt
+    assert "at most 3" in prompt.lower()
+
+    repaired: list[str] = []
+
+    def fake_dispatch(
+        project_data: dict[str, object], target: dict[str, object]
+    ) -> dict[str, object]:
+        raise ForgeError("agent step failed", "agent_failed")
+
+    def fake_repair(project_data: dict[str, object], target: dict[str, object], error: str) -> None:
+        repaired.append(error)
+
+    monkeypatch.setattr(autonomy, "_dispatch", fake_dispatch)
+    monkeypatch.setattr(autonomy, "_repair", fake_repair)
+    with pytest.raises(ForgeError) as failed:
+        autonomy.approve(state, step["id"], reviewer="tester", execute=True)
+    assert failed.value.code == "step_failed"
+    assert repaired == []

@@ -49,6 +49,7 @@ forge --json cache --action status  cache status checked
 forge --json extension trust --path <project> --trust-action status  extension trust status checked
 forge --json telemetry <project> --otel-out traces.json  OTLP JSON export checked
 forge --json journal <project> --action verify  durable run journal checked
+forge --json session --action features  interactive session engine checked
 forge --json eval run  trajectory-aware golden suite checked
 forge --json stack --action detect  stack detected
 ```
@@ -59,7 +60,7 @@ forge --json stack --action detect  stack detected
 |---|---|
 | `python -m ruff check src tests` | pass |
 | `python -m mypy src` | pass |
-| `python -m pytest` | 270 passed |
+| `python -m pytest` | 276 passed |
 | Full 17-stage lifecycle | pass |
 | Step-approved intake gate and advance | pass |
 | Mutation, contract, accessibility and performance checks | skip cleanly without rules, a budget or a runnable app; fail on declared errors, blocking violations and budget breaches |
@@ -71,6 +72,8 @@ forge --json stack --action detect  stack detected
 | G-09 trajectory, state and recovery evaluation | exercises safe golden fixtures, unsafe policy/approval/scope/test-tamper/retry/trace/order failures, state checks, verification/eval-gate blocking on unsafe paths, real-project verification integration, and safe trajectory fixtures for all five golden cases |
 | G-15 OpenTelemetry export and observability | exercises OTLP JSON mapping (GenAI/model/tool/approval/cost attributes, trace/parent IDs, statuses), trace completeness and policy-denial metrics, file and HTTP exports, mocked collector auth/headers, redirect/URL/error refusals, CLI flags, and redaction/no-token leakage |
 | G-38/G-42 durable journal and crash-safe resume | exercises SQLite activity/event journal, idempotency/replay/conflict/lease/heartbeat/corruption behavior, streamed model/tool journaling without duplicate spans, crash injection during tools and resume, dispatch-completion replay, resume-prompt completed/uncertain context, expired approval/changed-scope blocking, journal CLI status/inspect/verify/recover, and idempotency of GitHub publish/deploy activities |
+| Interactive Kilo session skill and screen engine | exercises welcome, always-picker home when projects exist, approval/pause/questions/interrupted/failed/completed/manual screens, exact choice/question payloads and commands, pre-filled feature detail, category/feature hub, all 133 feature action commands parsed through the CLI parser, canonical skill/reference requirements and installer copies/ dry-run |
+| Research execution hardening | exercises explicit Playwright/browser denies in approval rules, Parallel API key passed only to research Kilo environments, 300-second research timeout, Parallel-only research prompt rules, and no automatic repair loop for failed research steps |
 | Brownfield mode | exercises baseline capture, risk classification, preserved test digests, full test rerun, contract compatibility, gate requirements and CLI persistence |
 | Portfolio dashboard | exercises cross-project stage duration, cost, defect aggregation, CLI output and the `/api/portfolio` endpoint |
 | Stage skills | exercises skill generation, metadata and gate/artifact validation, placeholder rejection, golden-case coverage and CLI output |

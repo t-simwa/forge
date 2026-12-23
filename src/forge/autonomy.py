@@ -63,6 +63,7 @@ STEP_KINDS = {
     "advance",
 }
 AGENT_KINDS = {"research", "implementation", "artifacts"}
+REPAIRABLE_KINDS = {"implementation", "artifacts"}
 DONE = {"complete", "skipped"}
 
 
@@ -630,11 +631,16 @@ def _research_prompt(project: dict[str, Any], step: dict[str, Any], stage: Stage
             "",
             "## Rules",
             "",
-            "1. Use Parallel search and fetch. Do not answer external facts from memory.",
-            "2. Run multiple distinct searches and fetch the highest-value sources.",
-            "3. Cross-check critical claims against a second source.",
-            "4. Record source URL, title, publish date when available, excerpt, retrieved time and confidence.",
-            "5. State contradictions and gaps honestly.",
+            "1. Use ONLY the Parallel research tools: `parallel_web_search` and `parallel_web_fetch`. "
+            "Use `parallel_web_research` only if essential gaps remain and it is permitted.",
+            "2. NEVER use Playwright, browser automation, screenshots, UI clicks, shell/bash commands, "
+            "code edits or webmcp tools for this step. Kilo's browser tools are denied.",
+            "3. Do not answer external facts from memory or guess URLs. If Parallel tools are unavailable "
+            "or fail, stop and report that clearly instead of substituting another tool.",
+            "4. Run at most 3 distinct `parallel_web_search` calls and 4-5 `parallel_web_fetch` calls. "
+            "Do not repeat searches or loop. Finish quickly and write the output file.",
+            "5. Record source URL, title, publish date when available, excerpt, retrieved time and confidence. "
+            "Cross-check critical claims against a second source and state contradictions or gaps honestly.",
             "",
             _context_text(project, step, stage, limit=8),
             "",
@@ -1841,7 +1847,7 @@ def _repair(project: dict[str, Any], step: dict[str, Any], error: str) -> None:
     stage = stage_def(step["stage"])
     auto = ensure(project)
     attempts = int(auto["settings"].get("repair_attempts", 3))
-    if step["kind"] not in AGENT_KINDS or attempts <= 0:
+    if step["kind"] not in REPAIRABLE_KINDS or attempts <= 0:
         return
     if step["kind"] == "implementation":
         task_engine.repair(project, step, error)
@@ -1852,7 +1858,7 @@ def _repair(project: dict[str, Any], step: dict[str, Any], error: str) -> None:
         step["id"],
         prompt,
         f"Repair {step['title']}",
-        kind="repair",
+        kind="artifacts" if step["kind"] == "artifacts" else "repair",
         run_id=step.get("run_id"),
         trace_step_id=step["id"],
     )
@@ -2036,7 +2042,7 @@ def approve(
         step["attempts"] = int(step.get("attempts", 0)) + 1
         if (
             execute
-            and step["kind"] in AGENT_KINDS
+            and step["kind"] in REPAIRABLE_KINDS
             and step["attempts"] < int(auto["settings"].get("repair_attempts", 3))
         ):
             try:

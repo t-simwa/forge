@@ -380,6 +380,10 @@ def run_prompt(
     real_root = Path(project["root"]).resolve()
     real_before = verification.hash_tree(real_root) if run_root != real_root else None
     agent_env = sandbox.env(project, profile, run_root)
+    if kind == "research" and os.environ.get("PARALLEL_API_KEY"):
+        # Kilo's Parallel MCP server reads this from the process environment.
+        # Research is the only step allowed to use Parallel tools.
+        agent_env["PARALLEL_API_KEY"] = os.environ["PARALLEL_API_KEY"]
     step_workspace = Path(path).parent
     rules = policy.approval_rules(project, kind, run_root, step_workspace)
     approval = {
@@ -522,6 +526,8 @@ def run_prompt(
     )
     base_command = [executable, "run", "--format", "json"]
     timeout_seconds = timeout
+    if kind == "research":
+        timeout_seconds = min(timeout_seconds, 300)
     if routed.get("timeout"):
         timeout_seconds = min(timeout, int(routed["timeout"]))
     attempts_log = []

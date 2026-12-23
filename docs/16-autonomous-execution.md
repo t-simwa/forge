@@ -4,6 +4,35 @@ Forge 0.3.1 adds a step-approved autonomous runbook. The engine decides the next
 step, presents it, executes only after approval, records evidence and resumes from the exact
 checkpoint.
 
+## Interactive Kilo session
+
+In any Kilo session the global `forge` skill and `/forge` launcher drive Forge conversationally.
+The skill calls the deterministic screen engine:
+
+```powershell
+forge --json session
+forge --json session "<project>" --action project
+forge --json session --action features
+forge --json session --action feature --feature validate --path "<project-root>"
+```
+
+`forge-session-v1` screens cover welcome, project picker, approval, questions, manual_wait,
+human_wait, interrupted, paused, failed/rejected, stage_complete/completed, feature hub/category
+and feature detail. Each screen includes ready-to-speak narration, choices with exact commands, a
+ready `question` payload, todo progress, and when relevant the card, question batches or feature
+action list. The skill asks one decision at a time with `question`, updates `todowrite`, runs only
+the chosen command, enforces explicit card-hash approval for mutating steps, keeps secrets in the
+local wizard, handles errors with recovery options and refreshes the session after every action.
+Install/sync the skill and launcher with:
+
+```powershell
+python scripts\install_kilo_integration.py
+```
+
+The canonical skill lives at `kilo/forge/SKILL.md` with references under `kilo/forge/references/`;
+the concise launcher is `commands/forge.md`; the former detailed manual is preserved at
+`docs/forge-command-reference.md`.
+
 ## Operating mode
 
 | Decision | Default |
@@ -113,6 +142,7 @@ hash-chained `events.jsonl` and the project state (`runs`, `attempts`).
 | `forge telemetry <project> --otel-out traces.json` | Export OTLP JSON spans to a file |
 | `forge telemetry <project> --otlp-endpoint <url>` | POST OTLP JSON spans to an explicit collector `/v1/traces` endpoint |
 | `forge telemetry <project> --export-otel` | Export to `OTEL_EXPORTER_OTLP_ENDPOINT` (and optional `--otel-out`) |
+| `forge session [project] --action ...` | Return interactive screen state for the Kilo skill (welcome, project, approval, questions, features, feature) |
 | `forge run <project> --action resume --step <id>` | Resume an interrupted step within its original unexpired approval scope |
 | `forge journal <project> --action status|inspect|verify|recover` | Inspect/verify the durable SQLite journal or mark stale running activities uncertain |
 | `forge migrate <project> --dry-run` | Preview the schema 4 defaults, missing keys and backup path |
@@ -153,7 +183,11 @@ access and an accessible responsive UI. Each case separates the visible `candida
 | `forge eval report` | Read the latest report |
 | `forge eval gate <case> --workspace <path> --project <path>` | Evaluate a real project and attach its telemetry cost and interventions |
 
-The report records hidden-test pass rate, requirement coverage, review findings from secret/SAST
+Research steps are intentionally fast and bounded: their prompt allows only Parallel
+`parallel_web_search`/`parallel_web_fetch` (no Playwright, browser, webmcp, shell or memory),
+approval rules explicitly deny those browser tools over merged global Kilo permissions,
+`PARALLEL_API_KEY` is passed from the broker only to the research Kilo process, the step caps at
+300 seconds, and failed research is not auto-repaired into repeated agent loops. The report records hidden-test pass rate, requirement coverage, review findings from secret/SAST
 controls, required-artifact quality, duration, cost when captured, human interventions, G-09
 trajectory/state/recovery evaluation, and `not_recorded` mutation score and escaped defects.
 `--repeat N` adds mean, min, max and standard deviation. The gate checks hidden-test count, pass
@@ -499,7 +533,7 @@ forge doctor
 forge desktop --check
 ```
 
-Expected: 270 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
+Expected: 276 tests pass, Ruff and mypy are clean, GitHub is authenticated, pywebview is available,
 and Docker is reported when installed.
 
 ## Rollback

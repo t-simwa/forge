@@ -963,3 +963,44 @@ satisfied the step condition, resume finishes a lingering run with a recovery ev
 operations, streamed model/tool journaling/telemetry dedupe, crash during tools, process kill during
 resume, crash after dispatch completion, resume prompt context, expiry/scope blocking and step
 replay.
+
+## 4.37 Interactive Kilo session skill and screen engine
+
+`src/forge/session.py` implements `forge-session-v1` screens behind `forge session` (actions
+`home`, `project`, `projects`, `welcome`, `features`, `feature`; optional `--path`, `--category`,
+`--feature`). `home` chooses welcome (no projects) or the project picker (existing projects, with the last active
+project marked recommended); it never auto-opens a project without an explicit reference or choice.
+Project screens derive read-only state from `ui.status_view`
+and `autonomy.view` and return `approval`, `questions`, `manual_wait`, `human_wait`, `interrupted`,
+`paused`, `failed`/`rejected`, `stage_complete` or `completed`. Every envelope carries headline,
+message, ready-to-speak narration, choices with exact commands/mutation flags, a ready `question`
+payload (`header`, `question`, `options`), progress/todos, and contextual card, question batches,
+human steps or prompt path. Approval commands bind the exact step id and card hash; question
+screens flatten pending questions with option labels/values and `forge --json answer` templates;
+feature screens embed `question_tool` batches and research/recommend guidance.
+
+A parser-tested feature catalogue groups 38 capabilities across eight categories (start/plan,
+runbook, quality, code intelligence, delivery/operations, AI/efficiency, extensions/trust,
+observability/evaluation) into 133 action commands validated against the CLI parser. Feature detail
+pre-fills project slug and current stage and flags missing projects.
+
+`kilo/forge/SKILL.md` is the canonical global Kilo skill (with `references/session-protocol.md` and
+`references/examples.md`). It requires the session engine as the source of truth, `question` menus
+for every choice, `todowrite` progress, explicit card-hash approval, plain-language explanation,
+local-only secret handling, error recovery and cleanup. `commands/forge.md` is the concise `/forge`
+launcher, and `scripts/install_kilo_integration.py` copies the skill tree and launcher into a Kilo
+home (plus the legacy `.kilo/command` when present), supporting `--dry-run`. The former full CLI
+guide is preserved at `docs/forge-command-reference.md`. `tests/test_session.py` covers welcome,
+picker, approval/pause/questions/interrupted/failed/completed/manual screens, exact choice/question
+payloads, feature pre-fill and parsing, skill requirements and installer copies. `session --action
+home` never auto-opens a project: no projects yields welcome, existing projects always yield the
+picker with the active one merely recommended.
+
+Research execution is hardened to Parallel-only. Approval rules explicitly deny every
+Playwright/browser/webmcp tool after the wildcard, covering merged global Kilo permission entries;
+`PARALLEL_API_KEY` is passed from the broker only to research Kilo child processes so the Parallel
+MCP server can start; the research prompt allows only bounded `parallel_web_search` and
+`parallel_web_fetch`, forbids memory/Playwright/browser/shell actions and fails honestly if
+Parallel is unavailable; research has a 300-second cap; and research failures are excluded from the
+automatic repair loop (only implementation/artifacts auto-repair, with artifact repairs using the
+read-only artifacts profile).

@@ -36,6 +36,7 @@ Use it through the `forge` CLI or the `/forge` Kilo command.
 
 | Capability | What it does |
 |---|---|
+| **Interactive Kilo session** | The global `forge` skill and `/forge` launcher turn any Kilo session into a guided Forge operator: plain-language screens from `forge --json session`, `question` menus, `todowrite` progress, explicit card-hash approvals, stage questions, crash recovery and a full browsable feature hub for every capability. |
 | **Adaptive lifecycle** | Seventeen stages, from intake to operations, including an explicit experience and service-design stage, with prototype, product, regulated and brownfield profiles. |
 | **Research protocol** | Parallel search, source ledger, contradictions, confidence and budget approval before questions. |
 | **Batch recommendations** | Research each question batch and recommend only the options that fit this product. |
@@ -132,8 +133,46 @@ forge stage "Acme Books" --stage intake --action next
 forge docs "Acme Books" --format md,html,pdf
 ```
 
-Use `--json` for machine-readable output. The full agent workflow is in
-[`commands/forge.md`](commands/forge.md).
+Use `--json` for machine-readable output. In Kilo you normally do not type these commands at all:
+open any session and run `/forge` (or say “Use Forge to build/continue …”). The globally installed
+`forge` skill drives the CLI through `forge --json session`, asks every choice with the `question`
+tool, tracks progress with `todowrite`, and keeps approvals explicit. Install or refresh the skill
+and launcher with:
+
+```powershell
+python D:\Projects\forge\scripts\install_kilo_integration.py
+```
+
+The detailed manual command reference is in
+[`docs/forge-command-reference.md`](docs/forge-command-reference.md); the interactive launcher is
+[`commands/forge.md`](commands/forge.md) and the skill source is [`kilo/forge/SKILL.md`](kilo/forge/SKILL.md).
+
+## Interactive Forge in any Kilo session
+
+The `forge` skill is auto-discovered by Kilo sessions after installation. Invoke it by saying
+“Use Forge to …”, “continue my Forge project”, “what's next in Forge?”, or by running `/forge`.
+The skill calls the deterministic session engine:
+
+```powershell
+forge --json session
+forge --json session "Acme Books" --action project
+forge --json session --action features
+forge --json session --action feature --feature validate --path D:\Projects\forge-projects\acme-books
+```
+
+The engine returns `forge-session-v1` screens (`welcome` when no projects exist, otherwise always
+`project_picker` with the last active project merely marked recommended; then `approval`,
+`questions`, `manual_wait`, `human_wait`, `interrupted`, `paused`, `failed`, `rejected`,
+`stage_complete`, `completed`, `feature_hub`, `feature_category`, `feature_detail`) containing
+ready-to-speak `narration`, `choices`, a `question` payload, `progress.todos`, approval cards and
+pre-filled feature commands. The skill explains each screen simply, asks one decision at a time
+with `question`, runs only the chosen exact command, updates `todowrite`, and refreshes the session.
+Every mutating action still requires explicit user approval; approvals stay single-use, 30-minute,
+card-hash-bound and subject to the same gates. Research steps are restricted to Parallel
+`parallel_web_search`/`parallel_web_fetch` only (no Playwright/browser/shell tools), receive the
+broker-held `PARALLEL_API_KEY` only for that research run, cap at 300 seconds, and are not
+auto-repaired into repeated loops on failure. If a Forge action needs a value or secret, the skill
+asks or directs the user to the hidden local wizard — secrets never enter chat.
 
 ## Step-approved autonomy
 
@@ -301,6 +340,7 @@ Network export is never implicit. Telemetry metrics add `trace_completeness` and
 | `forge idea` | Create a project from text, document or repository |
 | `forge projects` | List or rebuild the registry |
 | `forge next` | Show research request, question batches and navigator |
+| `forge session` | Return the next interactive `forge-session-v1` screen (welcome, project dashboard, approval, questions, recovery, feature hub/category/detail) for the Kilo skill |
 | `forge run` | Present the step card, approve, reject, resume an interrupted run or inspect the autonomous runbook |
 | `forge journal` | Inspect, verify, recover or clear stale activities in the durable SQLite run journal |
 | `forge review` | Show the working-tree diff or the evidence packet for a step |
@@ -432,7 +472,7 @@ and deploy run use the journal's stored-result/reconciliation semantics.
 
 | Check | Result |
 |---|---|
-| Unit and integration tests | 270 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local/remote artifact cache, plugin Ed25519 trust/signature verification and signed registry, review 8.4 defect fixes, trajectory/state/recovery evaluation, OpenTelemetry OTLP export and observability metrics, durable run journal and crash-safe idempotent resume, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
+| Unit and integration tests | 276 passing, including the full 17-stage lifecycle, experience/service-design validation, architecture invariants, context-plane queries and handoff, workspace/monorepo and multi-repository graphs, signed event logs and approval records, incident/postmortem workflow, human-only credential/infrastructure wizard, provider-neutral model gateway, local/remote artifact cache, plugin Ed25519 trust/signature verification and signed registry, review 8.4 defect fixes, trajectory/state/recovery evaluation, OpenTelemetry OTLP export and observability metrics, durable run journal and crash-safe idempotent resume, interactive Kilo session skill and screen engine, Parallel-only research hardening, affected-test selection, task-graph TDD, evidence binding, independent verification, mutation testing, contract testing, the accessibility gate, the performance gate, local deployment/rollback rehearsal, remote deployment adapters, the extension/preset/overlay catalog, brownfield compatibility mode, the portfolio dashboard, stage-skill packaging/evaluation, model routing/budgets and context compression |
 | Lint and format | Ruff clean |
 | Types | mypy clean |
 | Packaging | Wheel and sdist build |

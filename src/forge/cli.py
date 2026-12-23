@@ -29,6 +29,7 @@ from . import (
     plugin_trust,
     policy,
     router,
+    session,
     signing,
     skills,
     stacks,
@@ -2129,6 +2130,17 @@ def cmd_performance(args: argparse.Namespace, config: Config) -> dict[str, Any]:
     return {"ok": bool(report.get("ok")), **report}
 
 
+def cmd_session(args: argparse.Namespace, config: Config) -> dict[str, Any]:
+    return session.build(
+        config,
+        project_ref=getattr(args, "project", None),
+        project_path=getattr(args, "path", None),
+        action=getattr(args, "action", "home") or "home",
+        feature_id=getattr(args, "feature", None),
+        category=getattr(args, "category", None),
+    )
+
+
 def cmd_menu(args: argparse.Namespace, config: Config) -> dict[str, Any]:
 
     return {
@@ -2990,6 +3002,18 @@ def parser() -> argparse.ArgumentParser:
 
     x.set_defaults(func=cmd_menu)
 
+    x = sub.add_parser("session")
+    x.add_argument("project", nargs="?")
+    x.add_argument("--path")
+    x.add_argument(
+        "--action",
+        default="home",
+        choices=["home", "project", "projects", "welcome", "features", "feature"],
+    )
+    x.add_argument("--feature")
+    x.add_argument("--category")
+    x.set_defaults(func=cmd_session)
+
     return p
 
 
@@ -3033,6 +3057,8 @@ def main() -> int:
             text = cache.render(result, args.action)
         if not args.json and args.func is cmd_journal:
             text = journal.render(result, args.action)
+        if not args.json and args.func is cmd_session:
+            text = session.render(result)
         if not args.json and args.func is cmd_extension and args.action in ("trust", "registry"):
             text = plugin_trust.render(result, args.action)
         if not args.json and args.func is cmd_wizard:

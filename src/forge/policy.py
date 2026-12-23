@@ -609,6 +609,18 @@ def approval_rules(
         "repo_overview": {"*": "deny"},
         "agent_manager": {"*": "deny"},
         "doom_loop": {"*": "deny"},
+        # Explicit browser denials must come after, and cover, any global Kilo
+        # Playwright permissions (which otherwise merge in after the wildcard deny).
+        "playwright_*": {"*": "deny"},
+        "playwright_browser_*": {"*": "deny"},
+        "playwright_webmcp_*": {"*": "deny"},
+        "playwright_browser_evaluate": {"*": "deny"},
+        "playwright_browser_run_code_unsafe": {"*": "deny"},
+        "playwright_browser_file_upload": {"*": "deny"},
+        "playwright_browser_drop": {"*": "deny"},
+        "browser": {"*": "deny"},
+        "browser_*": {"*": "deny"},
+        "webmcp_*": {"*": "deny"},
     }
     return rules
 

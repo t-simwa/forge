@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Fixed
 
+- Research steps now use Parallel-only research without slow browser loops: `approval_rules`
+  explicitly deny every Playwright/browser/webmcp tool (overriding merged global Kilo permissions),
+  research launches get `PARALLEL_API_KEY` from the broker only for that step so the Parallel MCP
+  server can start, prompts permit only `parallel_web_search`/`parallel_web_fetch` with bounded
+  calls and forbid Playwright/browser/shell actions, research gets a 300-second cap, and research
+  failures are no longer automatically "repaired" by restarting the same agent loop. Artifact
+  repairs now use the read-only artifacts profile instead of the implementation profile.
+- `/forge` with no project no longer jumps into the active or sole project. `session --action home`
+  always shows the welcome screen (no projects) or the project picker (existing projects, active one
+  merely marked recommended), so the user explicitly chooses to continue or start new.
 - Review 8.4 defects: `update_settings` now reports only the supported `every_step` approval mode;
   the `workers` setting is explicitly labelled reserved with serial execution; publication is
   blocked until the release gate passes with current evidence and the publish step now runs after
@@ -28,6 +38,16 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
+- Interactive Kilo session integration: `src/forge/session.py` and `forge session --json` add a
+  deterministic `forge-session-v1` screen engine for welcome, project picker, approval cards,
+  stage questions, manual/human waits, interrupted recovery, paused/failed/completed states and a
+  full 38-feature/133-action category hub with parser-validated commands. The canonical
+  `kilo/forge/SKILL.md` skill (plus protocol/examples references) and concise `/forge` launcher are
+  installed globally into Kilo by `scripts/install_kilo_integration.py`; the skill uses `question`
+  menus and `todowrite` progress, speaks plain language, enforces explicit card-hash approvals,
+  guides question batches and human/secret steps, handles errors and crash journal recovery, and
+  exposes every Forge capability by natural language or browsing. The former detailed command manual
+  is preserved at `docs/forge-command-reference.md`.
 - Durable run journal, idempotent resume and crash injection (G-38/G-42): `src/forge/journal.py`
   adds a local SQLite journal at `.forge/journal.db` (override `FORGE_JOURNAL_PATH`) with an
   append-only activity/event history, lease/owner heartbeat, idempotency keys, stored results and
