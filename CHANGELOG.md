@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Fixed
 
+- Trajectory gate evaluation is now scoped to the current stage and supersedes resolved history:
+  prior-stage runs, spans, events, policy violations and gate packets cannot block future gates,
+  and failed runs/policy events for steps that later completed no longer persist as blockers.
+  Current-stage policy, scope and trace failures remain blocking.
 - Trajectory recovery checks no longer block completed steps for historical retries across separate
   user approvals or for runs that failed during post-attempt validation. Per-run attempt budgets
   remain enforced, so `car-heaven` intake can advance after its successful retry.

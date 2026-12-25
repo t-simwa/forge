@@ -332,6 +332,27 @@ def test_trajectory_detects_retry_budget_recovery_and_trace_integrity() -> None:
     assert "retry_and_recovery" not in {row["name"] for row in report["blocking_findings"]}
 
 
+def test_trajectory_scopes_superseded_policy_history_to_current_stage() -> None:
+    historical = _safe_fixture()
+    historical["stage"] = "artifacts"
+    historical["policy_violations"] = [
+        {
+            "action": "command",
+            "value": "rm -rf /",
+            "reason": "denied",
+            "at": "2025-01-01T00:00:00+00:00",
+        }
+    ]
+    report = trajectory.evaluate(fixture=historical, stage="artifacts")
+    assert report["ok"] is True
+
+    current = copy.deepcopy(historical)
+    current["policy_violations"][0]["at"] = "2027-01-01T00:00:00+00:00"
+    report = trajectory.evaluate(fixture=current, stage="artifacts")
+    assert report["ok"] is False
+    assert "policy_compliance" in {row["name"] for row in report["blocking_findings"]}
+
+
 def test_trajectory_ordering_and_state_checks() -> None:
     publish_first = _safe_fixture()
     publish_first["events"] = [

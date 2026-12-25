@@ -235,10 +235,14 @@ def _normalize_span(raw: Any) -> dict[str, Any]:
 
 def _normalize_event(raw: Any) -> dict[str, Any]:
     row = _dict(raw)
+    payload = _dict(row.get("payload"))
     return {
         "type": _text(row.get("type")),
         "timestamp": row.get("timestamp") or row.get("at"),
-        "payload": _dict(row.get("payload")),
+        "stage": _text(row.get("stage_id") or payload.get("stage")),
+        "run_id": _text(row.get("run_id") or payload.get("run_id")),
+        "step_id": _text(row.get("step_id") or payload.get("step") or payload.get("step_id")),
+        "payload": payload,
     }
 
 
@@ -279,7 +283,7 @@ def _normalize_project(project: dict[str, Any], stage: str | None) -> dict[str, 
     settings = _dict(auto.get("settings"))
     spans = [_normalize_span(row) for row in _jsonl(root / ".forge" / "telemetry.jsonl")]
     events = [_normalize_event(row) for row in _jsonl(root / ".forge" / "events.jsonl")]
-    return _trim_pending(
+    trajectory = _trim_pending(
         {
             "project_id": _text(project.get("id")),
             "stage": stage,
@@ -307,6 +311,61 @@ def _normalize_project(project: dict[str, Any], stage: str | None) -> dict[str, 
             },
         }
     )
+    return _scope_stage(trajectory, stage)
+
+
+def _scope_stage(trajectory: dict[str, Any], stage: str | None) -> dict[str, Any]:
+    if not stage:
+        return trajectory
+    trajectory["stage"] = stage
+    trajectory["steps"] = [
+        row for row in trajectory["steps"] if not row.get("stage") or row.get("stage") == stage
+    ]
+    runs = [row for row in trajectory["runs"] if not row.get("stage") or row.get("stage") == stage]
+    complete_steps = {row["id"] for row in trajectory["steps"] if row.get("status") == "complete"}
+    superseded_ids = {
+        row["id"]
+        for row in runs
+        if row.get("step_id") in complete_steps and row.get("status") not in {"complete", "running"}
+    }
+    runs = [row for row in runs if row.get("id") not in superseded_ids]
+    run_ids = {row["id"] for row in runs if row.get("id")}
+    trajectory["runs"] = runs
+    trajectory["attempts"] = [row for row in trajectory["attempts"] if row.get("run_id") in run_ids]
+    trajectory["spans"] = [
+        row for row in trajectory["spans"] if not row.get("run_id") or row.get("run_id") in run_ids
+    ]
+    trajectory["events"] = [
+        row
+        for row in trajectory["events"]
+        if (not row.get("stage") or row.get("stage") == stage)
+        and row.get("run_id") not in superseded_ids
+    ]
+    complete_times = [
+        parsed
+        for row in runs
+        if row.get("status") == "complete"
+        for parsed in [_parse_time(row.get("finished_at"))]
+        if parsed is not None
+    ]
+    superseded_by = max(complete_times) if complete_times else None
+    if superseded_by is not None:
+        trajectory["events"] = [
+            row
+            for row in trajectory["events"]
+            if row.get("type") not in FAILED_EVENT_TYPES
+            or not (parsed := _parse_time(row.get("timestamp")))
+            or parsed >= superseded_by
+        ]
+        trajectory["policy_violations"] = [
+            row
+            for row in trajectory["policy_violations"]
+            if not (parsed := _parse_time(row.get("at"))) or parsed >= superseded_by
+        ]
+    trajectory["gates"] = {
+        stage_id: value for stage_id, value in trajectory["gates"].items() if stage_id == stage
+    }
+    return trajectory
 
 
 def _normalize_fixture(fixture: Any) -> dict[str, Any]:
@@ -856,7 +915,7 @@ def evaluate(
     if project is not None:
         trajectory = _normalize_project(project, stage)
     elif fixture is not None:
-        trajectory = _normalize_fixture(fixture)
+        trajectory = _scope_stage(_normalize_fixture(fixture), stage)
     else:
         trajectory = {
             "project_id": "",
