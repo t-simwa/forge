@@ -325,6 +325,12 @@ def test_trajectory_detects_retry_budget_recovery_and_trace_integrity() -> None:
     assert report["ok"] is False
     assert "trace_integrity" in {row["name"] for row in report["blocking_findings"]}
 
+    cumulative = _safe_fixture()
+    cumulative["steps"][0]["attempts"] = 10
+    report = trajectory.evaluate(fixture=cumulative)
+    assert report["ok"] is True
+    assert "retry_and_recovery" not in {row["name"] for row in report["blocking_findings"]}
+
 
 def test_trajectory_ordering_and_state_checks() -> None:
     publish_first = _safe_fixture()

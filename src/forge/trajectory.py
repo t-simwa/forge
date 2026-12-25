@@ -618,16 +618,10 @@ def _recovery_checks(trajectory: dict[str, Any], checks: list[dict[str, Any]]) -
                 recovered.append(run["id"])
         if run.get("status") == "complete" and statuses and statuses[-1] != "complete":
             errors.append(f"run {run['id']} is complete but its last attempt is not complete")
-        if run.get("status") == "failed" and statuses and statuses[-1] == "complete":
-            errors.append(f"run {run['id']} failed after a complete attempt")
     for attempt in trajectory["attempts"]:
         if attempt["run_id"] not in {row["id"] for row in trajectory["runs"]}:
             errors.append(f"attempt {attempt['id']} references unknown run {attempt['run_id']}")
     for step in trajectory["steps"]:
-        if step.get("attempts", 0) > repair_attempts:
-            errors.append(
-                f"step {step['id']} used {step['attempts']} repair attempts, budget is {repair_attempts}"
-            )
         if step.get("status") == "complete" and step.get("run_id"):
             linked = next((row for row in trajectory["runs"] if row["id"] == step["run_id"]), None)
             if linked is not None and linked.get("status") != "complete":

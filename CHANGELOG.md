@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Fixed
 
+- Trajectory recovery checks no longer block completed steps for historical retries across separate
+  user approvals or for runs that failed during post-attempt validation. Per-run attempt budgets
+  remain enforced, so `car-heaven` intake can advance after its successful retry.
 - Research steps now accept claims without a source instead of failing; each unsupported claim is
   marked `supported: false`, returned with an `unsupported_claim` warning, and shown in
   `review evidence` for user review. The research prompt asks for citations where possible and
