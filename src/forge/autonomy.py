@@ -508,6 +508,39 @@ def _commands(step: dict[str, Any], project: dict[str, Any]) -> list[str]:
     return [f"{base} --action approve --step {step['id']}"]
 
 
+def _prepare_retry(project: dict[str, Any], auto: dict[str, Any], step: dict[str, Any]) -> None:
+    if step.get("status") not in ("failed", "rejected") or project.get("status") == "paused":
+        return
+    previous_status = step["status"]
+    previous_error = step.get("error")
+    step["status"] = "awaiting_approval"
+    step["error"] = None
+    auto["history"].append(
+        {
+            "step": step["id"],
+            "kind": step["kind"],
+            "status": "awaiting_approval",
+            "previous_status": previous_status,
+            "previous_error": previous_error,
+            "at": now(),
+        }
+    )
+    append_event(
+        Path(project["root"]),
+        project,
+        "autonomy.step.retry_prepared",
+        {
+            "step": step["id"],
+            "kind": step["kind"],
+            "stage": step["stage"],
+            "previous_status": previous_status,
+            "attempts": step.get("attempts", 0),
+        },
+    )
+    save_project(project)
+    checkpoint(project)
+
+
 def present(project: dict[str, Any]) -> dict[str, Any]:
     auto = sync(project)
     step = next((s for s in auto["steps"] if s["id"] == auto.get("current_step")), None)
@@ -520,6 +553,7 @@ def present(project: dict[str, Any]) -> dict[str, Any]:
             "message": "Every step for this stage is complete.",
             "steps": _public_steps(auto),
         }
+    _prepare_retry(project, auto, step)
     payload: dict[str, Any] = {
         "ok": True,
         "project": project["id"],

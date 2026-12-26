@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Fixed
 
+- `run next` now prepares a fresh approval for a current `failed` or `rejected` step by resetting
+  it to `awaiting_approval`, clearing the stale error, recording a retry-prepared history event and
+  preserving the attempt count. Refreshing the interactive session now shows the approval or
+  question screen instead of looping on the failed screen.
 - Trajectory gate evaluation is now scoped to the current stage and supersedes resolved history:
   prior-stage runs, spans, events, policy violations and gate packets cannot block future gates,
   and failed runs/policy events for steps that later completed no longer persist as blockers.

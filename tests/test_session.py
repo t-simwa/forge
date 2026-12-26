@@ -146,6 +146,7 @@ def test_session_approval_dashboard_questions_and_resume_screens(
     step = state["autonomy"]["steps"][0]
     step["status"] = "failed"
     step["error"] = "simulated failure"
+    step["attempts"] = 2
     write_json(root / ".forge" / "project.json", state)
     failed = forge.run("session", "--path", str(root))
     assert failed["screen"] == "failed"
@@ -153,6 +154,15 @@ def test_session_approval_dashboard_questions_and_resume_screens(
     retry = next(row for row in failed["choices"] if row["id"] == "retry")
     assert retry["recommended"] is True
     assert "--json run next" in retry["command"]
+
+    retried = forge.run("run", "--path", str(root), "--action", "next")
+    assert retried["step"]["id"] == step["id"]
+    assert retried["step"]["status"] == "awaiting_approval"
+    assert retried["step"]["error"] is None
+    assert retried["step"]["attempts"] == 2
+    ready = forge.run("session", "--path", str(root))
+    assert ready["screen"] in ("approval", "questions")
+    assert "retry" not in {row["id"] for row in ready["choices"]}
 
     state = _project_state(root)
     state["status"] = "complete"
