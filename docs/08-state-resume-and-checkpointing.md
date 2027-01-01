@@ -89,7 +89,7 @@ A checkpoint is written:
 Registry path:
 
 ```text
-C:\Users\Ted Simwa\.config\kilo\forge\projects.json
+%USERPROFILE%\.config\kilo\forge\projects.json
 ```
 
 Mirror:

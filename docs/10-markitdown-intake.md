@@ -9,8 +9,8 @@ MarkItDown is installed on this machine and is the default document-to-Markdown 
 | Package | `markitdown` 0.1.6 |
 | Extra | `pdf,docx,xlsx,pptx` |
 | Import | `from markitdown import MarkItDown` |
-| Executable | `C:\Users\Ted Simwa\AppData\Roaming\Python\Python312\Scripts\markitdown.exe` |
-| PATH shim | `C:\Users\Ted Simwa\AppData\Roaming\npm\markitdown.cmd` |
+| Executable | `%USERPROFILE%\AppData\Roaming\Python\Python312\Scripts\markitdown.exe` |
+| PATH shim | `%USERPROFILE%\AppData\Roaming\npm\markitdown.cmd` |
 | MCP executable | `...\Python312\Scripts\markitdown-mcp.exe` |
 
 ## 10.2 Supported input

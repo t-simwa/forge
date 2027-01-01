@@ -10,8 +10,8 @@ Host: Windows, Python 3.12.4
 | `forge --version` | `forge 0.3.1` |
 | Package install | editable install from `D:\Projects\forge` |
 | CLI entry point | `forge` |
-| `/forge` command | `C:\Users\Ted Simwa\.config\kilo\command\forge.md` |
-| Legacy command copy | `C:\Users\Ted Simwa\.kilo\command\forge.md` |
+| `/forge` command | `%USERPROFILE%\.config\kilo\command\forge.md` |
+| Legacy command copy | `%USERPROFILE%\.kilo\command\forge.md` |
 | Desktop extra | `pywebview>=5.0` installed; `forge desktop --check` available |
 
 ## Adapters and tools

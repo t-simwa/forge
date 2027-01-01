@@ -2241,7 +2241,7 @@ The following repositories were screened from the 500-repository landscape and r
 
 ### Project and research sources
 
-- SDD Engine local repository: `C:\Users\Ted Simwa\.config\kilo\skills\sdd-engine`.
+- SDD Engine local repository: `%USERPROFILE%\.config\kilo\skills\sdd-engine`.
 - obra/superpowers: https://github.com/obra/superpowers
 - mattpocock/skills: https://github.com/mattpocock/skills
 - anthropics/skills: https://github.com/anthropics/skills
